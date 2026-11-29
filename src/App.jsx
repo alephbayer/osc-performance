@@ -10952,7 +10952,7 @@ function OsHistoryPaymentPanel({h,vehicle,client,company,payments=[],onAddPaymen
       </div>
       <div style={{display:"flex",gap:5,flexShrink:0}}>
         {overpaid>0&&onAddClientCredit&&<button onClick={async()=>{
-          await onAddClientCredit(h.client_id,overpaid,`Excedente OS-${h.os_number||h.id?.slice(0,6)}`);
+          await onAddClientCredit(h.client_id,overpaid,`Excedente ${h.legacy_number&&!h.os_number?histOsLabel(h):`OS-${h.os_number||h.id?.slice(0,6)}`}`);
           // Register offsetting payment to zero the balance
           onAddPayment({vehicleId:h.vehicle_id,osHistoryId:h.id,amount:-(overpaid),method:"Crédito",paidAt:new Date().toISOString(),note:"Convertido em crédito de cliente",division:h.division||"performance"});
         }} style={{background:`${B.blue}15`,border:`1px solid ${B.blue}33`,borderRadius:6,padding:"3px 9px",cursor:"pointer",color:B.blue,fontSize:11,fontWeight:700}}>
@@ -11044,7 +11044,7 @@ function OsHistoryPaymentPanel({h,vehicle,client,company,payments=[],onAddPaymen
             const val=Math.min(parseFloat(creditApply)||Math.min(totalCredit,owed),totalCredit,owed);
             if(val<=0) return;
             // Lança um crédito negativo (o saldo do cliente é a soma dos lançamentos)
-            await onAddClientCredit(h.client_id,-val,`Usado em OS-${h.os_number||""}`);
+            await onAddClientCredit(h.client_id,-val,`Usado em ${h.legacy_number&&!h.os_number?histOsLabel(h):`OS-${h.os_number||""}`}`);
             onAddPayment({vehicleId:h.vehicle_id,osHistoryId:h.id,amount:val,method:"Crédito",paidAt:new Date().toISOString(),note:"Crédito de cliente aplicado",division:h.division||"performance"});
             setCreditApply("");
           }} style={{padding:"5px 12px",borderRadius:6,background:B.blue,border:"none",color:B.white,fontWeight:700,fontSize:12,cursor:"pointer"}}>
@@ -14407,7 +14407,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.29.291";
+const APP_VERSION = "2026.11.29.292";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -20640,7 +20640,7 @@ function MainApp() {
                       style={{padding:"7px 16px 7px 28px",display:"flex",alignItems:"center",gap:8,cursor:"pointer",background:B.gray800}}>
                       <div style={{flex:1,minWidth:0}}>
                         <div style={{fontSize:11,color:B.gray300}}>
-                          {os.os_number?`OS-${os.os_number}`:"OS"}{os.model?` · ${os.model}`:""}
+                          {os.os_number?`OS-${os.os_number}`:(os.legacy_number?histOsLabel(os):"OS")}{os.model?` · ${os.model}`:""}
                         </div>
                         <div style={{fontSize:10,color:B.gray500}}>
                           {(os.delivered_at||os.deliveredAt)?`Entregue ${new Date(os.delivered_at||os.deliveredAt).toLocaleDateString("pt-BR")}`:""}

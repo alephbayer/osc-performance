@@ -137,6 +137,8 @@ const todayLocal=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d
 const quoteTotal=items=>(items||[]).reduce((s,it)=>s+Number(it.price||0)+(it.materials||[]).reduce((ms,m)=>ms+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0),0);
 const fmtOS  =n  => n!=null ? `OS-${String(n).padStart(3,"0")}` : "";
 const fmtOSFD=n  => n!=null ? `FD-${String(n).padStart(3,"0")}` : "";
+// OS fechada: número do app ou, se importada de sistema antigo, "Onmotor 438"
+const histOsLabel=h=>{ if(!h) return ""; const n=h.os_number??h.osNumber; if(n==null&&h.legacy_number) return `${h.legacy_source==="onmotor"?"Onmotor":"Antiga"} ${h.legacy_number}`; return (h.division||"performance")==="finishing"?fmtOSFD(n):fmtOS(n); };
 
 // Returns elapsed time string + urgency color since a vehicle entered the shop
 function elapsedTime(enteredAt, endMs) {
@@ -392,8 +394,7 @@ function PortalHistoryCard({h,v,payments,client,company,defaultRate=0}) {
   const [open,setOpen]=useState(false);
   const div=h.division||"performance";
   const divColor=div==="finishing"?FD.primary:B.orange;
-  const osNum=h.os_number||h.osNumber;
-  const osLabel=div==="finishing"?fmtOSFD(osNum):fmtOS(osNum);
+  const osLabel=histOsLabel(h);
   const deliveredAt=h.delivered_at||h.deliveredAt;
   const totalValue=Number(h.total_value||h.totalValue||0);
   const snap=(h.tasks_snapshot||h.tasksSnapshot||[]).filter(t=>!isInternalTask(t));
@@ -896,8 +897,7 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                 <div style={{fontSize:10,letterSpacing:1,color:B.gray500,fontWeight:700,textTransform:"uppercase",marginBottom:6}}>OSs anteriores</div>
                 {vHistory.map(h=>{
                   const div=h.division||"performance";
-                  const osNum=h.os_number||h.osNumber;
-                  const osLabel=div==="finishing"?fmtOSFD(osNum):fmtOS(osNum);
+                  const osLabel=histOsLabel(h);
                   const divColor=div==="finishing"?FD.primary:B.orange;
                   const deliveredAt=h.delivered_at||h.deliveredAt;
                   const tv=Number(h.total_value||h.totalValue||0);
@@ -2413,13 +2413,13 @@ async function generateClosedStatementPDF({h, vehicle, client, company, defaultR
     vehicle:hv, ts:snap.filter(t=>!t.warranty), warrantyTs:snap.filter(t=>t.warranty), client, employee:null, company, defaultRate, statement:true, closed:true, closedAt:dt,
     accent:fin?[168,85,247]:[221,139,52], accentText:fin?[130,60,200]:[190,105,25],
     divisionName: fin?"OSC Finishing Division":(company?.name||"OSC Group"),
-    osLabel: h.os_number?(fin?fmtOSFD(h.os_number):fmtOS(h.os_number)):"",
+    osLabel: histOsLabel(h),
     notes:"", checklist:[], perf:!fin,
     payments:(payments||[]).filter(p=>p.osHistoryId===h.id),
     osDiscountPct:Number(h.os_discount_pct||0),
     closingTotal:h.total_value!=null?Number(h.total_value):undefined, closingNote:h.discount_note||"",
     tagline:`${company?.name||"OSC Group"} — Excelência em cada detalhe`,
-    fileName:`extrato-${plate}-${h.os_number?(fin?fmtOSFD(h.os_number):fmtOS(h.os_number)):"os"}.pdf`,
+    fileName:`extrato-${plate}-${(histOsLabel(h)||"os").replace(/ /g,"-")}.pdf`,
   });
 }
 async function generateQuotePDF(vehicle, tasks, client, employee, company, defaultRate, tasksOverride, payments=[], closing={}) {
@@ -2571,7 +2571,7 @@ async function paymentReceipt({payment,payments,vehicle,client,company,account,o
   const pays=paysIn||(payment.groupId?(payments||[]).filter(x=>x.groupId===payment.groupId):[payment]);
   const divs=[...new Set(pays.map(x=>x.division||"performance"))];
   let osLabel="";
-  if(osH){ const n=osH.os_number??osH.osNumber; osLabel=n!=null?((osH.division||"performance")==="finishing"?fmtOSFD(n):fmtOS(n)):""; }
+  if(osH){ osLabel=histOsLabel(osH); }
   else { const lp=vehicle?.osNumber!=null?fmtOS(vehicle.osNumber):"", lf=vehicle?.osNumberFinishing!=null?fmtOSFD(vehicle.osNumberFinishing):"";
     osLabel=divs.length>1?[lp,lf].filter(Boolean).join(" e "):divs[0]==="finishing"?lf:lp; }
   if(!wa){
@@ -7203,7 +7203,7 @@ function ClientPaymentsHistory({cliV,payments,osHistory=[]}) {
   const fd=d=>d?new Date(d).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"}):"";
   const total=all.reduce((s,p)=>s+(Number(p.amount)||0),0);
   const FDc=(typeof FD!=="undefined"&&FD.primary)||B.purple;
-  const osOf=(v,p)=>p.osHistoryId?(()=>{ const h=(osHistory||[]).find(x=>x.id===p.osHistoryId); const n=h?(h.os_number??h.osNumber):null; const fin=h&&(h.division==="finishing"||h.os_division==="finishing"); return {k:"h"+p.osHistoryId,label:n!=null?`${fin?fmtOSFD(n):fmtOS(n)} · fechada`:"OS anterior (fechada)",color:B.gray400}; })():(p.division==="finishing"?{k:"f",label:v.osNumberFinishing!=null?fmtOSFD(v.osNumberFinishing):"OS Finishing",color:FDc}:{k:"p",label:v.osNumber!=null?fmtOS(v.osNumber):"OS Performance",color:B.orange});
+  const osOf=(v,p)=>p.osHistoryId?(()=>{ const h=(osHistory||[]).find(x=>x.id===p.osHistoryId); const n=h?(h.os_number??h.osNumber):null; const fin=h&&(h.division==="finishing"||h.os_division==="finishing"); return {k:"h"+p.osHistoryId,label:(n!=null||h?.legacy_number)?`${histOsLabel(h)} · fechada`:"OS anterior (fechada)",color:B.gray400}; })():(p.division==="finishing"?{k:"f",label:v.osNumberFinishing!=null?fmtOSFD(v.osNumberFinishing):"OS Finishing",color:FDc}:{k:"p",label:v.osNumber!=null?fmtOS(v.osNumber):"OS Performance",color:B.orange});
   const lbl={fontSize:9,fontWeight:700,letterSpacing:".22em",textTransform:"uppercase",color:B.gray500};
   return (<div style={{marginTop:10,border:`1px solid ${B.gray700}`,borderRadius:10,overflow:"hidden"}}>
     <button onClick={()=>setOpen(o=>!o)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"11px 14px",background:B.gray900,border:"none",cursor:"pointer",textAlign:"left"}}>
@@ -11376,7 +11376,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
             };
             return (<div key={h.id} style={{background:B.gray700,borderRadius:9,padding:"10px 12px"}}>
               <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
-                <span style={{background:`${B.orange}22`,color:B.orange,borderRadius:5,padding:"0px 7px",fontWeight:800,fontSize:11}}>{h.os_number?fmtOS(h.os_number):"OS-?"}</span>
+                <span style={{background:`${B.orange}22`,color:B.orange,borderRadius:5,padding:"0px 7px",fontWeight:800,fontSize:11}}>{histOsLabel(h)||"OS-?"}</span>
                 {(h.division||"performance")==="finishing"
                   ?<span style={{background:FD.bg,color:FD.primary,borderRadius:5,padding:"1px 6px",fontWeight:800,fontSize:9}}>FINISHING</span>
                   :<span style={{background:`${B.orange}12`,color:B.orange,borderRadius:5,padding:"1px 6px",fontWeight:800,fontSize:9}}>PERFORMANCE</span>}
@@ -11394,7 +11394,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
                 })()}
                 {/* Reopen OS button — owner only, when no active OS */}
                 {isOwner&&!hasActiveOS&&onOpenOS&&(h.division||"performance")==="performance"&&<button onClick={()=>{
-                  if(window.confirm(`Reabrir a ${h.os_number?fmtOS(h.os_number):"OS"} para ${vehTitle(vehicle)}? Os dados históricos serão mantidos.`)){
+                  if(window.confirm(`Reabrir a ${histOsLabel(h)||"OS"} para ${vehTitle(vehicle)}? Os dados históricos serão mantidos.`)){
                     onOpenOS(vehicle.id, null, h.entered_at||null);
                   }
                 }} style={{background:`${B.green}18`,border:`1px solid ${B.green}44`,borderRadius:6,padding:"3px 9px",cursor:"pointer",color:B.green,fontSize:10,fontWeight:800,display:"flex",alignItems:"center",gap:3,whiteSpace:"nowrap"}}>
@@ -11414,7 +11414,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
                   <IFileText s={11} c={pdfLoading===h.id?B.gray400:B.amber}/>{pdfLoading===h.id?"PDF…":"PDF"}
                 </button>
                 {isOwner&&<button onClick={()=>{
-                  const osLabel=h.os_number?fmtOS(h.os_number):"OS";
+                  const osLabel=histOsLabel(h)||"OS";
                   if(!window.confirm(`Excluir ${osLabel} do histórico de ${vehTitle(vehicle)}?\n\nEsta ação não pode ser desfeita.`)) return;
                   if(!window.confirm(`CONFIRMAÇÃO FINAL\n\nTem certeza que deseja excluir permanentemente ${osLabel}?\n\nTodos os dados desta OS serão perdidos.`)) return;
                   onDeleteOsHistory&&onDeleteOsHistory(h.id);
@@ -14095,7 +14095,7 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
                     <div>
                       <div style={{fontSize:11,color:B.gray400,marginBottom:2,display:"flex",alignItems:"center",gap:5}}>
                         <span style={{fontSize:9,fontWeight:800,color:divColor}}>{(h.division||"performance")==="finishing"?"FD":"PERF"}</span>
-                        {h.os_number?`OS ${String(h.os_number).padStart(4,"0")}`:""}{h.delivered_at?` · ${new Date(h.delivered_at).toLocaleDateString("pt-BR")}`:""}
+                        {h.os_number?`OS ${String(h.os_number).padStart(4,"0")}`:(h.legacy_number?histOsLabel(h):"")}{h.delivered_at?` · ${new Date(h.delivered_at).toLocaleDateString("pt-BR")}`:""}
                       </div>
                       <div style={{fontSize:13,color:B.gray300}}>Total: <b style={{color:B.white}}>{fmtBRL(h.total_value)}</b> · Pago: <b style={{color:B.green}}>{fmtBRL(paid)}</b></div>
                     </div>
@@ -14407,7 +14407,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.29.290";
+const APP_VERSION = "2026.11.29.291";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -14662,6 +14662,7 @@ function PublicVehicleHistoryView({vehicleId,vehicles,tasks,employees,osHistory=
         return (<div key={hi} style={S.card}>
           <div style={S.pad}>
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+              {!h.os_number&&h.legacy_number&&<span style={{background:`${B.orange}22`,color:B.orange,borderRadius:6,padding:"2px 10px",fontWeight:800,fontSize:13}}>{histOsLabel(h)}</span>}
               {h.os_number&&((h.division||"performance")==="finishing"?<span style={{background:`${FD.primary}22`,color:FD.primary,borderRadius:6,padding:"2px 10px",fontWeight:800,fontSize:13}}>{fmtOSFD(h.os_number)}</span>:<span style={{background:`${B.orange}22`,color:B.orange,borderRadius:6,padding:"2px 10px",fontWeight:800,fontSize:13}}>{fmtOS(h.os_number)}</span>)}
               <div style={{fontSize:11,color:B.gray400}}>
                 {entryDate&&<span>Entrada {entryDate}</span>}

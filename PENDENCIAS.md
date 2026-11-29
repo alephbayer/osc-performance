@@ -116,7 +116,9 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Teste 1 (2026-11-26): uma OS do Onmotor (PDF), carro ainda em trabalho -> gravada como **OS aberta OS-177** (número novo, decisão do Aleph; número antigo na observação do carro). Cliente e veículo novos, sem pagamento. Ids para desfazer em `~/OSC/importacao/log/`
 - [x] OS-177 conferida pelo Aleph no app (2026-11-26)
 - [ ] **Aleph:** ver se o Onmotor exporta as OSs em planilha; colocar as próximas em `~/OSC/importacao/originais/`
-- Regra para as próximas: OS em andamento entra como OS aberta com número novo; OS entregue vai para `os_history` (aí precisa da migration de origem)
+- Regra: OS em andamento entra como OS aberta com número novo; OS entregue vai para `os_history` com `legacy_source`/`legacy_number` (migration 073) e `os_number` nulo; o app mostra "Onmotor 438" (`histOsLabel`) (v2026.11.29.291)
+- [x] Teste 2 (2026-11-29): 2 OSs entregues do Onmotor (438 e 473) de cliente já existente, carro novo. Tarefas de valor fechado (`rateType` qty) com desconto do Onmotor em `discount`; peças com custo = preço de venda e markup 0 (lucro de peça fica zero, o Onmotor não traz custo); combustível como peça da tarefa "Abastecimento"; tarefas de R$ 0,01 do Onmotor viraram R$ 0 (total da 473 ficou R$ 0,03 menor). Pagamento Pix integral com data aproximada (entrega da 438 em 02/06; 473 em 30/06), decisão do Aleph; corrigir depois se achar o extrato. Ids em `~/OSC/importacao/log/`
+- [ ] **Aleph:** conferir no app o histórico do carro novo (2 OSs "Onmotor"), totais e pagamentos. Não conferido no app ao vivo; portal e link do cliente podem mostrar essas OSs sem número
 
 ## Menu Vendas (sessão dedicada, 2026-11-27)
 - [x] Bugs: venda pelo carrinho não baixava o estoque; excluir venda não estornava o pagamento nem o estoque; chefes viam custo/preço/compras e "Vender no balcão" no Estoque (v2026.11.27.279)

@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-11-29",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "Link de acompanhamento, aba Conta: o detalhamento ficou como no PDF, com cada serviço mostrando a mão de obra (horas × valor) e cada peça (quantidade × valor), as despesas adicionais e a soma de tudo até o total da OS; já abre expandido"
+      }
+    ]
+  },
+  {
     "date": "2026-11-27",
     "changes": [
       {

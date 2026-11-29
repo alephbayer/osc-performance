@@ -344,7 +344,7 @@ export const db = {
       supabase.from("payments").select("*").eq("vehicle_id", vehicleId).order("paid_at"),
       supabase.from("os_history").select("*").eq("vehicle_id", vehicleId).order("delivered_at", { ascending: false }),
       supabase.from("purchase_orders").select("id,vehicle_id,task_id,part_name,description,photo_url,quantity,status,created_at,ready_at,bought_at,received_at,consumed_at").eq("vehicle_id", vehicleId).order("created_at", { ascending: false }),
-      supabase.from("settings").select("default_rate").eq("id", 1).single(),
+      supabase.from("settings").select("default_rate,company_name,company_address,company_phone,company_document").eq("id", 1).single(),
     ]);
     for (const r of [vmec, vown, tsk, pay, osh]) if (r.error) throw r.error;
     const vehicle = mapVehicleIn(veh);
@@ -371,6 +371,7 @@ export const db = {
       purchaseOrders,
       stock: (stk.data || []).map(s => ({ name: s.name, photo: s.photo || "" })),
       defaultRate: set.data?.default_rate || 0,
+      company: { name: set.data?.company_name || "OSC Group", address: set.data?.company_address || "", phone: set.data?.company_phone || "", document: set.data?.company_document || "" },
     };
   },
 

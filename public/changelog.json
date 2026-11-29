@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Link de acompanhamento e portal do cliente: botão \"Baixar extrato da OS\" gera um PDF com a posição da conta no momento (serviços, peças, despesas, pagamentos e saldo), sem aceite nem condições comerciais"
+      },
+      {
+        "type": "feat",
         "text": "Portal do cliente, aba Conta: cada veículo ganhou o \"Detalhamento da OS\" igual ao do link de acompanhamento, serviço a serviço com mão de obra, peças e despesas até o total"
       },
       {

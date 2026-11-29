@@ -34,6 +34,7 @@ eval('globalThis.renderElegantQuote='+__fn.replace('async function renderElegant
 const __ext=(sig,name)=>{const a=__app.indexOf(sig);let f=__app.slice(a);f=f.slice(0,f.indexOf('\n}\n')+3);eval('globalThis.'+name+'='+f.replace(/^(async )?function \w+/,'$1function'));};
 __ext('async function generatePartialChargePDF(','generatePartialChargePDF');
 __ext('async function generateStatementPDF(','generateStatementPDF');
+__ext('async function generateClosedStatementPDF(','generateClosedStatementPDF');
 __ext('function partialChargeItems(','partialChargeItems');
 __ext('function partialChargeBuild(','partialChargeBuild');
 const renderElegantQuote=(...a)=>globalThis.renderElegantQuote(...a);
@@ -102,5 +103,9 @@ const extrato=async()=>{
  const v2={...vehicle,enteredAt:null,osNumber:null};
  await globalThis.generateStatementPDF({vehicle:v2,tasks:finT,client,company,defaultRate:300,payments});
  require("fs").renameSync(`extrato-EDU2J19-${new Date().toISOString().slice(0,10)}.pdf`,out+"-fin.pdf");
+ // OS fechada: retrato gravado + pagamento ligado à OS; total gravado 22.000 (desconto no fechamento)
+ const h={id:"h1",division:"performance",os_number:150,delivered_at:"2026-10-19T15:00:00Z",total_value:22000,discount_note:"Fidelidade",os_discount_pct:10,fuel_cost:0,fuels:[{type:"Gasolina",value:200}],tows:[{origin:"Barra",destination:"Oficina",value:350}],freights:[],import_parts:[],tasks_snapshot:tasks.filter(t=>t.division==="performance").map(t=>({...t,done:true}))};
+ await globalThis.generateClosedStatementPDF({h,vehicle,client,company,defaultRate:300,payments:[{osHistoryId:"h1",amount:22000,method:"pix",paidAt:"2026-10-19"}]});
+ require("fs").renameSync("extrato-EDU2J19-OS-150.pdf",out+"-fechada.pdf");
 };
 (process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

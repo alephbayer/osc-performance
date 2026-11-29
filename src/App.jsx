@@ -388,7 +388,7 @@ function PortalReceiptBtn({onClick}){
     style={{display:"inline-flex",alignItems:"center",gap:4,background:"none",border:`1px solid ${B.gray600}`,borderRadius:99,padding:"2px 9px",cursor:busy?"wait":"pointer",color:B.gray300,fontSize:10.5,fontWeight:600,fontFamily:"inherit",flexShrink:0}}>
     <IFileText s={11}/>{busy?"Gerando…":"Recibo"}</button>;
 }
-function PortalHistoryCard({h,v,payments,client,company}) {
+function PortalHistoryCard({h,v,payments,client,company,defaultRate=0}) {
   const [open,setOpen]=useState(false);
   const div=h.division||"performance";
   const divColor=div==="finishing"?FD.primary:B.orange;
@@ -433,6 +433,7 @@ function PortalHistoryCard({h,v,payments,client,company}) {
           {Number(p.amount)>0&&<PortalReceiptBtn onClick={()=>paymentReceipt({payment:p,pays:[p],vehicle:v,client,company,account:{total:totalValue,paid},osH:h})}/>}
         </div>)}
       </>}
+      {totalValue>0&&v.id&&<StatementBtn onRun={()=>generateClosedStatementPDF({h,vehicle:v,client,company,defaultRate,payments})}/>}
     </div>}
   </div>);
 }
@@ -816,7 +817,7 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
           </div>
           :<>
             <div style={{fontSize:10,letterSpacing:1,color:B.gray500,fontWeight:700,textTransform:"uppercase",margin:"0 2px 10px"}}>Serviços entregues · {cliHistory.length}</div>
-            {cliHistory.map(h=>{const v=cliVehicles.find(x=>x.id===(h.vehicle_id||h.vehicleId))||{model:"Veículo"};return <PortalHistoryCard key={h.id} h={h} v={v} payments={payments} client={client} company={company}/>;})}
+            {cliHistory.map(h=>{const v=cliVehicles.find(x=>x.id===(h.vehicle_id||h.vehicleId))||{model:"Veículo"};return <PortalHistoryCard key={h.id} h={h} v={v} payments={payments} client={client} company={company} defaultRate={defaultRate}/>;})}
           </>}
       </>}
 
@@ -2024,7 +2025,7 @@ async function renderElegantQuote(o) {
   txt(`Placa ${vehicle.plate||""}${vehicle.year?`  ·  ${vehicle.year}`:""}${vehicle.color?`  ·  ${vehicle.color}`:""}`,colR,y+17.5,{s:9});
   if(employee?.name) txt(`${perf?"Mecânico":"Responsável"}: ${employee.name}`,colR,y+22.5,{s:9});
   y+=30; hair(y); y+=8;
-  if(o.statement){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); const sn=doc.splitTextToSize("Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.",cw); doc.text(sn,mx,y); y+=sn.length*4+6; }
+  if(o.statement){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); const sn=doc.splitTextToSize(o.closed?`Extrato de OS encerrada${o.closedAt?` em ${o.closedAt}`:""}, com os serviços e valores registrados no fechamento e os pagamentos recebidos até a posição indicada no topo.`:"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.",cw); doc.text(sn,mx,y); y+=sn.length*4+6; }
 
   // Observações
   if(notes&&notes.trim()){
@@ -2209,7 +2210,7 @@ async function renderElegantQuote(o) {
       const rate=t.ratePerHour!=null?Number(t.ratePerHour):Number(defaultRate||0);
       const mats=(t.materials||[]).filter(m=>m.name);
       doc.setFont("helvetica","bold"); doc.setFontSize(9.5);
-      const label=(t.outsourced?"[Terceirizado] ":"")+t.label+(o.statement?(t.done?"  (concluído)":"  (em andamento)"):"");
+      const label=(t.outsourced?"[Terceirizado] ":"")+t.label+(o.statement&&!o.closed?(t.done?"  (concluído)":"  (em andamento)"):"");
       const nl=doc.splitTextToSize(label,mats.length?cQ-mx-30:cT-mx-36);
       let dl=[]; if(t.description){doc.setFont("helvetica","italic");doc.setFontSize(8);dl=doc.splitTextToSize(t.description,cQ-mx-30);}
       const matLines=mats.map(m=>{
@@ -2282,11 +2283,13 @@ async function renderElegantQuote(o) {
   const discLabel=(Number(osDiscountPct||0)>0&&!(finLab>0&&Number(o.osDiscountPctFin||0)>0))?`Desconto sobre mão de obra (${osDiscountPct}%)`:(finLab>0&&Number(o.osDiscountPctFin||0)>0&&!(Number(osDiscountPct||0)>0)?`Desconto sobre mão de obra (${o.osDiscountPctFin}%)`:"Desconto sobre mão de obra");
   const grandPre=partsTotal+freightTotal+laborTotal+fuelTotal+towTotal+freightTotal2+importTot-osDiscountAmt;
   // desconto dado depois que a OS foi fechada (histórico): diferença entre o total calculado e o total gravado
-  const closingDisc=(o.closingNote&&o.closingTotal!=null&&isFinite(Number(o.closingTotal)))?Math.max(0,Math.round((grandPre-Number(o.closingTotal))*100)/100):0;
+  const closingRaw=(o.closingTotal!=null&&isFinite(Number(o.closingTotal)))?Math.round((grandPre-Number(o.closingTotal))*100)/100:0;
+  // extrato de OS fechada: o total é sempre o gravado no fechamento (diferença vira desconto ou ajuste)
+  const closingDisc=(o.statement&&o.closed)?(Math.abs(closingRaw)>=0.01?closingRaw:0):(o.closingNote?Math.max(0,closingRaw):0);
   const grandTotal=grandPre-closingDisc;
   const bx=W-mx-80;
   const tl=(l,v,neg)=>{ txt(l,bx,y,{s:9,c:neg?red:body}); txt((neg?"– ":"")+R(v),cT,y,{s:9,c:neg?red:body,al:"right"}); y+=6; };
-  const fm=featList.length>0; const extras=freightTotal>0||fuelTotal>0||towTotal>0||freightTotal2>0||importTot>0||osDiscountAmt>0||closingDisc>=0.01;
+  const fm=featList.length>0; const extras=freightTotal>0||fuelTotal>0||towTotal>0||freightTotal2>0||importTot>0||osDiscountAmt>0||Math.abs(closingDisc)>=0.01;
   const showSub=!fm||extras||(partsTotal>0.004&&laborTotal>0.004);
   need(70); y+=showSub?10:6; if(showSub){ hair(y,line,0.2,bx,W-mx); y+=7; }
   if(showSub){ const z=!fm&&!o.partial; if(z||partsTotal>0.004) tl("Peças e materiais",partsTotal); if(z||laborTotal>0.004) tl("Mão de obra",laborTotal); }
@@ -2297,6 +2300,7 @@ async function renderElegantQuote(o) {
   if(importTot>0) tl("Peças importadas",importTot);
   if(osDiscountAmt>0) tl(discLabel,osDiscountAmt,true);
   if(closingDisc>=0.01) tl("Desconto após o fechamento",closingDisc,true);
+  else if(closingDisc<=-0.01) tl("Ajuste no fechamento",-closingDisc);
   if(oneLine){
     if(!showSub&&!extras&&!o.partial) y=Math.min(y,64);
     y+=2; hair(y,ink,0.35); y+=8;
@@ -2309,7 +2313,7 @@ async function renderElegantQuote(o) {
   y+=1; hair(y,ink,0.35,bx,W-mx); y+=9;
   if(o.partial){ cap("Total da cobrança",bx,y,7.5,ink); y+=11; serif(R(grandTotal),cT,y,22,{align:"right"}); y+=11; } else { cap(o.statement?"Total da OS":"Total geral",bx,y,7.5,ink); serif(R(grandTotal),cT,y+1,22,{align:"right"}); y+=12; }
   }
-  if(closingDisc>=0.01){ const nl=doc.splitTextToSize(`Desconto concedido após o fechamento da OS: ${o.closingNote}`,80); need(nl.length*3.6+4); doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor(...gray); nl.forEach(l=>{ doc.text(l,W-mx,y-3,{align:"right"}); y+=3.6; }); y+=2; }
+  if(closingDisc>=0.01&&o.closingNote){ const nl=doc.splitTextToSize(`Desconto concedido após o fechamento da OS: ${o.closingNote}`,80); need(nl.length*3.6+4); doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor(...gray); nl.forEach(l=>{ doc.text(l,W-mx,y-3,{align:"right"}); y+=3.6; }); y+=2; }
 
   // Pagamentos
   // Lançamentos negativos (excedente convertido em crédito do cliente) aparecem como dedução do total pago
@@ -2326,10 +2330,13 @@ async function renderElegantQuote(o) {
   }
 
   // Formas de pagamento
+  const stQuit=o.statement&&grandTotal-(payments||[]).reduce((a,p)=>a+Number(p.amount||0),0)<=0.005;
+  if(!stQuit){
   need(featList.length?110:o.statement?34:52); y+=4; cap("Formas de pagamento",mx,y,6.5,gray); y+=3; hair(y); y+=6;
   const pms=[["Dinheiro / à vista",""],["PIX","Chave (CNPJ): 23.783.927/0001-40  ·  OSC Old School Customs"],["TED / DOC — Itaú","Ag: 6541  ·  CC: 98991-6  ·  OSC Enterprise Custom"],["Cartão — até 2× sem juros",""],["Cartão parcelado — até 18× com juros e taxas",""]];
   if(o.statement) pms.forEach(([l,d])=>{ need(6); txt(l,mx+4,y,{b:true,s:8.5,c:ink}); if(d){ doc.setFont("helvetica","bold"); doc.setFontSize(8.5); txt(d,mx+8+doc.getTextWidth(l),y,{s:8}); } y+=5; });
   else pms.forEach(([l,d])=>{ need(10); txt(l,mx+4,y,{b:true,s:8.5,c:ink}); y+=4.5; if(d){ txt(d,mx+4,y,{s:8}); y+=4.2; } y+=1.5; });
+  }
 
   // Garantia
   if(warrantyTs.length){
@@ -2391,6 +2398,27 @@ async function generateStatementPDF({vehicle, tasks, client, company, defaultRat
     osDiscountPct: perfOpen?vehicle.osDiscountPct:vehicle.osDiscountPctFinishing, osDiscountPctFin: perfOpen?vehicle.osDiscountPctFinishing:undefined,
     tagline:`${company?.name||"OSC Group"} — Excelência em cada detalhe`,
     fileName:`extrato-${plate}-${new Date().toISOString().slice(0,10)}.pdf`,
+  });
+}
+// Extrato de OS já fechada (registro em os_history): usa o retrato gravado no fechamento
+async function generateClosedStatementPDF({h, vehicle, client, company, defaultRate, payments=[]}) {
+  const arr=x=>Array.isArray(x)?x:[];
+  const fin=(h.division||"performance")==="finishing";
+  const snap=arr(h.tasks_snapshot||h.tasksSnapshot).filter(t=>!isInternalTask(t));
+  const hv={...vehicle,osNumber:h.os_number,osNumberFinishing:h.os_number,fuelCost:fin?0:Number(h.fuel_cost||0),fuels:fin?[]:arr(h.fuels),tows:fin?[]:arr(h.tows),freights:fin?[]:arr(h.freights),importParts:fin?[]:arr(h.import_parts),osDiscountPct:Number(h.os_discount_pct||0)};
+  const plate=(vehicle.plate||"").replace(/\s/g,"");
+  const dt=h.delivered_at?new Date(h.delivered_at).toLocaleDateString("pt-BR"):"";
+  return renderElegantQuote({
+    vehicle:hv, ts:snap.filter(t=>!t.warranty), warrantyTs:snap.filter(t=>t.warranty), client, employee:null, company, defaultRate, statement:true, closed:true, closedAt:dt,
+    accent:fin?[168,85,247]:[221,139,52], accentText:fin?[130,60,200]:[190,105,25],
+    divisionName: fin?"OSC Finishing Division":(company?.name||"OSC Group"),
+    osLabel: h.os_number?(fin?fmtOSFD(h.os_number):fmtOS(h.os_number)):"",
+    notes:"", checklist:[], perf:!fin,
+    payments:(payments||[]).filter(p=>p.osHistoryId===h.id),
+    osDiscountPct:Number(h.os_discount_pct||0),
+    closingTotal:h.total_value!=null?Number(h.total_value):undefined, closingNote:h.discount_note||"",
+    tagline:`${company?.name||"OSC Group"} — Excelência em cada detalhe`,
+    fileName:`extrato-${plate}-${h.os_number?(fin?fmtOSFD(h.os_number):fmtOS(h.os_number)):"os"}.pdf`,
   });
 }
 async function generateQuotePDF(vehicle, tasks, client, employee, company, defaultRate, tasksOverride, payments=[], closing={}) {
@@ -13208,6 +13236,13 @@ function OsDetailList({v,perfTasks,finTasks,perfTotal,finTotal,total,defaultRate
                     {onStatement&&<div style={{fontSize:10,color:B.gray500,textAlign:"center",marginTop:6}}>Retrato da conta neste momento, com serviços, peças, pagamentos e saldo.</div>}
                   </div>);
                 }
+function StatementBtn({onRun,label="Baixar extrato desta OS (PDF)",style}) {
+  const [gen,setGen]=useState(false);
+  return <button disabled={gen} onClick={async()=>{setGen(true);try{await onRun();}catch(e){console.error(e);alert("Não foi possível gerar o extrato agora. Tente de novo.");}setGen(false);}} style={{width:"100%",minHeight:40,marginTop:12,display:"flex",alignItems:"center",justifyContent:"center",gap:8,background:"none",border:`1px solid ${B.gray600}`,borderRadius:10,color:B.gray200,fontSize:12,fontWeight:700,cursor:gen?"wait":"pointer",fontFamily:"inherit",opacity:gen?.6:1,...style}}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+    {gen?"Gerando extrato…":label}
+  </button>;
+}
 function OsDetailToggle({defaultOpen=false,...p}) {
   const [open,setOpen]=useState(defaultOpen);
   return (<div style={{padding:"0 14px 12px"}}>
@@ -13935,7 +13970,7 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
       </div>}
 
       </>}
-      {tab==="historico"&&<PublicVehicleHistoryView embedded vehicleId={v.id} vehicles={vehicles} tasks={[]} employees={employees} osHistory={osHistory}/>}
+      {tab==="historico"&&<PublicVehicleHistoryView embedded vehicleId={v.id} vehicles={vehicles} tasks={[]} employees={employees} osHistory={osHistory} onStatement={h=>generateClosedStatementPDF({h,vehicle:v,client:cli,company,defaultRate,payments})}/>}
       {tab==="conta"&&<>
       <button onClick={()=>setHideNum(h=>!h)} aria-pressed={!hideNum}
         style={{width:"100%",display:"flex",alignItems:"center",gap:10,marginBottom:14,padding:"12px 14px",borderRadius:12,cursor:"pointer",fontFamily:"inherit",textAlign:"left",background:hideNum?`${B.orange}14`:B.gray800,border:`1px solid ${hideNum?B.orange+"66":B.gray700}`,color:hideNum?B.orange:B.gray300}}>
@@ -14363,7 +14398,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.29.288";
+const APP_VERSION = "2026.11.29.289";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -14557,7 +14592,7 @@ function AdminLoginScreen({onLogin}) {
 }
 
 // ─── Public Vehicle History View ─────────────────────────────────────────────
-function PublicVehicleHistoryView({vehicleId,vehicles,tasks,employees,osHistory=[],embedded=false}) {
+function PublicVehicleHistoryView({vehicleId,vehicles,tasks,employees,osHistory=[],embedded=false,onStatement}) {
   const v=vehicles.find(x=>x.id===vehicleId);
   const [lb,setLB]=useState(null);
   if(!v) return (<div style={{background:B.black,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Inter','Segoe UI',sans-serif",minHeight:"60vh"}}>
@@ -14618,7 +14653,7 @@ function PublicVehicleHistoryView({vehicleId,vehicles,tasks,employees,osHistory=
         return (<div key={hi} style={S.card}>
           <div style={S.pad}>
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>
-              {h.os_number&&<span style={{background:`${B.orange}22`,color:B.orange,borderRadius:6,padding:"2px 10px",fontWeight:800,fontSize:13}}>{fmtOS(h.os_number)}</span>}
+              {h.os_number&&((h.division||"performance")==="finishing"?<span style={{background:`${FD.primary}22`,color:FD.primary,borderRadius:6,padding:"2px 10px",fontWeight:800,fontSize:13}}>{fmtOSFD(h.os_number)}</span>:<span style={{background:`${B.orange}22`,color:B.orange,borderRadius:6,padding:"2px 10px",fontWeight:800,fontSize:13}}>{fmtOS(h.os_number)}</span>)}
               <div style={{fontSize:11,color:B.gray400}}>
                 {entryDate&&<span>Entrada {entryDate}</span>}
                 {delivDate&&<span style={{marginLeft:10}}>Entregue {delivDate}</span>}
@@ -14627,6 +14662,7 @@ function PublicVehicleHistoryView({vehicleId,vehicles,tasks,employees,osHistory=
             </div>
             {renderTaskList(hTasks)}
             {hTasks.length===0&&<div style={{fontSize:13,color:B.gray500}}>Nenhuma tarefa registrada.</div>}
+            {onStatement&&Number(h.total_value||0)>0&&<StatementBtn onRun={()=>onStatement(h)}/>}
           </div>
         </div>);
       });

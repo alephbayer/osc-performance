@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Extrato também para OS já fechadas: botão \"Baixar extrato desta OS\" na aba Histórico do link de acompanhamento e nas OS anteriores do portal, com os serviços e o total registrados no fechamento e os pagamentos recebidos"
+      },
+      {
+        "type": "feat",
         "text": "Link de acompanhamento e portal do cliente: botão \"Baixar extrato da OS\" gera um PDF com a posição da conta no momento (serviços, peças, despesas, pagamentos e saldo), sem aceite nem condições comerciais"
       },
       {

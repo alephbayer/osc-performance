@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do cliente, aba Conta: cada veículo ganhou o \"Detalhamento da OS\" igual ao do link de acompanhamento, serviço a serviço com mão de obra, peças e despesas até o total"
+      },
+      {
+        "type": "feat",
         "text": "Link de acompanhamento, aba Conta: o detalhamento ficou como no PDF, com cada serviço mostrando a mão de obra (horas × valor) e cada peça (quantidade × valor), as despesas adicionais e a soma de tudo até o total da OS; já abre expandido"
       }
     ]

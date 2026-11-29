@@ -878,6 +878,7 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                     done={doneTasksAll.filter(t=>t.done).length} count={doneTasksAll.length}
                     boughtValue={boughtPendingValue(doneTasksAll,defaultRate)} outsourcedValue={outsourcedOpenValue(doneTasksAll,defaultRate)} advance paid={totalPaid}/>;
                 })()}
+                {totalDue>0.004&&(()=>{const acc=portalVehicleDue(v,tasks,payments,defaultRate);return <OsDetailToggle defaultOpen={cliVehicles.filter(x=>x.enteredAt||x.enteredAtFinishing).length===1} v={v} perfTasks={acc.perfTasks} finTasks={acc.finTasks} perfTotal={acc.perfTotal} finTotal={acc.finTotal} total={acc.total} defaultRate={defaultRate} fmtBRL={fmtBRL}/>;})()}
               </>}
               {hasActiveOS&&vPayments.length>0&&<div style={{padding:"12px 16px",borderTop:`1px solid ${B.gray700}`}}>
                 <div style={{fontSize:10,letterSpacing:1,color:B.gray500,fontWeight:700,textTransform:"uppercase",marginBottom:6}}>Pagamentos</div>
@@ -13092,6 +13093,103 @@ function pvTimeline(evs,tasks){
   return [...rest,...merged].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
 }
 // Link público: lista de peças/materiais de uma tarefa, recolhida por padrão (o cliente abre se quiser).
+// Detalhamento da OS no formato do PDF (link de acompanhamento e portal do cliente): serviço a serviço até o total
+function OsDetailList({v,perfTasks,finTasks,perfTotal,finTotal,total,defaultRate,fmtBRL}) {
+                  const nf2=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:2});
+                  const pctOf=x=>parseFloat(String(x||0).replace(",","."))||0;
+                  const unitOf=m=>m.fromStock?Number(m.cost||0):Number(m.cost||0)*(1+(m.markup!=null?Number(m.markup):(m.quoteOnly?0:50))/100);
+                  const cap={fontSize:10,fontWeight:700,color:B.gray500,textTransform:"uppercase",letterSpacing:1.2};
+                  const line=(label,sub,val,o={})=>(<div style={{display:"flex",alignItems:"baseline",gap:10,padding:"5px 0"}}>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{fontSize:12,color:o.color||B.gray300,lineHeight:1.35}}>{label}</div>
+                      {sub&&<div style={{fontSize:11,color:B.gray500,marginTop:1}}>{sub}</div>}
+                    </div>
+                    <span style={{fontSize:12,color:o.color||B.gray200,fontWeight:600,whiteSpace:"nowrap"}}>{o.text||((o.neg?"– ":"")+fmtBRL(val))}</span>
+                  </div>);
+                  const taskBlock=(t,divColor)=>{
+                    const c=taskCost(t,defaultRate);
+                    const rate=t.ratePerHour!=null?Number(t.ratePerHour):Number(defaultRate||0);
+                    const mats=(t.materials||[]).filter(m=>m.name);
+                    const status=t.warranty?"Garantia, sem cobrança":[t.done?"Concluído":"Em andamento",t.outsourced?"Terceirizado":null].filter(Boolean).join(" · ");
+                    return (<div key={t.id} style={{padding:"12px 0",borderTop:`1px solid ${B.gray700}`}}>
+                      <div style={{display:"flex",alignItems:"baseline",gap:10}}>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:13,fontWeight:700,color:B.white,lineHeight:1.35}}>{t.label}</div>
+                          <div style={{fontSize:10,color:t.warranty?B.red:t.done?B.green:B.gray500,marginTop:2,letterSpacing:.3}}>{status}</div>
+                        </div>
+                        <span style={{fontSize:14,fontWeight:800,color:t.warranty?B.gray400:B.white,whiteSpace:"nowrap"}}>{t.warranty?"Cortesia":fmtBRL(c.total)}</span>
+                      </div>
+                      <div style={{marginTop:6,paddingLeft:10,borderLeft:`2px solid ${divColor}33`}}>
+                        {Number(t.hours||0)>0&&line("Mão de obra",t.rateType==="qty"?(Number(t.hours)===1?null:`${nf2(t.hours)} × ${fmtBRL(rate)}`):`${nf2(t.hours)} h × ${fmtBRL(rate)} por hora`,c.laborGross,t.warranty?{text:"cortesia",color:B.gray500}:{})}
+                        {!t.warranty&&c.discount>0&&line("Desconto na mão de obra",null,c.discount,{neg:true,color:B.green})}
+                        {mats.map((m,mi)=>{const q=Number(m.qty||1),u=unitOf(m),fr=Number(m.freight||0);
+                          return <React.Fragment key={mi}>
+                            {line(`${m.name}${m.brand?` · ${m.brand}`:""}${m.imported?" (importado)":""}`,`${nf2(q)} × ${fmtBRL(u)}`,u*q,m.noCharge?{text:"sem cobrança",color:B.gray500}:{})}
+                            {fr>0&&line("Frete da peça",m.name,fr)}
+                          </React.Fragment>;})}
+                      </div>
+                    </div>);
+                  };
+                  const divBlock=(key,title,divColor,list,extras,discPct,divTotal)=>{
+                    const shown=list.filter(t=>t.warranty||taskCost(t,defaultRate).total>0.004);
+                    if(!shown.length&&!extras.length) return null;
+                    const labor=list.reduce((s,t)=>s+taskCost(t,defaultRate).labor,0);
+                    const parts=list.reduce((s,t)=>s+taskCost(t,defaultRate).mat,0);
+                    const pfr=list.reduce((s,t)=>s+taskCost(t,defaultRate).freight,0);
+                    const disc=labor*pctOf(discPct)/100;
+                    const groups={}; extras.forEach(e=>{groups[e.group]=(groups[e.group]||0)+e.value;});
+                    return (<div key={key} style={{marginTop:14}}>
+                      <div style={{...cap,color:divColor,marginBottom:4}}>{title}</div>
+                      {buildCatOrder(shown).map(cat=>(<div key={cat||"__none__"} style={{marginTop:8}}>
+                        <div style={{...cap,fontSize:9}}>{cat||"Outros serviços"}</div>
+                        {shown.filter(t=>(t.category||null)===cat).map(t=>taskBlock(t,divColor))}
+                      </div>))}
+                      {extras.length>0&&<div style={{marginTop:12}}>
+                        <div style={{...cap,fontSize:9}}>Despesas adicionais</div>
+                        <div style={{borderTop:`1px solid ${B.gray700}`,paddingTop:6}}>{extras.map((e,ei)=><React.Fragment key={ei}>{line(e.label,e.sub,e.value)}</React.Fragment>)}</div>
+                        {extras.some(e=>e.group==="Peças importadas")&&<div style={{fontSize:10,color:B.gray500,lineHeight:1.5,marginTop:4}}>Peças importadas: o valor final de cada peça é calculado com base no câmbio, nos impostos, no frete, na taxa do importador e na garantia de recebimento do material.</div>}
+                      </div>}
+                      <div style={{marginTop:12,padding:"10px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:10}}>
+                        {parts>0.004&&line("Peças e materiais",null,parts)}
+                        {labor>0.004&&line(list.some(t=>!t.warranty&&taskCost(t,defaultRate).discount>0)?"Mão de obra (já com os descontos)":"Mão de obra",null,labor)}
+                        {pfr>0.004&&line("Frete das peças",null,pfr)}
+                        {Object.entries(groups).map(([g,val])=><React.Fragment key={g}>{line(g,null,val)}</React.Fragment>)}
+                        {disc>0.004&&line(`Desconto sobre a mão de obra (${pctOf(discPct)}%)`,null,disc,{neg:true,color:B.green})}
+                        <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",borderTop:`1px solid ${B.gray600}`,marginTop:6,paddingTop:8}}>
+                          <span style={{fontSize:13,fontWeight:800,color:B.white}}>{both?`Total ${title.replace("OSC ","")}`:"Total da OS"}</span>
+                          <span style={{fontSize:15,fontWeight:900,color:divColor}}>{fmtBRL(divTotal)}</span>
+                        </div>
+                      </div>
+                    </div>);
+                  };
+                  const fuels=[...(Number(v.fuelCost||0)>0?[{type:"Combustível",date:"",value:Number(v.fuelCost)}]:[]),...(v.fuels||[]).filter(f=>Number(f.value)>0)];
+                  const perfExtras=[
+                    ...fuels.map(f=>({group:"Combustível",label:f.type||"Combustível",sub:f.date?new Date(f.date+"T12:00").toLocaleDateString("pt-BR"):null,value:Number(f.value)})),
+                    ...(v.tows||[]).filter(t=>Number(t.value)>0).map((t,i)=>({group:"Reboque",label:`Reboque ${i+1}`,sub:t.origin&&t.destination?`${t.origin} > ${t.destination}`:(t.origin||t.destination||null),value:Number(t.value)})),
+                    ...(v.freights||[]).filter(f=>Number(f.value)>0).map((f,i)=>({group:"Frete",label:`Frete ${i+1}`,sub:[f.origin&&f.destination?`${f.origin} > ${f.destination}`:(f.origin||f.destination||""),f.description].filter(Boolean).join(" · ")||null,value:Number(f.value)})),
+                    ...(v.importParts||[]).filter(p=>importFinal(p)>0).map(p=>({group:"Peças importadas",label:p.name||"Peça importada",sub:`Peça importada · ${p.arrived?"Chegou":"A caminho"}`,value:importFinal(p)})),
+                  ];
+                  const both=perfTotal>0.004&&finTotal>0.004;
+                  return (<div style={{padding:"2px 4px"}}>
+                    <div style={{fontSize:11,color:B.gray500,lineHeight:1.5,marginTop:10}}>Cada serviço mostra a mão de obra e as peças que entram no valor dele. No fim, a soma de tudo até o total da OS.</div>
+                    {perfTotal>0.004&&divBlock("perf","OSC Performance",B.orange,perfTasks,perfExtras,v.osDiscountPct,perfTotal)}
+                    {finTotal>0.004&&divBlock("fin","OSC Finishing Division",FD.primary,finTasks,[],v.osDiscountPctFinishing,finTotal)}
+                    {both&&<div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",marginTop:12,padding:"12px 12px",borderRadius:10,border:`1px solid ${B.gray600}`}}>
+                      <span style={{fontSize:14,fontWeight:800,color:B.white}}>Total da OS</span>
+                      <span style={{fontSize:16,fontWeight:900,color:B.white}}>{fmtBRL(total)}</span>
+                    </div>}
+                  </div>);
+                }
+function OsDetailToggle({defaultOpen=false,...p}) {
+  const [open,setOpen]=useState(defaultOpen);
+  return (<div style={{padding:"0 14px 12px"}}>
+    <button onClick={()=>setOpen(o=>!o)} aria-expanded={open} style={{width:"100%",minHeight:44,display:"flex",alignItems:"center",gap:10,padding:"0 14px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:12,color:B.white,fontWeight:800,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>
+      <span style={{flex:1,textAlign:"left"}}>Detalhamento da OS</span>
+      {open?<IChevU s={14} c={B.gray400}/>:<IChevD s={14} c={B.gray400}/>}
+    </button>
+    {open&&<OsDetailList {...p}/>}
+  </div>);
+}
 function PvMatToggle({count,children}) {
   const [open,setOpen]=useState(false);
   if(!count) return null;
@@ -13909,92 +14007,7 @@ function PublicVehicleView({initialTab,vehicleId,vehicles,tasks,employees,client
                   <span style={{flex:1,textAlign:"left"}}>Detalhamento da OS</span>
                   {detOpen?<IChevU s={14} c={B.gray400}/>:<IChevD s={14} c={B.gray400}/>}
                 </button>
-                {detOpen&&(()=>{
-                  const nf2=n=>Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:2});
-                  const pctOf=x=>parseFloat(String(x||0).replace(",","."))||0;
-                  const unitOf=m=>m.fromStock?Number(m.cost||0):Number(m.cost||0)*(1+(m.markup!=null?Number(m.markup):(m.quoteOnly?0:50))/100);
-                  const cap={fontSize:10,fontWeight:700,color:B.gray500,textTransform:"uppercase",letterSpacing:1.2};
-                  const line=(label,sub,val,o={})=>(<div style={{display:"flex",alignItems:"baseline",gap:10,padding:"5px 0"}}>
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:12,color:o.color||B.gray300,lineHeight:1.35}}>{label}</div>
-                      {sub&&<div style={{fontSize:11,color:B.gray500,marginTop:1}}>{sub}</div>}
-                    </div>
-                    <span style={{fontSize:12,color:o.color||B.gray200,fontWeight:600,whiteSpace:"nowrap"}}>{o.text||((o.neg?"– ":"")+fmtBRL(val))}</span>
-                  </div>);
-                  const taskBlock=(t,divColor)=>{
-                    const c=taskCost(t,defaultRate);
-                    const rate=t.ratePerHour!=null?Number(t.ratePerHour):Number(defaultRate||0);
-                    const mats=(t.materials||[]).filter(m=>m.name);
-                    const status=t.warranty?"Garantia, sem cobrança":[t.done?"Concluído":"Em andamento",t.outsourced?"Terceirizado":null].filter(Boolean).join(" · ");
-                    return (<div key={t.id} style={{padding:"12px 0",borderTop:`1px solid ${B.gray700}`}}>
-                      <div style={{display:"flex",alignItems:"baseline",gap:10}}>
-                        <div style={{flex:1,minWidth:0}}>
-                          <div style={{fontSize:13,fontWeight:700,color:B.white,lineHeight:1.35}}>{t.label}</div>
-                          <div style={{fontSize:10,color:t.warranty?B.red:t.done?B.green:B.gray500,marginTop:2,letterSpacing:.3}}>{status}</div>
-                        </div>
-                        <span style={{fontSize:14,fontWeight:800,color:t.warranty?B.gray400:B.white,whiteSpace:"nowrap"}}>{t.warranty?"Cortesia":fmtBRL(c.total)}</span>
-                      </div>
-                      <div style={{marginTop:6,paddingLeft:10,borderLeft:`2px solid ${divColor}33`}}>
-                        {Number(t.hours||0)>0&&line("Mão de obra",t.rateType==="qty"?(Number(t.hours)===1?null:`${nf2(t.hours)} × ${fmtBRL(rate)}`):`${nf2(t.hours)} h × ${fmtBRL(rate)} por hora`,c.laborGross,t.warranty?{text:"cortesia",color:B.gray500}:{})}
-                        {!t.warranty&&c.discount>0&&line("Desconto na mão de obra",null,c.discount,{neg:true,color:B.green})}
-                        {mats.map((m,mi)=>{const q=Number(m.qty||1),u=unitOf(m),fr=Number(m.freight||0);
-                          return <React.Fragment key={mi}>
-                            {line(`${m.name}${m.brand?` · ${m.brand}`:""}${m.imported?" (importado)":""}`,`${nf2(q)} × ${fmtBRL(u)}`,u*q,m.noCharge?{text:"sem cobrança",color:B.gray500}:{})}
-                            {fr>0&&line("Frete da peça",m.name,fr)}
-                          </React.Fragment>;})}
-                      </div>
-                    </div>);
-                  };
-                  const divBlock=(key,title,divColor,list,extras,discPct,divTotal)=>{
-                    const shown=list.filter(t=>t.warranty||taskCost(t,defaultRate).total>0.004);
-                    if(!shown.length&&!extras.length) return null;
-                    const labor=list.reduce((s,t)=>s+taskCost(t,defaultRate).labor,0);
-                    const parts=list.reduce((s,t)=>s+taskCost(t,defaultRate).mat,0);
-                    const pfr=list.reduce((s,t)=>s+taskCost(t,defaultRate).freight,0);
-                    const disc=labor*pctOf(discPct)/100;
-                    const groups={}; extras.forEach(e=>{groups[e.group]=(groups[e.group]||0)+e.value;});
-                    return (<div key={key} style={{marginTop:14}}>
-                      <div style={{...cap,color:divColor,marginBottom:4}}>{title}</div>
-                      {buildCatOrder(shown).map(cat=>(<div key={cat||"__none__"} style={{marginTop:8}}>
-                        <div style={{...cap,fontSize:9}}>{cat||"Outros serviços"}</div>
-                        {shown.filter(t=>(t.category||null)===cat).map(t=>taskBlock(t,divColor))}
-                      </div>))}
-                      {extras.length>0&&<div style={{marginTop:12}}>
-                        <div style={{...cap,fontSize:9}}>Despesas adicionais</div>
-                        <div style={{borderTop:`1px solid ${B.gray700}`,paddingTop:6}}>{extras.map((e,ei)=><React.Fragment key={ei}>{line(e.label,e.sub,e.value)}</React.Fragment>)}</div>
-                        {extras.some(e=>e.group==="Peças importadas")&&<div style={{fontSize:10,color:B.gray500,lineHeight:1.5,marginTop:4}}>Peças importadas: o valor final de cada peça é calculado com base no câmbio, nos impostos, no frete, na taxa do importador e na garantia de recebimento do material.</div>}
-                      </div>}
-                      <div style={{marginTop:12,padding:"10px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:10}}>
-                        {parts>0.004&&line("Peças e materiais",null,parts)}
-                        {labor>0.004&&line(list.some(t=>!t.warranty&&taskCost(t,defaultRate).discount>0)?"Mão de obra (já com os descontos)":"Mão de obra",null,labor)}
-                        {pfr>0.004&&line("Frete das peças",null,pfr)}
-                        {Object.entries(groups).map(([g,val])=><React.Fragment key={g}>{line(g,null,val)}</React.Fragment>)}
-                        {disc>0.004&&line(`Desconto sobre a mão de obra (${pctOf(discPct)}%)`,null,disc,{neg:true,color:B.green})}
-                        <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",borderTop:`1px solid ${B.gray600}`,marginTop:6,paddingTop:8}}>
-                          <span style={{fontSize:13,fontWeight:800,color:B.white}}>{both?`Total ${title.replace("OSC ","")}`:"Total da OS"}</span>
-                          <span style={{fontSize:15,fontWeight:900,color:divColor}}>{fmtBRL(divTotal)}</span>
-                        </div>
-                      </div>
-                    </div>);
-                  };
-                  const fuels=[...(Number(v.fuelCost||0)>0?[{type:"Combustível",date:"",value:Number(v.fuelCost)}]:[]),...(v.fuels||[]).filter(f=>Number(f.value)>0)];
-                  const perfExtras=[
-                    ...fuels.map(f=>({group:"Combustível",label:f.type||"Combustível",sub:f.date?new Date(f.date+"T12:00").toLocaleDateString("pt-BR"):null,value:Number(f.value)})),
-                    ...(v.tows||[]).filter(t=>Number(t.value)>0).map((t,i)=>({group:"Reboque",label:`Reboque ${i+1}`,sub:t.origin&&t.destination?`${t.origin} > ${t.destination}`:(t.origin||t.destination||null),value:Number(t.value)})),
-                    ...(v.freights||[]).filter(f=>Number(f.value)>0).map((f,i)=>({group:"Frete",label:`Frete ${i+1}`,sub:[f.origin&&f.destination?`${f.origin} > ${f.destination}`:(f.origin||f.destination||""),f.description].filter(Boolean).join(" · ")||null,value:Number(f.value)})),
-                    ...(v.importParts||[]).filter(p=>importFinal(p)>0).map(p=>({group:"Peças importadas",label:p.name||"Peça importada",sub:`Peça importada · ${p.arrived?"Chegou":"A caminho"}`,value:importFinal(p)})),
-                  ];
-                  const both=perfTotal>0.004&&finTotal>0.004;
-                  return (<div style={{padding:"2px 4px"}}>
-                    <div style={{fontSize:11,color:B.gray500,lineHeight:1.5,marginTop:10}}>Cada serviço mostra a mão de obra e as peças que entram no valor dele. No fim, a soma de tudo até o total da OS.</div>
-                    {perfTotal>0.004&&divBlock("perf","OSC Performance",B.orange,perfTasks,perfExtras,v.osDiscountPct,perfTotal)}
-                    {finTotal>0.004&&divBlock("fin","OSC Finishing Division",FD.primary,finTasks,[],v.osDiscountPctFinishing,finTotal)}
-                    {both&&<div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",marginTop:12,padding:"12px 12px",borderRadius:10,border:`1px solid ${B.gray600}`}}>
-                      <span style={{fontSize:14,fontWeight:800,color:B.white}}>Total da OS</span>
-                      <span style={{fontSize:16,fontWeight:900,color:B.white}}>{fmtBRL(activeTotal)}</span>
-                    </div>}
-                  </div>);
-                })()}
+                {detOpen&&<OsDetailList v={v} perfTasks={perfTasks} finTasks={finTasks} perfTotal={perfTotal} finTotal={finTotal} total={activeTotal} defaultRate={defaultRate} fmtBRL={fmtBRL}/>}
               </div>}
               {/* Pix info (se não houver o card "Pagamento" no topo) */}
               {activeBalance>0&&pendingNow<=0.005&&<PayMethodsBox/>}
@@ -14322,7 +14335,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.29.286";
+const APP_VERSION = "2026.11.29.287";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

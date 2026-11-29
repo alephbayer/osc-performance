@@ -912,6 +912,7 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                       <div style={{fontSize:12,fontWeight:700,color:B.white}}>{fmtBRL(tv)}</div>
                       <div style={{fontSize:9,fontWeight:700,letterSpacing:.5,color:bal>=0.01?B.red:B.green}}>{bal>=0.01?`EM ABERTO ${fmtBRL(bal)}`:"QUITADO"}</div>
                     </div>
+                    {tv>0&&<StatementIconBtn onRun={()=>generateClosedStatementPDF({h,vehicle:v,client,company,defaultRate,payments})}/>}
                   </div>);
                 })}
               </div>}
@@ -13243,6 +13244,13 @@ function StatementBtn({onRun,label="Baixar extrato desta OS (PDF)",style}) {
     {gen?"Gerando extrato…":label}
   </button>;
 }
+function StatementIconBtn({onRun}) {
+  const [gen,setGen]=useState(false);
+  return <button title="Baixar extrato desta OS (PDF)" aria-label="Baixar extrato desta OS (PDF)" disabled={gen} onClick={async e=>{e.stopPropagation();setGen(true);try{await onRun();}catch(err){console.error(err);alert("Não foi possível gerar o extrato agora. Tente de novo.");}setGen(false);}} style={{flexShrink:0,display:"inline-flex",alignItems:"center",gap:5,height:30,padding:"0 10px",background:"none",border:`1px solid ${B.gray600}`,borderRadius:8,color:B.gray300,fontSize:11,fontWeight:700,cursor:gen?"wait":"pointer",fontFamily:"inherit",opacity:gen?.6:1}}>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+    {gen?"…":"Extrato"}
+  </button>;
+}
 function OsDetailToggle({defaultOpen=false,...p}) {
   const [open,setOpen]=useState(defaultOpen);
   return (<div style={{padding:"0 14px 12px"}}>
@@ -14096,6 +14104,7 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
                         <div style={{fontSize:10,color:"#fca5a5",marginBottom:1}}>Em aberto</div>
                         <div style={{fontSize:16,fontWeight:900,color:B.white}}>{fmtBRL(owed)}</div>
                       </div>}
+                    <StatementIconBtn onRun={()=>generateClosedStatementPDF({h,vehicle:v,client:cli,company,defaultRate,payments})}/>
                   </div>
                   {payments.filter(p=>p.osHistoryId===h.id).length>0&&<div style={{marginTop:10,paddingTop:10,borderTop:`1px solid ${settled?B.green+"22":B.gray700}`,display:"flex",flexDirection:"column"}}>
                     {payments.filter(p=>p.osHistoryId===h.id).map((p,pi,arr)=>(
@@ -14398,7 +14407,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.29.289";
+const APP_VERSION = "2026.11.29.290";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

@@ -3,6 +3,10 @@
     "date": "2026-11-29",
     "changes": [
       {
+        "type": "fix",
+        "text": "Portal do cliente e link de acompanhamento: botão \"Extrato\" também na lista de OSs anteriores da aba Conta"
+      },
+      {
         "type": "feat",
         "text": "Extrato também para OS já fechadas: botão \"Baixar extrato desta OS\" na aba Histórico do link de acompanhamento e nas OS anteriores do portal, com os serviços e o total registrados no fechamento e os pagamentos recebidos"
       },

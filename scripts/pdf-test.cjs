@@ -39,7 +39,9 @@ __ext('async function generateClosedStatementPDF(','generateClosedStatementPDF')
 __ext('function partialChargeItems(','partialChargeItems');
 __ext('function quoteToPdfTasks(','quoteToPdfTasks');
 __ext('async function generateBudgetPDF(','generateBudgetPDF');
-{const a=__app.indexOf('const quoteItemTotal=');eval('globalThis.quoteItemTotal='+__app.slice(a,__app.indexOf('\n',a)).replace('const quoteItemTotal=',''));}
+for(const nm of ['quoteItemTotal','quoteApprovedSet','QX_KEYS','quoteExtraValue','histOsLabel']){const a=__app.indexOf('const '+nm+'=');eval('globalThis.'+nm+'='+__app.slice(a,__app.indexOf('\n',a)).replace('const '+nm+'=',''));}
+__ext('function quoteItemToTask(','quoteItemToTask');
+__ext('function quoteCalc(','quoteCalc');
 __ext('function partialChargeBuild(','partialChargeBuild');
 const renderElegantQuote=(...a)=>globalThis.renderElegantQuote(...a);
 
@@ -122,8 +124,13 @@ const orcamento=async()=>{
   {label:"Troca de pastilhas dianteiras",hours:1.5,price:630,category:"Freios",materials:[{name:"Pastilhas cerâmicas",qty:1,cost:420,markup:40}]},
   {label:"Tarefa interna sem valor",hours:0,price:0},
  ];
- const soma=items.reduce((s,it)=>s+quoteItemTotal(it),0); console.log("total esperado (tela):",soma.toFixed(2));
- await globalThis.generateBudgetPDF({quote:{division:"performance",items,tempName:"Cliente Novo",tempPhone:"21999998888",tempModel:"BMW 320i",tempPlate:"ABC1D23",tempVehicle:{year:2019,color:"Branco"}},client:null,vehicle:null,company,defaultRate:420});
+ items[2].discount=100; items.push({label:"Reaperto do coletor",hours:1,price:420,warranty:true});
+ const extras={osDiscountPct:10,importParts:[{name:"Prisioneiros ARP",cur:"USD",amount:419.99,rate:5,taxPct:60,extra:50,discount:0,taskRef:"Revisão completa"}],freights:[{origin:"SP",destination:"RJ",description:"Peças",value:180,taskRef:"Troca de pastilhas dianteiras"}],tows:[{origin:"Barra",destination:"Oficina",value:350}],fuels:[{type:"Gasolina",value:200}]};
+ const qq={division:"performance",items,extras};
+ console.log("total esperado (tela):",quoteCalc(qq).total.toFixed(2));
+ const qp={...qq,status:"approved",approvedItems:[{...items[0],idx:0},{...items[1],idx:1}]};
+ console.log("aprovação parcial (sem pastilhas e frete ligado a ela):",quoteCalc(qp,{approvedOnly:true}).total.toFixed(2));
+ await globalThis.generateBudgetPDF({quote:{division:"performance",items,extras,tempName:"Cliente Novo",tempPhone:"21999998888",tempModel:"BMW 320i",tempPlate:"ABC1D23",tempVehicle:{year:2019,color:"Branco"}},client:null,vehicle:null,company,defaultRate:420});
  require("fs").renameSync(`orcamento-ABC1D23-${day}.pdf`,out+"-perf.pdf");
  const fi=[{label:"Pintura completa",hours:1,price:18000,category:"Pintura",materials:[{name:"Verniz HS",qty:2,cost:300,markup:50}]},{label:"Polimento técnico",price:1500}];
  console.log("total esperado fin:",fi.reduce((s,it)=>s+quoteItemTotal(it),0).toFixed(2));

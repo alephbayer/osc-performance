@@ -134,12 +134,55 @@ const payMethodLabel=m=>{ const t=String(m||"").trim(); if(!t) return ""; if(t==
 const PayMethodOptions=({value})=>{ const v=payMethodLabel(value); return <>{!PAY_METHODS.includes(v)&&v&&<option value={value}>{v}</option>}{PAY_METHODS.map(m=><option key={m}>{m}</option>)}</>; };
 // "Hoje" no fuso local em YYYY-MM-DD (toISOString usa UTC e vira o dia seguinte depois das 21h)
 const todayLocal=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-// valor de um item do orçamento: M.O./valor + peças com markup (o mesmo que soma no total)
-const quoteItemTotal=it=>Number(it?.price||0)+(it?.materials||[]).reduce((ms,m)=>ms+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0);
+// valor de um item do orçamento: a mesma conta da tarefa da OS (M.O. − desconto + peças com markup; cortesia não cobra M.O.)
+const quoteItemTotal=it=>it?taskCost(quoteItemToTask(it),0).total:0;
 const quoteTotal=items=>(items||[]).reduce((s,it)=>s+quoteItemTotal(it),0);
 // Aprovação parcial: approvedItems guarda cópias dos itens com idx (posição em items). Sem idx (aprovações antigas) = tudo aprovado.
 const quoteApprovedSet=q=>{ const ai=q?.approvedItems||[]; return ai.length&&ai.every(a=>a.idx!=null)?new Set(ai.map(a=>a.idx)):null; };
 const quotePickItems=(items,off)=>(items||[]).map((it,i)=>({...it,idx:i})).filter(it=>!off?.[it.idx]);
+// Despesas do orçamento (como na OS, só Performance): extras = {importParts, freights, tows, fuels, osDiscountPct}
+const QX_KEYS=["importParts","freights","tows","fuels"];
+const quoteExtraValue=(k,x)=>k==="importParts"?importFinal(x):Number(x?.value||0);
+// Conta do orçamento. approvedOnly: só os itens aprovados (aprovação parcial) e só as despesas que não estão
+// ligadas (taskRef = nome do serviço) a um serviço recusado. Desconto geral = % sobre a mão de obra, como na OS.
+function quoteCalc(q,{approvedOnly=false}={}){
+  const items=(q?.items||[]).map((it,i)=>({...it,idx:i}));
+  const set=approvedOnly?quoteApprovedSet(q):null;
+  const use=set?items.filter(it=>set.has(it.idx)):items;
+  const keep=new Set(use.map(it=>it.label)), out=new Set(items.filter(it=>!use.includes(it)).map(it=>it.label));
+  const perf=(q?.division||"performance")!=="finishing";
+  const ex=q?.extras||{};
+  const pick=k=>perf?(Array.isArray(ex[k])?ex[k]:[]).filter(x=>quoteExtraValue(k,x)>0&&!(x.taskRef&&out.has(x.taskRef)&&!keep.has(x.taskRef))):[];
+  const extras=Object.fromEntries(QX_KEYS.map(k=>[k,pick(k)]));
+  const itemsTotal=use.reduce((s,it)=>s+quoteItemTotal(it),0);
+  const labor=use.reduce((s,it)=>s+taskCost(quoteItemToTask(it),0).labor,0);
+  const pct=Math.max(0,Math.min(100,Number(ex.osDiscountPct||0)));
+  const disc=labor*pct/100;
+  const extrasTotal=QX_KEYS.reduce((s,k)=>s+extras[k].reduce((a,x)=>a+quoteExtraValue(k,x),0),0);
+  return {items:use,extras,itemsTotal,extrasTotal,labor,pct,disc,total:itemsTotal+extrasTotal-disc};
+}
+// Lista das despesas e do desconto para o cliente (link ?q= e portal): só valores finais em reais, sem cotação nem percentuais de imposto
+function QuoteExtrasLines({calc,dark=false}){
+  const c=calc; if(!c||(!c.extrasTotal&&!c.disc)) return null;
+  const rows=[
+    ...c.extras.importParts.map(p=>[p.name||"Peça importada","Peça importada"+(p.taskRef?` · ${p.taskRef}`:""),importFinal(p)]),
+    ...c.extras.freights.map((f,i)=>[`Frete ${i+1}`,[f.origin&&f.destination?`${f.origin} > ${f.destination}`:(f.origin||f.destination||""),f.description,f.taskRef].filter(Boolean).join(" · "),Number(f.value)]),
+    ...c.extras.tows.map((t,i)=>[`Reboque ${i+1}`,t.origin&&t.destination?`${t.origin} > ${t.destination}`:(t.origin||t.destination||""),Number(t.value)]),
+    ...c.extras.fuels.map(f=>[f.type||"Combustível","",Number(f.value)]),
+  ];
+  const tx=dark?B.white:"#222", sub=dark?B.gray500:"#999", ln=dark?B.gray700:"#f0f0f5";
+  return <div>
+    {rows.map(([l,s2,v],i)=><div key={i} style={{display:"flex",justifyContent:"space-between",gap:12,padding:"9px 0",borderTop:`1px solid ${ln}`}}>
+      <div style={{minWidth:0}}><div style={{fontWeight:700,fontSize:13,color:tx}}>{l}</div>{s2&&<div style={{fontSize:11,color:sub,marginTop:2}}>{s2}</div>}</div>
+      <div style={{fontWeight:700,fontSize:13,color:tx,flexShrink:0}}>{fmtBRL(v)}</div>
+    </div>)}
+    {c.extras.importParts.length>0&&<div style={{fontSize:10.5,color:sub,lineHeight:1.5,padding:"2px 0 8px"}}>O valor final de cada peça importada é calculado com base no câmbio, nos impostos, no frete, na taxa do importador e na garantia de recebimento do material.</div>}
+    {c.disc>0.004&&<div style={{display:"flex",justifyContent:"space-between",gap:12,padding:"9px 0",borderTop:`1px solid ${ln}`}}>
+      <div style={{fontWeight:700,fontSize:13,color:"#dc2626"}}>Desconto sobre mão de obra</div>
+      <div style={{fontWeight:700,fontSize:13,color:"#dc2626",flexShrink:0}}>– {fmtBRL(c.disc)}</div>
+    </div>}
+  </div>;
+}
 const fmtOS  =n  => n!=null ? `OS-${String(n).padStart(3,"0")}` : "";
 const fmtOSFD=n  => n!=null ? `FD-${String(n).padStart(3,"0")}` : "";
 // OS fechada: número do app ou, se importada de sistema antigo, "Onmotor 438"
@@ -166,6 +209,7 @@ function elapsedTime(enteredAt, endMs) {
 const cleanPhone=(p="")=>p.replace(/\D/g,"");
 const samePhone=(a,b)=>cleanPhone(a)===cleanPhone(b)&&cleanPhone(a).length>0;
 const LOGIN_KEY="osc_mech_session";
+const mechSessionInit=()=>{ try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return !!(v?.token&&v?.id); }catch{ return false; } };
 const CLIENT_TOKEN_KEY="osc_client_token"; // sessão do portal do cliente (token criado no banco)
 
 // ─── Client Login Screen ──────────────────────────────────────────────────────
@@ -209,7 +253,6 @@ function PinInput({label, onSubmit, error, submitLabel="Confirmar", autoFocus=tr
       {submitLabel}
     </button>
   </div>);
-const mechSessionInit=()=>{ try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return !!(v?.token&&v?.id); }catch{ return false; } };
 }
 
 // Mesmo login (celular + PIN no banco) para o portal do cliente e o do mecânico.
@@ -1037,14 +1080,14 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
         {cliQuotes.length===0&&<div style={{textAlign:"center",padding:"48px 0",color:B.gray500,fontSize:13}}>Nenhum orçamento encontrado.</div>}
         {[...cliQuotes].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).map(q=>{
           const items=q.items||[];
-          const total=quoteTotal(items);
+          const calc=quoteCalc(q), total=calc.total;
           const vModel=q.vehicleId?vehTitle(vehicles.find(v=>v.id===q.vehicleId)):q.tempModel;
           const isPending=q.status==="draft"||q.status==="sent";
           const statusCfg={draft:{label:"Pendente",color:B.amber},sent:{label:"Aguardando aprovação",color:B.amber},approved:{label:"Aprovado",color:B.green},rejected:{label:"Recusado",color:B.red}};
           const cfg=statusCfg[q.status]||statusCfg.draft;
           const sec={fontSize:10,letterSpacing:1,color:B.gray500,fontWeight:700,textTransform:"uppercase",marginBottom:8};
           const canPick=isPending&&items.length>1, off=offQ[q.id]||{};
-          const picked=quotePickItems(items,canPick?off:null), pickedTotal=quoteTotal(picked);
+          const picked=quotePickItems(items,canPick?off:null), pickedTotal=quoteCalc({...q,status:"approved",approvedItems:picked},{approvedOnly:true}).total;
           const apprSet=q.status==="approved"?quoteApprovedSet(q):null;
           return(<div key={q.id} style={{background:B.gray800,borderRadius:16,marginBottom:14,overflow:"hidden",border:`1px solid ${isPending?B.amber+"55":B.gray700}`}}>
             <div style={{padding:"16px 18px 14px"}}>
@@ -1073,16 +1116,17 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                     {(it.materials||[]).length>0&&<div style={{fontSize:11,color:B.gray500,marginTop:2}}>Peças: {(it.materials||[]).map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${m.qty}`:""}`).join(", ")}</div>}
                     {apprSet&&!apprSet.has(i)&&<div style={{fontSize:11,color:B.gray500,marginTop:2,fontWeight:700}}>Não aprovado</div>}
                   </div>
-                  <div style={{fontWeight:700,fontSize:13,color:B.white,flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>
+                  <div style={{fontWeight:700,fontSize:13,color:it.warranty?B.green:B.white,flexShrink:0}}>{it.warranty&&!(quoteItemTotal(it)>0)?"Cortesia":fmtBRL(quoteItemTotal(it))}</div>
                 </div>);
               })}
+              <QuoteExtrasLines calc={calc} dark/>
               <div style={{borderTop:`1px solid ${B.gray600}`,marginTop:6,paddingTop:12,display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
                 <span style={{fontSize:10,letterSpacing:1,color:B.gray400,fontWeight:700,textTransform:"uppercase"}}>Total estimado</span>
                 <span style={{fontSize:22,fontWeight:800,color:B.orange,letterSpacing:-.4}}>{fmtBRL(total)}</span>
               </div>
               {((canPick&&picked.length<items.length)||(apprSet&&apprSet.size<items.length))&&<div style={{marginTop:8,display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
                 <span style={{fontSize:10,letterSpacing:1,color:B.green,fontWeight:700,textTransform:"uppercase"}}>{apprSet?`Aprovado · ${apprSet.size} de ${items.length}`:`Selecionados · ${picked.length} de ${items.length}`}</span>
-                <span style={{fontSize:17,fontWeight:800,color:B.green}}>{fmtBRL(apprSet?quoteTotal(q.approvedItems):pickedTotal)}</span>
+                <span style={{fontSize:17,fontWeight:800,color:B.green}}>{fmtBRL(apprSet?quoteCalc(q,{approvedOnly:true}).total:pickedTotal)}</span>
               </div>}
               {total>0&&<button onClick={()=>generateBudgetPDF({quote:q,client,vehicle:q.vehicleId?vehicles.find(v=>v.id===q.vehicleId):null,company,defaultRate}).catch(()=>{})}
                 style={{marginTop:12,width:"100%",minHeight:40,borderRadius:10,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontWeight:700,fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"inherit"}}>
@@ -2298,7 +2342,7 @@ async function renderElegantQuote(o) {
         const ph=(f.photos||[]).slice(0,4);
         if(ph.length){ need(32); y+=3; let px=mx+4; for(const u of ph){ try{ const img=await loadImageBase64(u); doc.addImage(img,"JPEG",px,y,28,28); px+=30; }catch{} } y+=29; }
       }
-      imps.forEach(p=>row(p.name||"Peça importada",`Peça importada  ·  ${nf(p.amount)} ${p.cur||"USD"}  ·  ${p.arrived?"Chegou":"A caminho"}`,importFinal(p)));
+      imps.forEach(p=>row(p.name||"Peça importada",`Peça importada  ·  ${nf(p.amount)} ${p.cur||"USD"}${o.budget?(p.taskRef?`  ·  ${p.taskRef}`:""):`  ·  ${p.arrived?"Chegou":"A caminho"}`}`,importFinal(p)));
       if(imps.length){ doc.setFont("helvetica","italic"); doc.setFontSize(7.5); const nl=doc.splitTextToSize("Peças importadas: o valor final de cada peça é calculado com base no câmbio, nos impostos, no frete, na taxa do importador e na garantia de recebimento do material.",cw-8); need(nl.length*3.8+6); y+=5; doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor(...gray); nl.forEach(l=>{ doc.text(l,mx+4,y); y+=3.8; }); }
     }
   }
@@ -2482,10 +2526,13 @@ function quoteItemToTask(it){
   const byHour=!it.outsourced&&h>0&&price>0;
   return { label:it.label||"Serviço", description:it.description||"", category:it.category||null, outsourced:!!it.outsourced,
     hours:byHour?h:(price>0?1:0), ratePerHour:byHour?price/h:price, rateType:byHour?"hour":"qty",
+    discount:Math.max(0,Number(it.discount||0)), warranty:!!it.warranty,
+    ...(it.featured||it.spec?{featured:!!it.featured,spec:it.spec||null,specPhotos:it.specPhotos||null}:{}),
     materials:(it.materials||[]).map(m=>({name:m.name||"Peça",brand:m.brand||"",qty:Number(m.qty||1),cost:Number(m.cost||0),markup:Number(m.markup||0),quoteOnly:true,...(m.stockId?{quoteStockId:m.stockId}:{})})) };
 }
 function quoteToPdfTasks(items){
-  return (items||[]).filter(it=>quoteItemTotal(it)>0.004).map((it,i)=>({id:`q${i}`,...quoteItemToTask(it)}));
+  // só serviços cobrados; cortesia (garantia) aparece à parte, como na OS
+  return (items||[]).map((it,i)=>({id:`q${i}`,...quoteItemToTask(it)})).filter(t=>t.warranty||taskCost(t,0).total>0.004);
 }
 async function generateBudgetPDF({quote, client, vehicle, company, defaultRate}) {
   const fin=(quote.division||"performance")==="finishing";
@@ -2493,12 +2540,13 @@ async function generateBudgetPDF({quote, client, vehicle, company, defaultRate})
   const v=vehicle||{ model:quote.tempModel||"", plate:quote.tempPlate||"", year:tv.year||"", color:tv.color||"", brand:tv.brand||"" };
   const cli=client||(quote.tempName?{name:quote.tempName,phone:quote.tempPhone||""}:null);
   const plate=(v.plate||"").replace(/\s/g,"");
-  const ts=quoteToPdfTasks(quote.items);
+  const all=quoteToPdfTasks(quote.items), ts=all.filter(t=>!t.warranty), warrantyTs=all.filter(t=>t.warranty);
+  const ex=quoteCalc(quote).extras;
   return renderElegantQuote({
-    vehicle:{...v,fuelCost:0,fuels:[],tows:[],freights:[],importParts:[]}, ts, warrantyTs:[], client:cli, employee:null, company, defaultRate,
+    vehicle:{...v,fuelCost:0,fuels:ex.fuels,tows:ex.tows,freights:ex.freights,importParts:ex.importParts}, ts, warrantyTs, client:cli, employee:null, company, defaultRate,
     accent:fin?[168,85,247]:[221,139,52], accentText:fin?[130,60,200]:[190,105,25],
     divisionName:fin?"OSC Finishing Division":(company?.name||"OSC Group"), osLabel:"",
-    notes:"", checklist:[], perf:!fin, payments:[], osDiscountPct:0,
+    notes:"", checklist:[], perf:!fin, payments:[], osDiscountPct:Number(quote.extras?.osDiscountPct||0), budget:true,
     tagline:fin?"OSC Finishing Division — Excelência em cada detalhe":`${company?.name||"OSC Group"} — Excelência em cada revisão`,
     fileName:`orcamento-${fin?"finishing-":""}${plate||"veiculo"}-${new Date().toISOString().slice(0,10)}.pdf`,
   });
@@ -7198,6 +7246,7 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
       </div>
     </div>
     {open&&<div style={{padding:"12px 16px"}}>
+      {isOwner&&<MechPinReset employee={employee}/>}
       {/* Specialty selector — performance only, owner only */}
       {isOwner&&employee.division!=="finishing"&&<div style={{marginBottom:12,display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
         <span style={{fontSize:11,color:B.gray400,fontWeight:600}}>Especialidade:</span>
@@ -7246,7 +7295,6 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
 }
 
 // Histórico de pagamentos (aportes) do cliente: por carro e por OS, com datas
-      {isOwner&&<MechPinReset employee={employee}/>}
 function ClientPaymentsHistory({cliV,payments,osHistory=[]}) {
   const [open,setOpen]=useState(false); const [openV,setOpenV]=useState({});
   const [per,setPer]=useState("all"); const [meth,setMeth]=useState("");
@@ -9834,10 +9882,10 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
   if(!quote) return <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",background:"#f8f9fa",color:"#333",fontSize:15}}>Orçamento não encontrado.</div>;
 
   const items=quote.items||[];
-  const total=quoteTotal(items);
+  const calc=quoteCalc(quote), total=calc.total;
   const alreadyAnswered=quote.status==="approved"||quote.status==="rejected"||done;
   const canPick=!alreadyAnswered&&items.length>1;
-  const picked=quotePickItems(items,off), pickedTotal=quoteTotal(picked);
+  const picked=quotePickItems(items,off), pickedTotal=quoteCalc({...quote,status:"approved",approvedItems:picked},{approvedOnly:true}).total;
   const apprSet=quoteApprovedSet(quote);
   const statusColor=quote.status==="approved"||done==="approved"?B.green:quote.status==="rejected"||done==="rejected"?B.red:B.amber;
   const statusLabel=quote.status==="approved"||done==="approved"?"Aprovado":quote.status==="rejected"||done==="rejected"?"Recusado":"Aguardando aprovação";
@@ -9872,9 +9920,11 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
               {(it.materials||[]).length>0&&<div style={{fontSize:11,color:"#999",marginTop:2}}>Peças: {(it.materials||[]).map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${m.qty}`:""}`).join(", ")}</div>}
               {apprSet&&!apprSet.has(i)&&<div style={{fontSize:11,color:"#999",marginTop:2,fontWeight:700}}>Não aprovado</div>}
             </div>
-            {quoteItemTotal(it)>0&&<div style={{fontWeight:800,fontSize:14,color:"#DD8B34",flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>}
+            {it.warranty&&!(quoteItemTotal(it)>0)?<div style={{fontWeight:800,fontSize:13,color:"#16a34a",flexShrink:0}}>Cortesia</div>
+            :quoteItemTotal(it)>0&&<div style={{fontWeight:800,fontSize:14,color:"#DD8B34",flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>}
           </div>
         ))}
+        {(calc.extrasTotal>0||calc.disc>0)&&<div style={{padding:"0 16px"}}><QuoteExtrasLines calc={calc}/></div>}
         <div style={{padding:"12px 16px",background:"#fafafa",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <span style={{fontWeight:700,fontSize:13,color:"#555"}}>Total estimado</span>
           <span style={{fontWeight:900,fontSize:16,color:"#DD8B34"}}>{fmtBRL(total)}</span>
@@ -9885,7 +9935,7 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
         </div>}
         {apprSet&&apprSet.size<items.length&&<div style={{padding:"10px 16px",background:"#f0fdf4",display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid #dcfce7"}}>
           <span style={{fontWeight:700,fontSize:13,color:"#166534"}}>Aprovado · {apprSet.size} de {items.length}</span>
-          <span style={{fontWeight:900,fontSize:16,color:"#16a34a"}}>{fmtBRL(quoteTotal(quote.approvedItems))}</span>
+          <span style={{fontWeight:900,fontSize:16,color:"#16a34a"}}>{fmtBRL(quoteCalc(quote,{approvedOnly:true}).total)}</span>
         </div>}
       </div>}
       {total>0&&<button onClick={async()=>{ try{ const s=await db.getCompanyPublic(); await generateBudgetPDF({quote,client:null,vehicle:null,company:s.company,defaultRate:s.defaultRate}); }catch(e){ alert("Não foi possível gerar o PDF. Tente de novo."); } }}
@@ -9959,6 +10009,77 @@ function QuoteItemStockSearch({stock=[],onAdd}) {
   </div>);
 }
 
+// Despesas do orçamento: as mesmas da OS (peças importadas, frete, reboque, combustível e desconto geral sobre a M.O.).
+// Peça importada e frete podem ser ligados a um serviço (taskRef = nome do serviço): se o cliente recusar o serviço, a despesa sai junto.
+function QuoteExtrasEditor({extras={},onChange,itemLabels=[]}){
+  const ex=extras||{};
+  const arr=k=>Array.isArray(ex[k])?ex[k]:[];
+  const set=(k,list)=>onChange({...ex,[k]:list});
+  const upd=(k,i,patch)=>{const l=[...arr(k)];l[i]={...l[i],...patch};set(k,l);};
+  const del=(k,i)=>set(k,arr(k).filter((_,j)=>j!==i));
+  const num=v=>parseFloat(String(v).replace(",","."))||0;
+  const numD=v=>parseFloat(String(v).replace(",","."))||0;
+  const lab=t=><div style={{fontSize:9,color:B.gray500,marginBottom:2,letterSpacing:.4}}>{t}</div>;
+  const card={display:"flex",flexDirection:"column",gap:8,background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:8,padding:"9px 11px",marginBottom:6};
+  const selSt={width:"100%",boxSizing:"border-box",minWidth:0,padding:"3px 0",border:"none",borderBottom:`1px solid ${B.gray700}`,background:"transparent",color:B.white,fontSize:12,outline:"none",fontFamily:"inherit"};
+  const refSel=(k,i,x)=><select value={x.taskRef||""} onChange={e=>upd(k,i,{taskRef:e.target.value})} style={{...selSt,fontSize:11,color:x.taskRef?B.white:B.gray500}}>
+    <option value="">Sem serviço vinculado</option>
+    {[...new Set([...itemLabels.filter(Boolean),...(x.taskRef?[x.taskRef]:[])])].map(l=><option key={l} value={l}>{l}{itemLabels.includes(l)?"":" (removido)"}</option>)}
+  </select>;
+  const xBtn=(k,i)=><button onClick={()=>del(k,i)} style={{background:"none",border:"none",cursor:"pointer",color:B.gray500,padding:0,display:"flex"}} onMouseEnter={e=>e.currentTarget.style.color=B.red} onMouseLeave={e=>e.currentTarget.style.color=B.gray500}><IX s={12}/></button>;
+  const head=(t,k,blank,c)=><div style={{display:"flex",alignItems:"center",gap:6,margin:"8px 0 6px"}}>
+    <span style={{fontSize:12,color:B.gray400,fontWeight:600}}>{t}</span>
+    {arr(k).length>0&&<span style={{fontSize:11,color:c,fontWeight:700}}>{fmtBRL(arr(k).reduce((a,x)=>a+quoteExtraValue(k,x),0))}</span>}
+    <button onClick={()=>set(k,[...arr(k),blank])} style={{marginLeft:"auto",background:`${c}22`,border:`1px solid ${c}44`,borderRadius:6,padding:"2px 8px",cursor:"pointer",color:c,fontSize:11,fontWeight:700,display:"flex",alignItems:"center",gap:4}}><IPlus s={11} c={c}/>Adicionar</button>
+  </div>;
+  return <div style={{padding:"10px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:8,marginBottom:10}}>
+    <div style={{fontSize:11,color:B.gray400,fontWeight:700,textTransform:"uppercase",letterSpacing:.5}}>Despesas</div>
+    {head("Peças importadas","importParts",{name:"",cur:"USD",amount:0,rate:0,taxPct:60,extra:0,discount:0,taskRef:""},"#60a5fa")}
+    {arr("importParts").map((ip,i)=>{ const conv=Number(ip.amount||0)*Number(ip.rate||0), fin=importFinal(ip); return <div key={i} style={card}>
+      <div style={{display:"flex",alignItems:"center",gap:8}}><ImpField value={ip.name||""} onSave={v=>upd("importParts",i,{name:v})} placeholder="Nome da peça" text style={{flex:1,fontWeight:600,fontSize:13,borderBottom:"none"}}/>{xBtn("importParts",i)}</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"8px 14px"}}>
+        <div>{lab("MOEDA")}<select value={ip.cur||"USD"} onChange={e=>upd("importParts",i,{cur:e.target.value,rate:0})} style={selSt}>{IMPORT_CURS.map(c=><option key={c} value={c}>{c}</option>)}</select></div>
+        <div>{lab("VALOR")}<ImpField value={ip.amount?fmtR2(ip.amount):""} onSave={v=>upd("importParts",i,{amount:num(v)})} placeholder="0,00"/></div>
+        <div><div style={{fontSize:9,color:B.gray500,marginBottom:2,letterSpacing:.4,display:"flex",justifyContent:"space-between"}}>COTAÇÃO R$
+          <span title="Buscar cotação atual" onClick={async()=>{ try{const cur=ip.cur||"USD";const r=await fetch(`https://economia.awesomeapi.com.br/last/${cur}-BRL`);const j=await r.json();const q=parseFloat(j[`${cur}BRL`]?.ask);if(!q)throw new Error("sem cotação");upd("importParts",i,{rate:Math.round(q*10000)/10000});notify(`Cotação ${cur}: R$ ${fmtR2(q)}`);}catch(e){notify("Não consegui buscar a cotação");} }} style={{cursor:"pointer",color:"#60a5fa",fontWeight:700,letterSpacing:0}}>atual</span></div>
+          <ImpField value={ip.rate?String(ip.rate).replace(".",","):""} onSave={v=>upd("importParts",i,{rate:numD(v)})} placeholder="0,00"/></div>
+        <div>{lab("IMPOSTO E TAXAS %")}<ImpField value={ip.taxPct!=null?String(ip.taxPct).replace(".",","):""} onSave={v=>upd("importParts",i,{taxPct:numD(v)})} placeholder="0"/></div>
+        <div>{lab("FRETE R$")}<ImpField value={ip.extra?fmtR2(ip.extra):""} onSave={v=>upd("importParts",i,{extra:num(v)})} placeholder="0,00"/></div>
+        <div>{lab("DESCONTO R$")}<ImpField value={ip.discount?fmtR2(ip.discount):""} onSave={v=>upd("importParts",i,{discount:num(v)})} placeholder="0,00"/></div>
+      </div>
+      <div style={{display:"flex",alignItems:"flex-end",gap:10}}>
+        <div style={{flex:1,minWidth:0}}>{refSel("importParts",i,ip)}</div>
+        <div style={{textAlign:"right"}}>{conv>0&&<div style={{fontSize:10,color:B.gray500}}>convertido {fmtBRL(conv)}</div>}{fin>0&&<div style={{fontSize:14,color:"#60a5fa",fontWeight:800}}>{fmtBRL(fin)}</div>}</div>
+      </div>
+    </div>; })}
+    {head("Frete","freights",{origin:"",destination:"",description:"",taskRef:"",value:0},B.purple)}
+    {arr("freights").map((f,i)=><div key={i} style={card}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"8px 14px",alignItems:"end"}}>
+        <div>{lab("ORIGEM")}<ImpField value={f.origin||""} onSave={v=>upd("freights",i,{origin:v})} text placeholder="—"/></div>
+        <div>{lab("DESTINO")}<ImpField value={f.destination||""} onSave={v=>upd("freights",i,{destination:v})} text placeholder="—"/></div>
+        <div style={{display:"flex",gap:6,alignItems:"flex-end"}}><div style={{flex:1}}>{lab("VALOR R$")}<ImpField value={f.value?fmtR2(f.value):""} onSave={v=>upd("freights",i,{value:num(v)})} placeholder="0,00"/></div>{xBtn("freights",i)}</div>
+      </div>
+      <ImpField value={f.description||""} onSave={v=>upd("freights",i,{description:v})} text placeholder="Descrição (opcional)"/>
+      {refSel("freights",i,f)}
+    </div>)}
+    {head("Reboque","tows",{origin:"",destination:"",value:0},B.blue)}
+    {arr("tows").map((t,i)=><div key={i} style={card}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"8px 14px",alignItems:"end"}}>
+        <div>{lab("ORIGEM")}<ImpField value={t.origin||""} onSave={v=>upd("tows",i,{origin:v})} text placeholder="—"/></div>
+        <div>{lab("DESTINO")}<ImpField value={t.destination||""} onSave={v=>upd("tows",i,{destination:v})} text placeholder="—"/></div>
+        <div style={{display:"flex",gap:6,alignItems:"flex-end"}}><div style={{flex:1}}>{lab("VALOR R$")}<ImpField value={t.value?fmtR2(t.value):""} onSave={v=>upd("tows",i,{value:num(v)})} placeholder="0,00"/></div>{xBtn("tows",i)}</div>
+      </div>
+    </div>)}
+    {head("Combustível","fuels",{type:"",date:"",value:0},B.amber)}
+    {arr("fuels").map((f,i)=><div key={i} style={card}>
+      <div style={{display:"grid",gridTemplateColumns:"2fr 1fr",gap:"8px 14px",alignItems:"end"}}>
+        <div>{lab("TIPO")}<ImpField value={f.type||""} onSave={v=>upd("fuels",i,{type:v})} text placeholder="Ex.: Gasolina"/></div>
+        <div style={{display:"flex",gap:6,alignItems:"flex-end"}}><div style={{flex:1}}>{lab("VALOR R$")}<ImpField value={f.value?fmtR2(f.value):""} onSave={v=>upd("fuels",i,{value:num(v)})} placeholder="0,00"/></div>{xBtn("fuels",i)}</div>
+      </div>
+    </div>)}
+  </div>;
+}
+
 function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,onDelete,onConvertToAppointment,onConvertToOS,employees=[],defaultRate=0,stock=[],company={}}) {
   const DRAFT_KEY="osc_quote_draft";
   const [showNew,setShowNew]=useState(()=>{ try{return !!sessionStorage.getItem(DRAFT_KEY);}catch{return false;} });
@@ -9983,6 +10104,8 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
   const [copiedId,setCopiedId]=useState(null);
   const [confirmDelQ,setConfirmDelQ]=useState(null);
   const [osPick,setOsPick]=useState(null); // orçamento esperando a escolha do mecânico para abrir a OS
+  const [specFor,setSpecFor]=useState(null); // índice do item com a ficha aberta
+  const setIt=(i,patch)=>setForm(p=>{const items=[...p.items];items[i]={...items[i],...patch};return {...p,items};});
   const [osBusy,setOsBusy]=useState(false);
   const [expandedQuotes,setExpandedQuotes]=useState({});
   const toggleQuote=(id)=>setExpandedQuotes(p=>({...p,[id]:!p[id]}));
@@ -10023,10 +10146,10 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
           }));
           setForm(p=>({...p,items:[...p.items,...enriched]}));
         }
-        else if(d.error) toast_(`IA: ${d.error}`);
-        else toast_("IA não retornou itens. Tente descrever melhor o serviço.");
-      }catch(pe){ toast_(`Erro ao processar resposta: ${txt.slice(0,100)}`); }
-    }catch(e){ toast_(`Erro: ${e.message}`); }
+        else if(d.error) notify(`IA: ${d.error}`);
+        else notify("IA não retornou itens. Tente descrever melhor o serviço.");
+      }catch(pe){ notify(`Erro ao processar resposta: ${txt.slice(0,100)}`); }
+    }catch(e){ notify(`Erro: ${e.message}`); }
     setAiLoading(false);
   };
 
@@ -10034,7 +10157,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
     if(form._editing){
       // Update existing quote
       const {_editing,...patch}=form;
-      await onUpdate(_editing,{items:patch.items,division:patch.division||"performance",description:patch.description,notes:patch.notes,tempName:patch.tempName,tempPhone:patch.tempPhone,tempModel:patch.tempModel,tempPlate:patch.tempPlate,tempVehicle:patch.tempVehicle||{},clientId:patch.clientId||null,vehicleId:patch.vehicleId||null});
+      await onUpdate(_editing,{items:patch.items,extras:patch.extras||{},division:patch.division||"performance",description:patch.description,notes:patch.notes,tempName:patch.tempName,tempPhone:patch.tempPhone,tempModel:patch.tempModel,tempPlate:patch.tempPlate,tempVehicle:patch.tempVehicle||{},clientId:patch.clientId||null,vehicleId:patch.vehicleId||null});
     } else {
       const {_newVeh,...rest}=form;
       const payload={...rest,status:"draft",createdAt:new Date().toISOString()};
@@ -10064,7 +10187,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
         <div style={{background:B.gray900,borderRadius:16,padding:22,maxWidth:400,width:"100%",border:`1px solid ${B.orange}44`}}>
           <div style={{fontWeight:800,fontSize:15,color:B.white,marginBottom:4}}>{already?"Adicionar à OS aberta":`Abrir OS${fin?" Finishing":""}`}</div>
           <div style={{fontSize:12,color:B.gray400,marginBottom:14,lineHeight:1.5}}>
-            {its.length} serviço{its.length!==1?"s":""} · {fmtBRL(quoteTotal(its))}{q.status!=="approved"?" · orçamento ainda não aprovado pelo cliente":""}.
+            {its.length} serviço{its.length!==1?"s":""} · {fmtBRL(quoteCalc(q,{approvedOnly:q.status==="approved"}).total)}{q.status!=="approved"?" · orçamento ainda não aprovado pelo cliente":""}.
             {already?" Este veículo já tem OS aberta: os serviços entram nela.":" As peças entram como \"apenas orçamento\" (não baixam o estoque)."}
           </div>
           {already?<button disabled={osBusy} onClick={()=>go(null)} style={{...row,width:"100%",background:`${B.orange}22`,border:`1px solid ${B.orange}66`,color:B.orange,fontWeight:800,marginBottom:12}}>{osBusy?"Adicionando…":"Adicionar serviços"}</button>
@@ -10081,6 +10204,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
         </div>
       </div>;
     })()}
+    {specFor!=null&&form.items[specFor]&&(()=>{ const it=form.items[specFor]; return <TaskSpecModal task={{id:it.uid,label:it.label,category:it.category,spec:it.spec,specPhotos:it.specPhotos,featured:it.featured}} onSave={patch=>setIt(specFor,patch)} onClose={()=>setSpecFor(null)}/>; })()}
     {confirmDelQ&&<ConfirmModal title="Excluir orçamento?" message={`O orçamento${confirmDelQ.label?` de ${confirmDelQ.label}`:""} será apagado e o link deixa de funcionar para o cliente.`} confirmLabel="Excluir orçamento" onConfirm={()=>{onDelete(confirmDelQ.id);setConfirmDelQ(null);}} onCancel={()=>setConfirmDelQ(null)}/>}
     {/* Header */}
     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
@@ -10174,8 +10298,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
       {form.items.length>0&&<div style={{marginBottom:10}}>
         <div style={{fontSize:11,color:B.gray400,fontWeight:700,marginBottom:6,textTransform:"uppercase",letterSpacing:.5}}>Itens do orçamento</div>
         {form.items.map((it,i)=>{
-          const matTotal=(it.materials||[]).reduce((s,m)=>s+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0);
-          const itemTotal=Number(it.price||0)+matTotal;
+          const itemTotal=quoteItemTotal(it);
           return(<div key={i} style={{background:B.gray800,borderRadius:8,padding:"8px 10px",marginBottom:8,border:it.outsourced?`1px solid ${B.purple}44`:`1px solid transparent`}}>
             <div style={{display:"flex",gap:8,alignItems:"flex-start"}}>
               <div style={{flex:1}}>
@@ -10193,7 +10316,28 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
                   <input value={it.price||""} type="number" placeholder={it.outsourced?"Valor R$":"M.O. R$"} onChange={e=>{const items=[...form.items];items[i]={...it,price:parseFloat(e.target.value)||0};setForm(p=>({...p,items}));}}
                     style={{width:90,padding:"3px 6px",borderRadius:5,border:`1px solid ${it.outsourced?B.purple:B.gray600}`,background:B.gray900,color:it.outsourced?B.purple:B.white,fontSize:11,outline:"none"}}/>
                   {itemTotal>0&&<span style={{fontSize:11,color:B.orange,fontWeight:700,alignSelf:"center"}}>= {fmtBRL(itemTotal)}</span>}
+                  {it.warranty&&<span style={{fontSize:11,color:B.green,fontWeight:700,alignSelf:"center"}}>cortesia</span>}
                 </div>
+                {/* Mesmas opções da tarefa da OS: categoria, desconto, cortesia (garantia), ficha e descrição */}
+                <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginTop:5}}>
+                  <select value={it.category||""} onChange={e=>setIt(i,{category:e.target.value||null})}
+                    style={{padding:"3px 6px",borderRadius:5,border:`1px solid ${it.category?B.orange+"88":B.gray600}`,background:B.gray900,color:it.category?B.orange:B.gray400,fontSize:11,outline:"none",maxWidth:130}}>
+                    <option value="">Categoria</option>
+                    {((form.division||"performance")==="finishing"?CATEGORIES_FINISHING:CATEGORIES).map(c=><option key={c.id} value={c.id}>{c.id}</option>)}
+                  </select>
+                  {!it.warranty&&<input value={it.discount||""} type="number" inputMode="decimal" placeholder="Desconto R$" title="Desconto sobre a mão de obra deste serviço" onChange={e=>setIt(i,{discount:Math.max(0,parseFloat(e.target.value)||0)})}
+                    style={{width:84,padding:"3px 6px",borderRadius:5,border:`1px solid ${it.discount>0?B.red:B.gray600}`,background:B.gray900,color:it.discount>0?B.red:B.white,fontSize:11,outline:"none"}}/>}
+                  <button onClick={()=>setIt(i,{warranty:!it.warranty})} title="Garantia: o serviço aparece como cortesia, sem cobrar a mão de obra"
+                    style={{background:it.warranty?`${B.green}22`:"none",border:`1px solid ${it.warranty?B.green:B.gray600}`,borderRadius:5,padding:"2px 7px",cursor:"pointer",color:it.warranty?B.green:B.gray500,fontSize:10,fontWeight:700}}>
+                    {it.warranty?"Cortesia":"Garantia"}
+                  </button>
+                  <button onClick={()=>{ if(!it.uid) setIt(i,{uid:`qi${Date.now().toString(36)}${i}`}); setSpecFor(i); }} title="Ficha do serviço: página dedicada no PDF"
+                    style={{background:it.featured?`${B.purple}22`:"none",border:`1px solid ${it.featured?B.purple:B.gray600}`,borderRadius:5,padding:"2px 7px",cursor:"pointer",color:it.featured?B.purple:B.gray500,fontSize:10,fontWeight:700}}>
+                    {it.featured?"Ficha":"+ Ficha"}
+                  </button>
+                </div>
+                <input value={it.description||""} onChange={e=>setIt(i,{description:e.target.value})} placeholder="Descrição para o cliente (opcional)"
+                  style={{width:"100%",boxSizing:"border-box",marginTop:5,padding:"3px 6px",borderRadius:5,border:`1px solid ${B.gray700}`,background:B.gray900,color:B.gray300,fontSize:11,outline:"none"}}/>
               </div>
               <button onClick={()=>setForm(p=>({...p,items:p.items.filter((_,j)=>j!==i)}))} style={{background:"none",border:"none",cursor:"pointer",color:B.gray600,padding:0,flexShrink:0}}
                 onMouseEnter={e=>e.currentTarget.style.color=B.red} onMouseLeave={e=>e.currentTarget.style.color=B.gray600}>
@@ -10243,7 +10387,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
           </div>);
         })}
         <div style={{textAlign:"right",fontSize:13,fontWeight:800,color:B.orange,marginTop:4}}>
-          Total: {fmtBRL(quoteTotal(form.items))}
+          Total: {fmtBRL(quoteCalc(form).total)}
         </div>
       </div>}
 
@@ -10265,6 +10409,14 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
         </div>
       </div>
 
+      {(form.division||"performance")!=="finishing"&&<QuoteExtrasEditor extras={form.extras||{}} onChange={extras=>setForm(p=>({...p,extras}))} itemLabels={form.items.map(it=>it.label)}/>}
+      {/* Desconto geral sobre a mão de obra (como na OS) */}
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+        <span style={{fontSize:12,color:B.red,fontWeight:600}}>Desconto geral (% sobre mão de obra)</span>
+        <input value={form.extras?.osDiscountPct||""} type="number" inputMode="decimal" placeholder="0" onChange={e=>{const v=Math.max(0,Math.min(100,parseFloat(e.target.value)||0));setForm(p=>({...p,extras:{...(p.extras||{}),osDiscountPct:v}}));}}
+          style={{width:60,padding:"4px 6px",borderRadius:6,border:`1px solid ${form.extras?.osDiscountPct>0?B.red:B.gray600}`,background:B.gray800,color:B.white,fontSize:12,outline:"none"}}/>
+        {(()=>{const c=quoteCalc(form);return c.disc>0?<span style={{fontSize:11,color:B.red,fontWeight:700}}>= -{fmtBRL(c.disc)}</span>:null;})()}
+      </div>
       {/* Notes */}
       <div style={{marginBottom:14}}>
         <textarea value={form.notes} onChange={e=>setForm(p=>({...p,notes:e.target.value}))} rows={2} placeholder="Observações internas (não aparecem no link do cliente)"
@@ -10284,7 +10436,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
     {quotes.length===0&&!showNew&&<div style={{textAlign:"center",padding:"40px 0",color:B.gray500,fontSize:13}}>Nenhum orçamento criado ainda.</div>}
     {[...quotes].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).map(q=>{
       const cfg=statusCfg[q.status]||statusCfg.draft;
-      const total=quoteTotal(q.items);
+      const calcAll=quoteCalc(q), total=calcAll.total;
       const clientName=q.clientId?clients.find(c=>c.id===q.clientId)?.name:q.tempName;
       const vModel=q.vehicleId?vehTitle(vehicles.find(v=>v.id===q.vehicleId)):q.tempModel;
       const isConverted=q.status==="approved"&&(q.appointmentId||q.osOpenedAt);
@@ -10292,7 +10444,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
       const isExpanded=!!expandedQuotes[q.id];
       const apprSet=q.status==="approved"?quoteApprovedSet(q):null; // null = tudo aprovado
       const isPartial=!!apprSet&&apprSet.size<(q.items||[]).length;
-      const apprTotal=isPartial?quoteTotal(q.approvedItems):total;
+      const apprTotal=isPartial?quoteCalc(q,{approvedOnly:true}).total:total;
       return(<div key={q.id} style={{background:B.gray900,borderRadius:12,marginBottom:10,border:`1px solid ${isConverted?B.gray700+"55":B.gray700}`,overflow:"hidden",opacity:isConverted?0.7:1}}>
         {/* Header — always clickable */}
         <div onClick={()=>toggleQuote(q.id)}
@@ -10341,10 +10493,11 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
                       })}
                     </div>}
                   </div>
-                  <div style={{fontWeight:800,fontSize:13,color:B.orange,flexShrink:0}}>{fmtBRL(Number(it.price||0)+matT)}</div>
+                  <div style={{fontWeight:800,fontSize:13,color:it.warranty?B.green:B.orange,flexShrink:0,textAlign:"right"}}>{it.warranty&&!(quoteItemTotal(it)>0)?"Cortesia":fmtBRL(quoteItemTotal(it))}{Number(it.discount||0)>0&&!it.warranty&&<div style={{fontSize:10,color:B.red,fontWeight:600}}>desc. {fmtBRL(it.discount)}</div>}{it.featured&&<div style={{fontSize:10,color:B.purple,fontWeight:600}}>ficha</div>}</div>
                 </div>
               </div>);
             })}
+            {(calcAll.extrasTotal>0||calcAll.disc>0)&&<div style={{padding:"0 4px"}}><QuoteExtrasLines calc={calcAll} dark/></div>}
             <div style={{textAlign:"right",fontSize:13,fontWeight:900,color:B.orange,marginTop:4,paddingRight:4}}>Total: {fmtBRL(total)}</div>
             {isPartial&&<div style={{textAlign:"right",fontSize:13,fontWeight:900,color:B.green,marginTop:2,paddingRight:4}}>Aprovado pelo cliente: {fmtBRL(apprTotal)} · só estes itens vão para o agendamento</div>}
           </div>}
@@ -10359,7 +10512,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
               style={{padding:"5px 10px",borderRadius:7,background:`${B.blue}18`,border:`1px solid ${B.blue}33`,color:B.blue,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
               {copiedId===q.id?<><Ic n="done"/> Copiado</>:<><Ic n="link"/> Link</>}
             </button>}
-            {total>0&&<button onClick={()=>generateBudgetPDF({quote:q,client:q.clientId?clients.find(c=>c.id===q.clientId):null,vehicle:q.vehicleId?vehicles.find(v=>v.id===q.vehicleId):null,company,defaultRate}).catch(e=>toast_(`Erro ao gerar PDF: ${e.message}`))}
+            {total>0&&<button onClick={()=>generateBudgetPDF({quote:q,client:q.clientId?clients.find(c=>c.id===q.clientId):null,vehicle:q.vehicleId?vehicles.find(v=>v.id===q.vehicleId):null,company,defaultRate}).catch(e=>notify(`Erro ao gerar PDF: ${e.message}`))}
               style={{padding:"5px 10px",borderRadius:7,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
               <Ic n="download"/> PDF
             </button>}
@@ -14532,7 +14685,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.298";
+const APP_VERSION = "2026.11.30.299";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19264,9 +19417,18 @@ function MainApp() {
   const [quickPayModal,setQuickPayModal]=useState(false);
   const [loading,  setLoading]=useState(true);
   const [loadError,setLE]=useState(null);
+  // Sessão do portal do mecânico: {id, token}; o token é validado no banco (mech_session, migration 077).
+  // Sessões antigas (só o cadastro, sem token) não valem mais: o mecânico entra de novo com PIN.
   const [mechSession,setMechSession]=useState(()=>{
     try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return v?.token&&v?.id?{id:v.id,token:v.token}:null; }catch{ return null; }
   });
+  const [mechChecked,setMechChecked]=useState(()=>!mechSessionInit());
+  useEffect(()=>{
+    if(!isMechanicPortal||mechChecked||!mechSession?.token) return;
+    db.mechSession(mechSession.token).then(id=>{
+      if(id!==mechSession.id){ setMechSession(null); try{localStorage.removeItem(LOGIN_KEY);}catch{} }
+    }).catch(()=>{}).finally(()=>setMechChecked(true));
+  },[]);
   const [adminRole,setAdminRole]=useState(()=>{
     try{ return sessionStorage.getItem(ADMIN_SESSION_KEY)||null; }catch{ return null; }
   });
@@ -19417,18 +19579,9 @@ function MainApp() {
       }
       if(table==="clients"){
         if(eventType==="INSERT") setClients(p=>[...p.filter(x=>x.id!==rec.id), rec]);
-  // Sessão do portal do mecânico: {id, token}; o token é validado no banco (mech_session, migration 077).
-  // Sessões antigas (só o cadastro, sem token) não valem mais: o mecânico entra de novo com PIN.
         if(eventType==="UPDATE") setClients(p=>p.map(x=>x.id===id?rec:x));
         if(eventType==="DELETE") setClients(p=>p.filter(x=>x.id!==id));
       }
-  const [mechChecked,setMechChecked]=useState(()=>!mechSessionInit());
-  useEffect(()=>{
-    if(!isMechanicPortal||mechChecked||!mechSession?.token) return;
-    db.mechSession(mechSession.token).then(id=>{
-      if(id!==mechSession.id){ setMechSession(null); try{localStorage.removeItem(LOGIN_KEY);}catch{} }
-    }).catch(()=>{}).finally(()=>setMechChecked(true));
-  },[]);
       if(table==="os_history"){
         if(eventType==="INSERT") setOsHistory(p=>[...p.filter(x=>x.id!==rec.id), rec]);
         if(eventType==="UPDATE") setOsHistory(p=>p.map(x=>x.id===id?rec:x));
@@ -19453,6 +19606,17 @@ function MainApp() {
     });
     return unsub;
   },[]);
+
+  // ── Push helper — sends to all mechanics assigned to a vehicle ──
+  // Declarado antes do return do portal do mecânico, que também usa (antes dava ReferenceError lá)
+  const pushToVehicleMechs=(vid,title,body,div=null)=>{
+    if(!VAPID_PUBLIC_KEY) return;
+    const v=vehicles.find(x=>x.id===vid);
+    if(!v) return;
+    let mechIds=(v.mechanicIds||[]).filter(Boolean);
+    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
+    mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
+  };
 
   if(loading) return <LoadingScreen/>;
   if(loadError) return <ErrorScreen msg={loadError}/>;
@@ -19607,17 +19771,6 @@ function MainApp() {
   };
   // Legacy single-transfer kept for TransferModal compat (adds mechanic instead of replacing)
   const xferMech=async(vid,eid)=>{ addVehicleMechanic(vid,eid); };
-
-  // ── Push helper — sends to all mechanics assigned to a vehicle ──
-  // Declarado antes do return do portal do mecânico, que também usa (antes dava ReferenceError lá)
-  const pushToVehicleMechs=(vid,title,body,div=null)=>{
-    if(!VAPID_PUBLIC_KEY) return;
-    const v=vehicles.find(x=>x.id===vid);
-    if(!v) return;
-    let mechIds=(v.mechanicIds||[]).filter(Boolean);
-    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
-    mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
-  };
 
   // Transfer vehicle owner (with history)
   const xferOwn=async(vid,cid)=>{
@@ -19807,6 +19960,19 @@ function MainApp() {
 
   // Orçamento aprovado -> cliente e veículo cadastrados (cria se forem novos). Relê do banco: a aprovação
   // pelo link ?q= pode ter criado o cliente depois que o app abriu. Retorna null se já foi convertido.
+  // Despesas do orçamento (peças importadas, frete, reboque, combustível, desconto geral) entram na OS do veículo.
+  // fresh = OS acabou de ser aberta (o banco zera combustível, reboque e desconto ao abrir).
+  const applyQuoteExtras=async(quote,vehicleId,fin,fresh)=>{
+    const c=quoteCalc(quote,{approvedOnly:quote.status==="approved"});
+    const v=vehicles.find(x=>x.id===vehicleId)||{};
+    const patch={};
+    if(!fin) for(const k of QX_KEYS) if(c.extras[k].length){
+      const base=fresh&&(k==="fuels"||k==="tows")?[]:(Array.isArray(v[k])?v[k]:[]);
+      patch[k]=[...base,...c.extras[k].map(x=>k==="importParts"?{...x,arrived:false,arrivedAt:""}:{...x})];
+    }
+    if(c.pct>0){ const key=fin?"osDiscountPctFinishing":"osDiscountPct"; if(fresh||!Number(v[key]||0)) patch[key]=c.pct; }
+    if(Object.keys(patch).length) await updVeh(vehicleId,patch);
+  };
   const quoteParties=async(quoteLocal)=>{
     const quote=await db.getQuote(quoteLocal.id).catch(()=>quoteLocal)||quoteLocal;
     if(quote.appointmentId||quote.osOpenedAt){ toast_("Este orçamento já foi convertido"); setQuotes(p=>p.map(q=>q.id===quote.id?{...q,...quote}:q)); return null; }
@@ -21606,6 +21772,9 @@ function MainApp() {
                 const taskPayload={vehicleId:v.id,label:sv.label,category:sv.category||null,division:sv.division||"performance",materials:sv.materials||[],hours:sv.hours||0,ratePerHour:sv.rate||defaultRate,done:false,outsourced:false,warranty:false,discount:0};
                 try{const newTask=await db.addTask(taskPayload);setTsk(p=>[...p,newTask]);}catch(e){console.error("Erro ao criar tarefa:",e);}
               }
+              // agendamento que veio de um orçamento: as despesas do orçamento vão para a OS
+              const fromQuote=quotes.find(q=>q.appointmentId===a.id);
+              if(fromQuote) await applyQuoteExtras(fromQuote,v.id,!(perfSvcs.length>0||a.services.length===0),true);
               await db.updateAppointment(a.id,{status:"converted",convertedAt:new Date().toISOString()});
               setAppts(p=>p.map(x=>x.id===a.id?{...x,status:"converted",convertedAt:new Date().toISOString()}:x));
               toast_(`OS aberta para ${vehTitle(v)} com ${a.services.length} tarefa(s)`);
@@ -21625,7 +21794,7 @@ function MainApp() {
             const q=quotes.find(x=>x.id===id);
             const clientId=patch.clientId||q?.clientId;
             const vModel=q?.tempModel||(q?.vehicleId?vehTitle(vehicles.find(v=>v.id===q.vehicleId)):null)||"seu veículo";
-            const total=quoteTotal(patch.items||q?.items||[]);
+            const total=quoteCalc({...(q||{}),...patch}).total;
             if(clientId&&patch.status==="sent"&&q?.status!=="sent"){
               // "Enviar": a partir daqui o orçamento aparece no portal do cliente
               db.sendPushToClient(clientId,`Orçamento disponível — ${vModel}`,`Um orçamento de ${fmtBRL(total)} está aguardando sua aprovação.`,"/?portal=cliente").catch(()=>{});
@@ -21650,6 +21819,7 @@ function MainApp() {
                 const {idx,...item}=it;
                 try{ const t=await db.addTask({vehicleId,...quoteItemToTask(item),division:fin?"finishing":"performance",done:false,warranty:false,discount:0}); setTsk(p=>[...p,t]); n++; }catch(e){ console.error("Erro ao criar tarefa:",e); }
               }
+              await applyQuoteExtras(quote,vehicleId,fin,!already);
               const now=new Date().toISOString();
               await db.updateQuote(quote.id,{status:"approved",osOpenedAt:now,clientId,vehicleId,...(quote.approvedAt?{}:{approvedAt:now})});
               setQuotes(p=>p.map(q=>q.id===quote.id?{...q,status:"approved",osOpenedAt:now,clientId,vehicleId}:q));

@@ -4,6 +4,18 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Orçamentos com as mesmas opções da OS: peças importadas (cotação, impostos, frete) e frete ligados a um serviço, reboque, combustível e desconto geral sobre a mão de obra"
+      },
+      {
+        "type": "feat",
+        "text": "Itens do orçamento com categoria, descrição, desconto, garantia (cortesia) e ficha do serviço, como nas tarefas da OS"
+      },
+      {
+        "type": "feat",
+        "text": "Ao abrir a OS a partir do orçamento, as despesas vão junto; se o cliente recusar um serviço, a peça importada ou o frete ligado a ele sai do total"
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico: entrada com celular e PIN de 4 dígitos (criado no primeiro acesso). O gestor pode resetar o PIN no card do mecânico"
       },
       {

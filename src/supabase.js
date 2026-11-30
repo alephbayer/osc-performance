@@ -1840,7 +1840,7 @@ export const db = {
       status:q.status||"draft", notes:q.notes||"",
       items:q.items||[], approvedItems:q.approved_items||[],
       approvedAt:q.approved_at, rejectedAt:q.rejected_at,
-      appointmentId:q.appointment_id, osOpenedAt:q.os_opened_at||null,
+      appointmentId:q.appointment_id, osOpenedAt:q.os_opened_at||null, extras:q.extras||{},
     });
   },
   // Modelo do veículo e nome do cliente de um orçamento (para o aviso à oficina no link ?q=)
@@ -1867,7 +1867,7 @@ export const db = {
       description:data.description||"",division:data.division||"performance",
       status:data.status||"draft",notes:data.notes||"",
       items:data.items||[],approvedItems:data.approved_items||[],
-      approvedAt:data.approved_at,rejectedAt:data.rejected_at,appointmentId:data.appointment_id,osOpenedAt:data.os_opened_at||null};
+      approvedAt:data.approved_at,rejectedAt:data.rejected_at,appointmentId:data.appointment_id,osOpenedAt:data.os_opened_at||null,extras:data.extras||{}};
   },
   async addQuote(q) {
     const {data,error}=await supabase.from("quotes").insert({
@@ -1875,13 +1875,13 @@ export const db = {
       temp_name:q.tempName||null, temp_phone:q.tempPhone||null, temp_email:q.tempEmail||null,
       temp_model:q.tempModel||null, temp_plate:q.tempPlate||null, temp_vehicle:q.tempVehicle&&Object.keys(q.tempVehicle).length?q.tempVehicle:null,
       description:q.description||"", division:q.division||"performance",
-      status:"draft", notes:q.notes||"", items:q.items||[],
+      status:"draft", notes:q.notes||"", items:q.items||[], extras:q.extras||{},
     }).select().single();
     if(error) throw error;
     return {id:data.id,createdAt:data.created_at,clientId:data.client_id,vehicleId:data.vehicle_id,
       tempName:data.temp_name||"",tempPhone:data.temp_phone||"",tempModel:data.temp_model||"",tempPlate:data.temp_plate||"",tempVehicle:data.temp_vehicle||{},
       description:data.description||"",division:data.division||"performance",status:data.status||"draft",
-      notes:data.notes||"",items:data.items||[],approvedItems:[],approvedAt:null,rejectedAt:null,appointmentId:null};
+      notes:data.notes||"",items:data.items||[],extras:data.extras||{},approvedItems:[],approvedAt:null,rejectedAt:null,appointmentId:null};
   },
   async updateQuote(id,patch) {
     const map={};
@@ -1892,6 +1892,7 @@ export const db = {
     if(patch.rejectedAt!==undefined) map.rejected_at=patch.rejectedAt;
     if(patch.appointmentId!==undefined) map.appointment_id=patch.appointmentId;
     if(patch.osOpenedAt!==undefined) map.os_opened_at=patch.osOpenedAt;
+    if(patch.extras!==undefined) map.extras=patch.extras||{};
     if(patch.clientId!==undefined) map.client_id=patch.clientId;
     if(patch.notes!==undefined) map.notes=patch.notes;
     if(patch.division!==undefined) map.division=patch.division||"performance";

@@ -422,6 +422,14 @@ export const db = {
     return () => supabase.removeChannel(ch);
   },
   portalResetPin(clientId) { return this._portalRpc("portal_reset_pin", { p_client_id: clientId }); },
+  // Portal do mecânico (?portal=mecanico): PIN e sessão no banco (migration 077)
+  mechFindEmployee(phone) { return this._portalRpc("mech_find_employee", { p_phone: phone }); },
+  mechCreatePin(employeeId, pin) { return this._portalRpc("mech_create_pin", { p_employee_id: employeeId, p_pin: pin }); },
+  mechLogin(employeeId, pin) { return this._portalRpc("mech_login", { p_employee_id: employeeId, p_pin: pin }); },
+  mechSession(token) { return this._portalRpc("mech_session", { p_token: token }); },
+  mechLogout(token) { return this._portalRpc("mech_logout", { p_token: token }); },
+  mechResetPin(employeeId) { return this._portalRpc("mech_reset_pin", { p_employee_id: employeeId }); },
+  async mechPinStatus() { return (await this._portalRpc("mech_pin_status", {})) || []; },
   async loadClientPortal(token) {
     const d = await this._portalRpc("portal_load", { p_token: token });
     if (!d || !d.client) return null;

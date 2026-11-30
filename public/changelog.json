@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico: entrada com celular e PIN de 4 dígitos (criado no primeiro acesso). O gestor pode resetar o PIN no card do mecânico"
+      },
+      {
+        "type": "fix",
+        "text": "Portal do mecânico: concluir ou reabrir tarefa mostrava erro e não avisava os outros mecânicos do carro"
+      },
+      {
+        "type": "feat",
         "text": "Orçamentos: botão \"Abrir OS\" leva os serviços direto para a OS (abre uma nova ou soma à OS já aberta), sem passar por agendamento"
       },
       {

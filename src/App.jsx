@@ -209,9 +209,18 @@ function PinInput({label, onSubmit, error, submitLabel="Confirmar", autoFocus=tr
       {submitLabel}
     </button>
   </div>);
+const mechSessionInit=()=>{ try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return !!(v?.token&&v?.id); }catch{ return false; } };
 }
 
-function ClientLoginScreen({onLogin}) {
+// Mesmo login (celular + PIN no banco) para o portal do cliente e o do mecânico.
+const PORTAL_LOGIN={
+  client:{title:"Portal do cliente",find:p=>db.portalFindClient(p),create:(id,pin)=>db.portalCreatePin(id,pin),login:(id,pin)=>db.portalLogin(id,pin),legacy:true,
+    notFound:"Número não encontrado. Entre em contato com a oficina.",forgot:"Esqueceu o PIN? Entre em contato com a oficina para fazer o reset.",askReset:"peça o reset à oficina",hint:"Use o mesmo número cadastrado pela oficina, com DDD"},
+  mechanic:{title:"Acesso do mecânico",find:p=>db.mechFindEmployee(p),create:(id,pin)=>db.mechCreatePin(id,pin),login:(id,pin)=>db.mechLogin(id,pin),legacy:false,
+    notFound:"Número não encontrado. Confira com o gestor da oficina.",forgot:"Esqueceu o PIN? Peça ao gestor para fazer o reset.",askReset:"peça o reset ao gestor",hint:"Use o mesmo número cadastrado pelo gestor, com DDD"},
+};
+function ClientLoginScreen({onLogin,kind="client"}) {
+  const K=PORTAL_LOGIN[kind]||PORTAL_LOGIN.client;
   const [phone,setPhone]=useState("");
   const [err,setErr]=useState("");
   const [busy,setBusy]=useState(false);
@@ -229,11 +238,11 @@ function ClientLoginScreen({onLogin}) {
     if(busy) return;
     setBusy(true); setErr("");
     try{
-      const cli=await db.portalFindClient(phone);
-      if(!cli){ setErr("Número não encontrado. Entre em contato com a oficina."); return; }
+      const cli=await K.find(phone);
+      if(!cli){ setErr(K.notFound); return; }
       setFound(cli);
       // sem PIN no banco, mas com PIN antigo salvo neste aparelho: pede esse PIN e o leva para o banco
-      setStep(cli.has_pin||legacyClientPinHash(cli.id)?"pin":"create_pin");
+      setStep(cli.has_pin||(K.legacy&&legacyClientPinHash(cli.id))?"pin":"create_pin");
     }catch(e){ setErr("Sem conexão. Tente novamente."); }
     finally{ setBusy(false); }
   };
@@ -243,15 +252,15 @@ function ClientLoginScreen({onLogin}) {
     setBusy(true); setErr("");
     try{
       if(!found.has_pin){
-        const legacy=legacyClientPinHash(found.id);
+        const legacy=K.legacy&&legacyClientPinHash(found.id);
         if(!legacy||legacy!==await sha256(pin)){ fail("PIN incorreto. Tente novamente."); return; }
-        const r=await db.portalCreatePin(found.id,pin);
-        if(r?.ok){ clearLegacyClientPins(); onLogin(r.token); return; }
+        const r=await K.create(found.id,pin);
+        if(r?.ok){ clearLegacyClientPins(); onLogin(r.token,found.id); return; }
         if(r?.error==="existe"){ setFound({...found,has_pin:true}); fail("Este acesso já tem PIN. Digite o PIN atual."); return; }
         fail("Não foi possível entrar. Tente novamente."); return;
       }
-      const r=await db.portalLogin(found.id,pin);
-      if(r?.ok){ clearLegacyClientPins(); onLogin(r.token); }
+      const r=await K.login(found.id,pin);
+      if(r?.ok){ if(K.legacy) clearLegacyClientPins(); onLogin(r.token,found.id); }
       else fail(loginErr(r));
     }catch(e){ fail("Sem conexão. Tente novamente."); }
     finally{ setBusy(false); }
@@ -268,9 +277,9 @@ function ClientLoginScreen({onLogin}) {
     if(pin!==newPin){ setErr("Os PINs não coincidem. Tente novamente."); setStep("create_pin"); setNewPin(""); return; }
     setBusy(true); setErr("");
     try{
-      const r=await db.portalCreatePin(found.id,pin);
-      if(r?.ok){ clearLegacyClientPins(); onLogin(r.token); return; }
-      if(r?.error==="existe"){ setFound({...found,has_pin:true}); setStep("pin"); setErr("Este acesso já tem PIN. Digite o PIN atual ou peça o reset à oficina."); return; }
+      const r=await K.create(found.id,pin);
+      if(r?.ok){ if(K.legacy) clearLegacyClientPins(); onLogin(r.token,found.id); return; }
+      if(r?.error==="existe"){ setFound({...found,has_pin:true}); setStep("pin"); setErr(`Este acesso já tem PIN. Digite o PIN atual ou ${K.askReset}.`); return; }
       setErr("Não foi possível criar o PIN. Tente novamente."); setStep("create_pin");
     }catch(e){ setErr("Sem conexão. Tente novamente."); setStep("create_pin"); }
     finally{ setBusy(false); }
@@ -281,7 +290,7 @@ function ClientLoginScreen({onLogin}) {
       <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:30}}>
         <OscLockup h={52}/>
         <div style={{height:1,width:48,background:B.gray700,margin:"14px 0 10px"}}/>
-        <div style={{fontSize:10,color:B.gray500,textTransform:"uppercase",letterSpacing:1.2}}>Portal do cliente</div>
+        <div style={{fontSize:10,color:B.gray500,textTransform:"uppercase",letterSpacing:1.2}}>{K.title}</div>
       </div>
       <div style={{background:B.gray800,borderRadius:18,padding:"26px 24px",border:`1px solid ${B.gray700}`}}>
 
@@ -294,7 +303,7 @@ function ClientLoginScreen({onLogin}) {
             style={{width:"100%",minHeight:48,padding:"0 14px",borderRadius:12,border:`1px solid ${err?B.red:B.gray600}`,background:B.gray900,color:B.white,fontSize:15,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
           {err&&<div style={{color:B.red,fontSize:12,marginTop:8}}>{err}</div>}
           <button onClick={tryPhone} disabled={busy} style={{opacity:busy?.6:1,width:"100%",marginTop:16,minHeight:46,borderRadius:12,background:B.orange,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>Continuar</button>
-          <div style={{marginTop:14,fontSize:11.5,color:B.gray500,textAlign:"center",lineHeight:1.5}}>Use o mesmo número cadastrado pela oficina, com DDD</div>
+          <div style={{marginTop:14,fontSize:11.5,color:B.gray500,textAlign:"center",lineHeight:1.5}}>{K.hint}</div>
         </>}
 
         {step==="pin"&&<>
@@ -307,7 +316,7 @@ function ClientLoginScreen({onLogin}) {
           </div>
           <PinInput key={pinKey} label="PIN de 4 dígitos" onSubmit={tryPin} error={err} submitLabel="Entrar"/>
           <div style={{marginTop:12,fontSize:11,color:B.gray500,textAlign:"center",lineHeight:1.6}}>
-            Esqueceu o PIN? Entre em contato com a oficina para fazer o reset.
+            {K.forgot}
           </div>
         </>}
 
@@ -7237,6 +7246,7 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
 }
 
 // Histórico de pagamentos (aportes) do cliente: por carro e por OS, com datas
+      {isOwner&&<MechPinReset employee={employee}/>}
 function ClientPaymentsHistory({cliV,payments,osHistory=[]}) {
   const [open,setOpen]=useState(false); const [openV,setOpenV]=useState({});
   const [per,setPer]=useState("all"); const [meth,setMeth]=useState("");
@@ -14327,31 +14337,22 @@ function ErrorScreen({msg}) {
 }
 
 // ─── Mechanic Login Screen ─────────────────────────────────────────────────────
-function MechanicLoginScreen({employees,onLogin}) {
-  const [phone,setPhone]=useState("");
-  const [err,setErr]=useState("");
-  const tryLogin=()=>{
-    const found=employees.find(e=>samePhone(e.phone,phone));
-    if(!found){ setErr("Número não encontrado. Confira com o gestor da oficina."); return; }
-    onLogin(found);
+// Reset do PIN do portal do mecânico (card do mecânico, só gestor): apaga PIN e sessões no banco.
+function MechPinReset({employee}) {
+  const [msg,setMsg]=useState("");
+  const [busy,setBusy]=useState(false);
+  const run=async()=>{
+    if(busy) return;
+    if(!window.confirm(`Resetar o PIN do portal de ${employee.name}? Ele sai do portal em todos os aparelhos e cria um PIN novo no próximo acesso.`)) return;
+    setBusy(true); setMsg("");
+    try{ await db.mechResetPin(employee.id); setMsg("PIN resetado"); }
+    catch(e){ setMsg("Erro ao resetar: "+(e?.message||"falha de conexão")); }
+    finally{ setBusy(false); }
   };
-  return (<div style={{minHeight:"100vh",background:B.black,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Inter','Segoe UI',sans-serif",padding:20}}>
-    <div style={{maxWidth:380,width:"100%"}}>
-      <div style={{textAlign:"center",marginBottom:28}}>
-        <OscLogo h={34} center/>
-        <div style={{fontSize:12,color:B.gray400,marginTop:6}}>Acesso do Mecânico</div>
-      </div>
-      <div style={{background:B.gray800,borderRadius:16,padding:24,border:`1px solid ${B.gray700}`}}>
-        <label style={{display:"flex",alignItems:"center",gap:6,fontSize:13,color:B.gray200,fontWeight:600,marginBottom:10}}><ILock s={14} c={B.orange}/>Seu número de WhatsApp</label>
-        <input value={phone} onChange={e=>{setPhone(e.target.value);setErr("");}} onKeyDown={e=>e.key==="Enter"&&tryLogin()}
-          placeholder="Ex: 5511999998888" autoFocus
-          style={{width:"100%",padding:"12px 14px",borderRadius:10,border:`1px solid ${err?B.red:B.gray600}`,background:B.gray900,color:B.white,fontSize:15,outline:"none",boxSizing:"border-box"}}/>
-        {err&&<div style={{color:B.red,fontSize:12,marginTop:8}}>{err}</div>}
-        <button onClick={tryLogin} style={{width:"100%",marginTop:16,padding:"12px 0",borderRadius:10,background:B.orange,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:"pointer"}}>Entrar</button>
-        <div style={{marginTop:14,fontSize:11.5,color:B.gray500,textAlign:"center",lineHeight:1.5}}>Use o mesmo número cadastrado pelo gestor da oficina, com DDI e DDD (ex: 55119...)</div>
-      </div>
-    </div>
-  </div>);
+  return <div style={{marginBottom:12,display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+    <button onClick={run} disabled={busy} style={{padding:"4px 10px",borderRadius:7,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,cursor:"pointer",fontSize:11,display:"flex",alignItems:"center",gap:5,opacity:busy?.6:1}}><Ic n="key"/> Resetar PIN do portal</button>
+    {msg&&<span style={{fontSize:11,color:msg.startsWith("Erro")?B.red:B.green}}>{msg}</span>}
+  </div>;
 }
 
 // ─── Mechanic Portal (filtered view for logged-in mechanic) ──────────────────
@@ -14531,7 +14532,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.297";
+const APP_VERSION = "2026.11.30.298";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19264,7 +19265,7 @@ function MainApp() {
   const [loading,  setLoading]=useState(true);
   const [loadError,setLE]=useState(null);
   const [mechSession,setMechSession]=useState(()=>{
-    try{ return JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); }catch{ return null; }
+    try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return v?.token&&v?.id?{id:v.id,token:v.token}:null; }catch{ return null; }
   });
   const [adminRole,setAdminRole]=useState(()=>{
     try{ return sessionStorage.getItem(ADMIN_SESSION_KEY)||null; }catch{ return null; }
@@ -19416,9 +19417,18 @@ function MainApp() {
       }
       if(table==="clients"){
         if(eventType==="INSERT") setClients(p=>[...p.filter(x=>x.id!==rec.id), rec]);
+  // Sessão do portal do mecânico: {id, token}; o token é validado no banco (mech_session, migration 077).
+  // Sessões antigas (só o cadastro, sem token) não valem mais: o mecânico entra de novo com PIN.
         if(eventType==="UPDATE") setClients(p=>p.map(x=>x.id===id?rec:x));
         if(eventType==="DELETE") setClients(p=>p.filter(x=>x.id!==id));
       }
+  const [mechChecked,setMechChecked]=useState(()=>!mechSessionInit());
+  useEffect(()=>{
+    if(!isMechanicPortal||mechChecked||!mechSession?.token) return;
+    db.mechSession(mechSession.token).then(id=>{
+      if(id!==mechSession.id){ setMechSession(null); try{localStorage.removeItem(LOGIN_KEY);}catch{} }
+    }).catch(()=>{}).finally(()=>setMechChecked(true));
+  },[]);
       if(table==="os_history"){
         if(eventType==="INSERT") setOsHistory(p=>[...p.filter(x=>x.id!==rec.id), rec]);
         if(eventType==="UPDATE") setOsHistory(p=>p.map(x=>x.id===id?rec:x));
@@ -19449,10 +19459,11 @@ function MainApp() {
 
   // ── Mechanic portal mode (?portal=mecanico) ──
   if(isMechanicPortal){
-    const doLogin=(emp)=>{ setMechSession(emp); localStorage.setItem(LOGIN_KEY,JSON.stringify(emp)); };
-    const doLogout=()=>{ setMechSession(null); localStorage.removeItem(LOGIN_KEY); };
-    const liveEmp=mechSession?(employees.find(e=>e.id===mechSession.id)||mechSession):null;
-    if(!liveEmp) return <div key={theme} style={{height:"100%",overflow:"auto",WebkitOverflowScrolling:"touch",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><MechanicLoginScreen employees={employees} onLogin={doLogin}/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>;
+    if(!mechChecked) return <LoadingScreen/>;
+    const doLogin=(token,id)=>{ const ses={id,token}; setMechSession(ses); try{localStorage.setItem(LOGIN_KEY,JSON.stringify(ses));}catch{} };
+    const doLogout=()=>{ const tok=mechSession?.token; setMechSession(null); try{localStorage.removeItem(LOGIN_KEY);}catch{} if(tok) db.mechLogout(tok).catch(()=>{}); };
+    const liveEmp=mechSession?employees.find(e=>e.id===mechSession.id)||null:null;
+    if(!liveEmp) return <div key={theme} style={{height:"100%",overflow:"auto",WebkitOverflowScrolling:"touch",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><ClientLoginScreen kind="mechanic" onLogin={doLogin}/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>;
     return <div key={theme} style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><ErrorBoundary><MechanicPortal employee={liveEmp} vehicles={vehicles} tasks={tasks} employees={employees} clients={clients} stock={stock}
       onAddTask={async(vid,lbl)=>{try{const div=liveEmp.division||"performance";const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:div==="finishing"?1:0,ratePerHour:null,completedAt:null,division:div,rateType:div==="finishing"?"qty":"hour"});setTsk(p=>[...p,row]);const v=vehicles.find(x=>x.id===vid);const vModel=vehTitle(v)||v?.plate||"Veículo";db.sendPushToAdmins(`Nova tarefa — ${vModel}`,lbl,"/?").catch(()=>{});}catch(e){errToast(e);}}}
       onToggleTask={async id=>{const t=tasks.find(x=>x.id===id);const nowDone=!t.done;const completedAt=nowDone?new Date().toISOString():null;const completedByEmployeeId=nowDone?liveEmp.id:null;setTsk(p=>p.map(x=>x.id===id?{...x,done:nowDone,completedAt,completedByEmployeeId}:x));try{await db.updateTask(id,{done:nowDone,completedAt,completedByEmployeeId});const v=vehicles.find(x=>x.id===t.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";if(nowDone){db.sendPushToAdmins(`${vModel}`,`Tarefa concluída: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço concluído: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}else{db.sendPushToAdmins(`${vModel}`,`Tarefa reaberta: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço reaberto: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}pushToVehicleMechs(t.vehicleId,nowDone?`Tarefa concluída — ${vModel}`:`Tarefa reaberta — ${vModel}`,t.label,t.division);}catch(e){errToast(e);}}}
@@ -19597,6 +19608,17 @@ function MainApp() {
   // Legacy single-transfer kept for TransferModal compat (adds mechanic instead of replacing)
   const xferMech=async(vid,eid)=>{ addVehicleMechanic(vid,eid); };
 
+  // ── Push helper — sends to all mechanics assigned to a vehicle ──
+  // Declarado antes do return do portal do mecânico, que também usa (antes dava ReferenceError lá)
+  const pushToVehicleMechs=(vid,title,body,div=null)=>{
+    if(!VAPID_PUBLIC_KEY) return;
+    const v=vehicles.find(x=>x.id===vid);
+    if(!v) return;
+    let mechIds=(v.mechanicIds||[]).filter(Boolean);
+    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
+    mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
+  };
+
   // Transfer vehicle owner (with history)
   const xferOwn=async(vid,cid)=>{
     const now = new Date().toISOString();
@@ -19610,15 +19632,6 @@ function MainApp() {
   };
 
   // Vehicle status (Ativo/Pausado/Pronto) — owner-only
-  // ── Push helper — sends to all mechanics assigned to a vehicle ──
-  const pushToVehicleMechs=(vid,title,body,div=null)=>{
-    if(!VAPID_PUBLIC_KEY) return;
-    const v=vehicles.find(x=>x.id===vid);
-    if(!v) return;
-    let mechIds=(v.mechanicIds||[]).filter(Boolean);
-    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
-    mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
-  };
 
   const setVehicleStatus=async(vid,newStatus)=>{
     const v=vehicles.find(x=>x.id===vid);

@@ -14407,7 +14407,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.29.292";
+const APP_VERSION = "2026.11.30.293";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19653,10 +19653,9 @@ function MainApp() {
         ...x, osNumber, enteredAt,
         status:"active", pausedAt:null, totalPausedMs:0, priority:"medium",
         deliveredAt:null,
-        // Merge performance mechanic with existing mechanicIds — don't overwrite finishing mechanics
-        mechanicIds:employeeId
-          ? [...new Set([...(x.mechanicIds||[]),employeeId])]
-          : (x.mechanicIds||[]),
+        // Nova OS: só o mecânico escolhido; mecânicos da OS anterior saem (os da Finishing ficam, como no banco)
+        mechanicIds:[...new Set([...(x.mechanicIds||[]).filter(id=>employees.find(e=>e.id===id)?.division==="finishing"),...(employeeId?[employeeId]:[])])],
+        employeeId:employeeId||null,
         photos:[],
       }:x));
       toast_(`OS ${fmtOS(osNumber)} aberta`);

@@ -12,6 +12,11 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] **Aleph:** usar o orçamento prévio nos próximos atendimentos e conferir o catálogo (`analises/catalogo-*.md`); apontar grupos errados
 - [ ] Depois das outras fontes: comparar com tempos de manual; decidir se leva para o app (sugestão de preço no orçamento, alerta de valor fora da faixa, botão iniciar/parar tarefa para medir tempo real)
 
+## Mecânicos na nova OS
+- [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)
+- [ ] **Aleph:** 24 dos 52 carros com OS aberta têm 2+ mecânicos da Performance; parte pode ser herança antiga. Conferir e remover à mão no card, ou pedir limpeza (só com OK, mexe em produção)
+- [ ] OS Finishing: `open_vehicle_os_finishing` não grava o mecânico em `vehicle_mechanics` (só o estado local); conferir se o mecânico da Finishing persiste após recarregar
+
 ## Catálogo de serviços (menu padrão)
 - [x] Análise (2026-11-26): não havia catálogo; serviço era texto livre na OS, orçamento e agendamento. 670 tarefas da Performance com 650 nomes diferentes, preços muito variados para o mesmo serviço, 165 tarefas a R$ 380/h (padrão hoje R$ 420), 185 sem valor, 18 sem categoria
 - [x] Tabela `service_catalog` (migration 064), tela Mais > Catálogo de serviços (gestor e administrativo) e sugestão do catálogo ao digitar o nome na Nova tarefa, no orçamento e no agendamento. Valores são copiados para a tarefa; mudar o catálogo não altera OS antiga. Por hora sem R$ próprio usa a MO vigente (v2026.11.26.245)

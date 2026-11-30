@@ -4,6 +4,7 @@
 // Variações: troque perf:true/false e divisionName ("OSC Group" / "OSC Finishing Division") nos dados abaixo.
 // Cobrança parcial: node scripts/pdf-test.cjs saida.pdf parcial  (gera saida-perf.pdf e saida-fin.pdf)
 // Extrato da OS: node scripts/pdf-test.cjs saida.pdf extrato  (gera saida-ambas.pdf e saida-fin.pdf)
+// OS comum (carro em serviço, sem ficha): node scripts/pdf-test.cjs saida.pdf os  (título "Ordem de serviço")
 // Orçamento (Agendamentos > Orçamentos): node scripts/pdf-test.cjs saida.pdf orcamento  (gera saida-perf.pdf e saida-fin.pdf)
 // Depois: pdftoppm -r 70 -png saida.pdf pag   (e olhe cada página)
 const {jsPDF}=require('jspdf');
@@ -137,4 +138,8 @@ const orcamento=async()=>{
  await globalThis.generateBudgetPDF({quote:{division:"finishing",items:fi},client:{name:"Alessandro",phone:"21966816241"},vehicle:{model:"Porsche 911",plate:"EDU2J19",year:2015},company,defaultRate:420});
  require("fs").renameSync(`orcamento-finishing-EDU2J19-${day}.pdf`,out+"-fin.pdf");
 };
-(process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});
+const osComum=async()=>{
+ const t={id:"a",vehicleId:"v",label:"Troca de óleo e filtros",hours:1.5,ratePerHour:300,division:"performance",category:"Manutenção",materials:[{name:"Óleo 5W30",qty:7,cost:60,markup:50}]};
+ await globalThis.renderElegantQuote({vehicle:{model:"Dodge Challenger SRT8",plate:"EDU2J19",year:2010,osNumber:174},ts:[t],warrantyTs:[],client:{name:"Cliente"},employee:{name:"OSC"},company:{name:"OSC Group"},defaultRate:300,accent:[221,139,52],accentText:[190,105,25],divisionName:"OSC Group",osLabel:"OS-174",notes:"",checklist:[],perf:true,payments:[],osDiscountPct:0,tagline:"OSC Group",fileName:process.argv[2]||"os.pdf"});
+};
+(process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

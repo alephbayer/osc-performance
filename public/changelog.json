@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "PDF do carro em serviço passa a se chamar \"Ordem de serviço\" (com o número da OS no título do arquivo); \"Orçamento\" fica só para os orçamentos"
+      },
+      {
+        "type": "fix",
         "text": "Portal do mecânico: aviso de serviço terceirizado e botão de updates com ícones de traço no lugar de emoji e setas"
       },
       {

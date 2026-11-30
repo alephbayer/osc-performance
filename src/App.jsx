@@ -2051,7 +2051,9 @@ async function renderElegantQuote(o) {
   const need=h=>{ if(y+h>H-24){ doc.addPage(); y=22; if(inTable) tableHeader(); } };
 
   const featList=(o.partial||o.statement)?[]:(ts||[]).filter(t=>t.featured&&specHasContent(t));
-  const docTitle=o.statement?"Extrato da OS":o.partial?"Cobrança parcial":featList.length?"Proposta de serviços":"Orçamento de serviços";
+  // Carro em serviço (tem número de OS): "Ordem de serviço". Orçamento do submenu Orçamentos (budget) e sem número: "Orçamento de serviços"
+  const isOS=!o.statement&&!o.partial&&!o.budget&&!!String(osLabel||"").trim();
+  const docTitle=o.statement?"Extrato da OS":o.partial?"Cobrança parcial":featList.length?"Proposta de serviços":isOS?"Ordem de serviço":"Orçamento de serviços";
   // Prazo: resumo curto (cláusulas até ~60 caracteres) + restante, que vai para "Prazo — condições"
   const prazoSplit=raw=>{
     const lines=String(raw||"").trim().split(/\n+/).map(x=>x.trim()).filter(Boolean);
@@ -2425,7 +2427,7 @@ async function renderElegantQuote(o) {
   if(!o.statement){
   const pgBefore=doc.getNumberOfPages(); need(featList.length?36:24); const freshPg=doc.getNumberOfPages()>pgBefore; y+=6;
   doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray);
-  const fl=doc.splitTextToSize(o.statement?"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":o.partial?"Cobrança parcial referente apenas aos serviços e materiais listados acima. Os demais itens da OS serão cobrados à parte; seus prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":featList.length?"Escopo conforme detalhamento das páginas anteriores. Prazos e valores são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":"Este orçamento é uma estimativa: prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.",cw);
+  const fl=doc.splitTextToSize(o.statement?"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":o.partial?"Cobrança parcial referente apenas aos serviços e materiais listados acima. Os demais itens da OS serão cobrados à parte; seus prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":featList.length?"Escopo conforme detalhamento das páginas anteriores. Prazos e valores são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":isOS?"Os prazos e valores desta ordem de serviço são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":"Este orçamento é uma estimativa: prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.",cw);
   doc.text(fl,mx,y); y+=fl.length*4+2; if(!featList.length) doc.text(tagline,mx,y);
   if(featList.length){
     need(30); y=(freshPg||y<110)?y+30:Math.max(y+28,H-24-30);
@@ -2501,7 +2503,7 @@ async function generateQuotePDF(vehicle, tasks, client, employee, company, defau
     payments:(payments||[]), osDiscountPct:vehicle.osDiscountPct, osDiscountPctFin:vehicle.osDiscountPctFinishing,
     closingTotal:closing?.total, closingNote:closing?.note,
     tagline:`${company?.name || "OSC Group"} — Excelência em cada revisão`,
-    fileName:`orcamento-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
+    fileName:`${vehicle.osNumber?`os-${vehicle.osNumber}`:"orcamento"}-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
   });
 }
 async function generateFinishingPDF(vehicle, tasks, client, employee, defaultRate, payments=[], company={}) {
@@ -2512,7 +2514,7 @@ async function generateFinishingPDF(vehicle, tasks, client, employee, defaultRat
     notes: vehicle.notesFinishing||vehicle.notes, checklist: (vehicle.checklistFinishing||vehicle.checklist||[]), perf:false,
     payments:(payments||[]).filter(p=>p.vehicleId===vehicle.id&&!p.osHistoryId&&(p.division||"performance")==="finishing"), osDiscountPct:vehicle.osDiscountPctFinishing,
     tagline:"OSC Finishing Division — Excelência em cada detalhe",
-    fileName:`finishing-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
+    fileName:`${vehicle.osNumberFinishing?`fd-${vehicle.osNumberFinishing}`:"finishing"}-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
   });
 }
 
@@ -14691,7 +14693,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.303";
+const APP_VERSION = "2026.11.30.304";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

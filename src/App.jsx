@@ -2498,12 +2498,12 @@ async function generateQuotePDF(vehicle, tasks, client, employee, company, defau
   const allTs = (tasksOverride || tasks.filter(t => t.vehicleId === vehicle.id)).filter(t => !isInternalTask(t));
   return renderElegantQuote({
     vehicle, ts: allTs.filter(t=>!t.warranty), warrantyTs: allTs.filter(t=>t.warranty), client, employee, company, defaultRate,
-    accent:[221,139,52], accentText:[190,105,25], divisionName: company?.name||"OSC Group", osLabel: vehicle.osNumber?fmtOS(vehicle.osNumber):"",
+    accent:[221,139,52], accentText:[190,105,25], divisionName: company?.name||"OSC Group", osLabel: closing?.osLabel!=null?closing.osLabel:(vehicle.osNumber?fmtOS(vehicle.osNumber):""), // OS do histórico: histOsLabel (FD, Onmotor)
     notes: vehicle.notes, checklist: Array.isArray(vehicle.checklist)?vehicle.checklist:[], perf:true,
     payments:(payments||[]), osDiscountPct:vehicle.osDiscountPct, osDiscountPctFin:vehicle.osDiscountPctFinishing,
     closingTotal:closing?.total, closingNote:closing?.note,
     tagline:`${company?.name || "OSC Group"} — Excelência em cada revisão`,
-    fileName:`${vehicle.osNumber?`os-${vehicle.osNumber}`:"orcamento"}-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
+    fileName:`${closing?.osLabel?String(closing.osLabel).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""):vehicle.osNumber?`os-${vehicle.osNumber}`:"orcamento"}-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
   });
 }
 async function generateFinishingPDF(vehicle, tasks, client, employee, defaultRate, payments=[], company={}) {
@@ -11701,7 +11701,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
                     const rawTows=Array.isArray(h.tows)?h.tows:(h.tows?JSON.parse(JSON.stringify(h.tows)):[]);
                     const histVehicle={...vehicle,osNumber:h.os_number,plate:vehicle.plate,model:vehTitle(vehicle),fuelCost:Number(h.fuel_cost||0),fuels:rawFuels,tows:rawTows,freights:Array.isArray(h.freights)?h.freights:[],importParts:Array.isArray(h.import_parts)?h.import_parts:[],osDiscountPct:Number(h.os_discount_pct||0)};
                     const hEmployee=employees.find(e=>(h.mechanic_ids||[]).includes(e.id))||null;
-                    await generateQuotePDF(histVehicle,[],hClient,hEmployee,company,defaultRate,hTasks,payments.filter(p=>p.osHistoryId===h.id),{total:h.total_value!=null?Number(h.total_value):undefined,note:h.discount_note||""});
+                    await generateQuotePDF(histVehicle,[],hClient,hEmployee,company,defaultRate,hTasks,payments.filter(p=>p.osHistoryId===h.id),{total:h.total_value!=null?Number(h.total_value):undefined,note:h.discount_note||"",osLabel:histOsLabel(h)});
                   }catch(err){alert("Erro ao gerar PDF: "+err.message);}
                   setPdfLoading(null);
                 }} style={{background:pdfLoading===h.id?B.gray600:`${B.amber}22`,border:`1px solid ${B.amber}44`,borderRadius:6,padding:"3px 9px",cursor:pdfLoading===h.id?"wait":"pointer",color:pdfLoading===h.id?B.gray400:B.amber,fontSize:11,fontWeight:700,display:"flex",alignItems:"center",gap:4}}>
@@ -14693,7 +14693,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.304";
+const APP_VERSION = "2026.11.30.305";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

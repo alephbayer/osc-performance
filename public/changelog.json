@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "PDF de OS do histórico: título \"Ordem de serviço\" com o número certo, inclusive FD da Finishing e o número do Onmotor nas OSs importadas"
+      },
+      {
+        "type": "fix",
         "text": "PDF do carro em serviço passa a se chamar \"Ordem de serviço\" (com o número da OS no título do arquivo); \"Orçamento\" fica só para os orçamentos"
       },
       {

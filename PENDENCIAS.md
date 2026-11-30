@@ -235,3 +235,9 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Aleph testou os três cadastros rápidos no app ao vivo (2026-11-26): tudo certo
 - [ ] Conferir no app ao vivo a conversão de orçamento aprovado (com veículo novo) em veículo: os campos extras devem ir para o cadastro
 - Parceiros (`partner_jobs`) guardam placa/modelo/cor do serviço do parceiro, não é cadastro de veículo: não mexido
+
+## Orçamentos (Agendamentos > Orçamentos, sessão dedicada, 2026-11-30)
+- Mapa: `QuotesTab` (criação/edição/lista), `PublicQuoteView`/`PublicQuoteRoot` (link `?q=`), aba Orçamentos do `ClientPortal`, conversão em `onConvertQuoteToAppointment` (só vira agendamento). Valor: `quoteItemTotal`/`quoteTotal` (M.O. + peças com markup). Orçamento não tem PDF
+- [x] v2026.11.30.294: observações internas não aparecem mais no `?q=` nem no portal e não vão para o agendamento na conversão (o portal mostra as observações do agendamento); valor de cada item no `?q=` e no portal inclui as peças com markup (antes o `?q=` mostrava só M.O. e o portal somava sem markup); escolha Performance/Finishing (antes só Performance; `updateQuote` grava `division`); veículo novo para cliente já cadastrado; excluir pede confirmação; conversão relê o orçamento do banco, reaproveita cliente criado pela aprovação no `?q=` ou com o mesmo celular, e não converte duas vezes
+- [ ] Conferir no app ao vivo (só build verificado): orçamento Finishing com sugestão do catálogo, cliente cadastrado + veículo novo -> aprovar -> converter (veículo deve ir para o cliente certo), `?q=` de um orçamento com peças
+- [ ] Ideias em aberto: PDF do orçamento (`renderElegantQuote`), aprovação parcial pelo cliente, converter direto em OS, dias desde o envio. Menores: horas recalculam pelo R$/h padrão e ignoram o R$/h do catálogo; conversão não é atômica; `console.log` da IA

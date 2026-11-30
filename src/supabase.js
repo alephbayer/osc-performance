@@ -432,6 +432,30 @@ export const db = {
   mechLogout(token) { return this._portalRpc("mech_logout", { p_token: token }); },
   mechResetPin(employeeId) { return this._portalRpc("mech_reset_pin", { p_employee_id: employeeId }); },
   async mechPinStatus() { return (await this._portalRpc("mech_pin_status", {})) || []; },
+  // Carga do portal do mecânico (migration 079): só os carros dele, sem valores. null = sessão inválida.
+  async loadMechanicPortal(token) {
+    const d = await this._portalRpc("mech_load", { p_token: token });
+    if (!d || !d.employee) return null;
+    const mechMap = {};
+    (d.mechanics || []).forEach(r => { (mechMap[r.vehicle_id] = mechMap[r.vehicle_id] || []).push(r.employee_id); });
+    const ownerMap = {};
+    (d.owners || []).forEach(r => { ownerMap[r.vehicle_id] = r.client_id; });
+    const vehicles = (d.vehicles || []).map(v => {
+      const m = mapVehicleIn(v);
+      m.mechanicIds = mechMap[v.id] || (v.employee_id ? [v.employee_id] : []);
+      m.clientId = ownerMap[v.id] ?? v.client_id;
+      m.currentClientId = m.clientId;
+      return m;
+    });
+    return {
+      employee: d.employee,
+      employees: d.employees || [],
+      vehicles,
+      clients: d.clients || [],
+      tasks: (d.tasks || []).map(mapTaskIn),
+      purchaseOrders: (d.purchase_orders || []).map(o => this._mapOrder(o)),
+    };
+  },
   async loadClientPortal(token) {
     const d = await this._portalRpc("portal_load", { p_token: token });
     if (!d || !d.client) return null;

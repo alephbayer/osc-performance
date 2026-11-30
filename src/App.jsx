@@ -209,7 +209,6 @@ function elapsedTime(enteredAt, endMs) {
 const cleanPhone=(p="")=>p.replace(/\D/g,"");
 const samePhone=(a,b)=>cleanPhone(a)===cleanPhone(b)&&cleanPhone(a).length>0;
 const LOGIN_KEY="osc_mech_session";
-const mechSessionInit=()=>{ try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return !!(v?.token&&v?.id); }catch{ return false; } };
 const CLIENT_TOKEN_KEY="osc_client_token"; // sessão do portal do cliente (token criado no banco)
 
 // ─── Client Login Screen ──────────────────────────────────────────────────────
@@ -14691,7 +14690,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.301";
+const APP_VERSION = "2026.11.30.302";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19264,6 +19263,87 @@ function ClientPortalRoot() {
     {toast&&<Toast msg={toast} onDone={()=>setTst(null)}/>}</div>;
 }
 
+// Portal do mecânico (?portal=mecanico): raiz própria, não carrega o app interno.
+// Login por celular + PIN (migration 077); carga só dos carros dele, sem valores (mech_load, migration 079).
+// Sessão no aparelho: {id, token} em LOGIN_KEY; sessões antigas sem token não valem.
+function MechanicPortalRoot() {
+  const [ses,setSes]=useState(()=>{ try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return v?.token&&v?.id?{id:v.id,token:v.token}:null; }catch{ return null; } });
+  const [data,setData]=useState(null);
+  const [err,setErr]=useState(null);
+  const [toast,setTst]=useState(null);
+  const toast_=m=>{setTst(null);setTimeout(()=>setTst(m),10);};
+  const errToast=e=>{console.error(e);toast_(errMsg(e).startsWith("Sem internet")?errMsg(e):"Erro: "+(errMsg(e)||"falha de conexão"));};
+  const [theme,setTheme]=useState(getTheme);
+  const [themePref,setThemePref]=useState(getThemePref);
+  const paintBg=resolved=>{
+    const bg=resolved==="light"?"#f0f2f5":"#0a0a0a";
+    try{ document.getElementById("osc-body").style.background=bg;document.documentElement.style.background=bg;document.getElementById("theme-color-meta")?.setAttribute("content",bg); }catch(e){}
+  };
+  useEffect(()=>{
+    if(themePref!=="auto") return;
+    const mq=window.matchMedia("(prefers-color-scheme: dark)");
+    const h=()=>{ const r=getSystemTheme(); setTheme(r); paintBg(r); };
+    mq.addEventListener("change",h);
+    return()=>mq.removeEventListener("change",h);
+  },[themePref]);
+  const toggleTheme=()=>{
+    const next=themePref==="auto"?"dark":themePref==="dark"?"light":"auto";
+    setThemeStorage(next); setThemePref(next);
+    const r=next==="auto"?getSystemTheme():next; setTheme(r); paintBg(r);
+  };
+  const clearSes=()=>{ try{ localStorage.removeItem(LOGIN_KEY); }catch{} setSes(null); setData(null); };
+  const doLogin=(token,id)=>{ const v={id,token}; try{ localStorage.setItem(LOGIN_KEY,JSON.stringify(v)); }catch{} setData(null); setErr(null); setSes(v); };
+  const doLogout=()=>{ const t=ses?.token; clearSes(); if(t) db.mechLogout(t).catch(()=>{}); };
+  const reload=async()=>{
+    if(!ses?.token) return;
+    const d=await db.loadMechanicPortal(ses.token);
+    if(!d||d.employee.id!==ses.id){ clearSes(); return; } // sessão expirada ou PIN resetado
+    setData(d); setErr(null);
+  };
+  useEffect(()=>{
+    if(!ses?.token) return;
+    let alive=true;
+    const load=()=>db.loadMechanicPortal(ses.token).then(d=>{
+      if(!alive) return;
+      if(!d||d.employee.id!==ses.id){ clearSes(); return; }
+      setData(d); setErr(null);
+    }).catch(e=>{ if(alive) setErr(e?.message||"Erro ao carregar"); });
+    load();
+    // sem realtime (traria as tabelas inteiras): recarrega a cada 30 s com o app aberto e ao voltar para ele
+    const iv=setInterval(()=>{ if(document.visibilityState==="visible") load(); },30000);
+    const onVis=()=>{ if(document.visibilityState==="visible") load(); };
+    document.addEventListener("visibilitychange",onVis);
+    return()=>{alive=false;clearInterval(iv);document.removeEventListener("visibilitychange",onVis);};
+  },[ses?.token]);
+  const shell={height:"100%",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white};
+  if(!ses) return <div key={theme} style={{...shell,overflow:"auto",WebkitOverflowScrolling:"touch"}}><ErrorBoundary><ClientLoginScreen kind="mechanic" onLogin={doLogin}/></ErrorBoundary><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>;
+  if(!data&&err) return <ErrorScreen msg={err}/>;
+  if(!data) return <LoadingScreen/>;
+  const me=data.employee, vehicles=data.vehicles, tasks=data.tasks, employees=data.employees;
+  const setTsk=f=>setData(d=>({...d,tasks:f(d.tasks)}));
+  const setVeh=f=>setData(d=>({...d,vehicles:f(d.vehicles)}));
+  const vTitle=vid=>{const v=vehicles.find(x=>x.id===vid);return vehTitle(v)||v?.plate||"Veículo";};
+  const pushToVehicleMechs=(vid,title,body,div=null)=>{
+    if(!VAPID_PUBLIC_KEY) return;
+    const v=vehicles.find(x=>x.id===vid);
+    if(!v) return;
+    let mechIds=(v.mechanicIds||[]).filter(Boolean);
+    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
+    mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
+  };
+  return <div key={theme} style={{...shell,display:"flex",flexDirection:"column"}}><ErrorBoundary><MechanicPortal employee={me} vehicles={vehicles} tasks={tasks} employees={employees} clients={data.clients} stock={[]}
+    onAddTask={async(vid,lbl)=>{try{const div=me.division||"performance";const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:div==="finishing"?1:0,ratePerHour:null,completedAt:null,division:div,rateType:div==="finishing"?"qty":"hour",createdByEmployeeId:me.id});setTsk(p=>[...p,row]);db.sendPushToAdmins(`Nova tarefa — ${vTitle(vid)}`,lbl,"/?").catch(()=>{});}catch(e){errToast(e);}}}
+    onToggleTask={async id=>{const t=tasks.find(x=>x.id===id);if(!t)return;const nowDone=!t.done;const completedAt=nowDone?new Date().toISOString():null;const completedByEmployeeId=nowDone?me.id:null;setTsk(p=>p.map(x=>x.id===id?{...x,done:nowDone,completedAt,completedByEmployeeId}:x));try{await db.updateTask(id,{done:nowDone,completedAt,completedByEmployeeId});const v=vehicles.find(x=>x.id===t.vehicleId);const vModel=vTitle(t.vehicleId);if(nowDone){db.sendPushToAdmins(`${vModel}`,`Tarefa concluída: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço concluído: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}else{db.sendPushToAdmins(`${vModel}`,`Tarefa reaberta: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço reaberto: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}pushToVehicleMechs(t.vehicleId,nowDone?`Tarefa concluída — ${vModel}`:`Tarefa reaberta — ${vModel}`,t.label,t.division);}catch(e){errToast(e);reload().catch(()=>{});}}}
+    onDeleteTask={async id=>{const t=tasks.find(x=>x.id===id);if(t&&t.createdByEmployeeId!==me.id){window.alert("Só o gestor pode excluir esta tarefa.");return;}setTsk(p=>p.filter(x=>x.id!==id));try{await db.deleteTask(id);const v=vehicles.find(x=>x.id===t?.vehicleId);const vModel=vTitle(t?.vehicleId);if(t)db.sendPushToAdmins(`${vModel}`,`Tarefa removida: ${t.label}`,"/?").catch(()=>{});if(t&&v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço removido: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}catch(e){errToast(e);reload().catch(()=>{});}}}
+    onUpdateTask={async(id,patch)=>{const tOld=tasks.find(x=>x.id===id);if(tOld&&tOld.createdByEmployeeId!==me.id&&("hours" in patch||"label" in patch)){const{hours,label,...rest}=patch;patch=rest;if(!Object.keys(patch).length)return;}setTsk(p=>p.map(t=>t.id===id?{...t,...patch}:t));try{await db.updateTask(id,patch);if(patch.materials){const added=addedMaterials(tOld?.materials,patch.materials);if(added.length)db.sendPushToAdmins(`Material — ${vTitle(tOld?.vehicleId)}`,`Material incluído: ${added.map(m=>m.name).join(", ")}`,"/?").catch(()=>{});}}catch(e){errToast(e);reload().catch(()=>{});}}}
+    onUpdateVehicle={async(id,patch)=>{setVeh(p=>p.map(v=>v.id===id?{...v,...patch}:v));try{await db.updateVehicle(id,patch);if("photos" in patch||"photosFinishing" in patch){const v=vehicles.find(x=>x.id===id);const vModel=v?.model||v?.plate||"Veículo";const div="photosFinishing" in patch?"Finishing":"Performance";db.sendPushToAdmins(`Nova foto — ${vModel}`,`Foto adicionada (${div})`,"/?").catch(()=>{});}}catch(e){errToast(e);reload().catch(()=>{});}}}
+    onLogout={doLogout}
+    purchaseOrders={data.purchaseOrders}
+    onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder({...p,employeeId:me.id});setData(d=>({...d,purchaseOrders:[r,...d.purchaseOrders]}));db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vTitle(p.vehicleId)}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(e){errToast(e);}}}
+    /></ErrorBoundary><GlobalErrorDisplay/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/>
+    {toast&&<Toast msg={toast} onDone={()=>setTst(null)}/>}</div>;
+}
+
 // Link público do orçamento (?q=): carrega só aquele orçamento, nunca o banco inteiro.
 function PublicQuoteRoot({quoteId}) {
   const ctx=async q=>{ try{ return await db.getQuoteContext(q); }catch{ return {}; } };
@@ -19295,6 +19375,7 @@ export default function App() {
   if(pv) return <PublicVehicleRoot vehicleId={pv}/>;
   if(pvh) return <PublicVehicleRoot vehicleId={pvh} history/>;
   if(params.get("portal")==="cliente") return <ClientPortalRoot/>;
+  if(params.get("portal")==="mecanico") return <MechanicPortalRoot/>;
   if(params.get("q")) return <PublicQuoteRoot quoteId={params.get("q")}/>;
   return <MainApp/>;
 }
@@ -19330,7 +19411,6 @@ function MainApp() {
 
   // Check for public vehicle link
   const params=new URLSearchParams(window.location.search);
-  const isMechanicPortal=params.get("portal")==="mecanico";
 
   const [employees,setEmp]=useState([]);
   const [clients,  setCli]=useState([]);
@@ -19423,18 +19503,6 @@ function MainApp() {
   const [quickPayModal,setQuickPayModal]=useState(false);
   const [loading,  setLoading]=useState(true);
   const [loadError,setLE]=useState(null);
-  // Sessão do portal do mecânico: {id, token}; o token é validado no banco (mech_session, migration 077).
-  // Sessões antigas (só o cadastro, sem token) não valem mais: o mecânico entra de novo com PIN.
-  const [mechSession,setMechSession]=useState(()=>{
-    try{ const v=JSON.parse(localStorage.getItem(LOGIN_KEY)||"null"); return v?.token&&v?.id?{id:v.id,token:v.token}:null; }catch{ return null; }
-  });
-  const [mechChecked,setMechChecked]=useState(()=>!mechSessionInit());
-  useEffect(()=>{
-    if(!isMechanicPortal||mechChecked||!mechSession?.token) return;
-    db.mechSession(mechSession.token).then(id=>{
-      if(id!==mechSession.id){ setMechSession(null); try{localStorage.removeItem(LOGIN_KEY);}catch{} }
-    }).catch(()=>{}).finally(()=>setMechChecked(true));
-  },[]);
   const [adminRole,setAdminRole]=useState(()=>{
     try{ return sessionStorage.getItem(ADMIN_SESSION_KEY)||null; }catch{ return null; }
   });
@@ -19626,25 +19694,6 @@ function MainApp() {
 
   if(loading) return <LoadingScreen/>;
   if(loadError) return <ErrorScreen msg={loadError}/>;
-
-  // ── Mechanic portal mode (?portal=mecanico) ──
-  if(isMechanicPortal){
-    if(!mechChecked) return <LoadingScreen/>;
-    const doLogin=(token,id)=>{ const ses={id,token}; setMechSession(ses); try{localStorage.setItem(LOGIN_KEY,JSON.stringify(ses));}catch{} };
-    const doLogout=()=>{ const tok=mechSession?.token; setMechSession(null); try{localStorage.removeItem(LOGIN_KEY);}catch{} if(tok) db.mechLogout(tok).catch(()=>{}); };
-    const liveEmp=mechSession?employees.find(e=>e.id===mechSession.id)||null:null;
-    if(!liveEmp) return <div key={theme} style={{height:"100%",overflow:"auto",WebkitOverflowScrolling:"touch",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><ClientLoginScreen kind="mechanic" onLogin={doLogin}/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>;
-    return <div key={theme} style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><ErrorBoundary><MechanicPortal employee={liveEmp} vehicles={vehicles} tasks={tasks} employees={employees} clients={clients} stock={stock}
-      onAddTask={async(vid,lbl)=>{try{const div=liveEmp.division||"performance";const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:div==="finishing"?1:0,ratePerHour:null,completedAt:null,division:div,rateType:div==="finishing"?"qty":"hour",createdByEmployeeId:liveEmp.id});setTsk(p=>[...p,row]);const v=vehicles.find(x=>x.id===vid);const vModel=vehTitle(v)||v?.plate||"Veículo";db.sendPushToAdmins(`Nova tarefa — ${vModel}`,lbl,"/?").catch(()=>{});}catch(e){errToast(e);}}}
-      onToggleTask={async id=>{const t=tasks.find(x=>x.id===id);const nowDone=!t.done;const completedAt=nowDone?new Date().toISOString():null;const completedByEmployeeId=nowDone?liveEmp.id:null;setTsk(p=>p.map(x=>x.id===id?{...x,done:nowDone,completedAt,completedByEmployeeId}:x));try{await db.updateTask(id,{done:nowDone,completedAt,completedByEmployeeId});const v=vehicles.find(x=>x.id===t.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";if(nowDone){db.sendPushToAdmins(`${vModel}`,`Tarefa concluída: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço concluído: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}else{db.sendPushToAdmins(`${vModel}`,`Tarefa reaberta: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço reaberto: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}pushToVehicleMechs(t.vehicleId,nowDone?`Tarefa concluída — ${vModel}`:`Tarefa reaberta — ${vModel}`,t.label,t.division);}catch(e){errToast(e);}}}
-      onDeleteTask={async id=>{const t=tasks.find(x=>x.id===id);if(t&&t.createdByEmployeeId!==liveEmp.id){window.alert("Só o gestor pode excluir esta tarefa.");return;}setTsk(p=>p.filter(t=>t.id!==id));try{await db.deleteTask(id);const v=vehicles.find(x=>x.id===t?.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";if(t)db.sendPushToAdmins(`${vModel}`,`Tarefa removida: ${t.label}`,"/?").catch(()=>{});if(t&&v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço removido: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}catch(e){errToast(e);}}}
-      onUpdateTask={async(id,patch)=>{const tOld=tasks.find(x=>x.id===id);if(tOld&&tOld.createdByEmployeeId!==liveEmp.id&&("hours" in patch||"label" in patch)){const{hours,label,...rest}=patch;patch=rest;if(!Object.keys(patch).length)return;}setTsk(p=>p.map(t=>t.id===id?{...t,...patch}:t));try{await db.updateTask(id,patch);if(patch.materials){const v=vehicles.find(x=>x.id===tOld?.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";const added=addedMaterials(tOld?.materials,patch.materials);if(added.length)db.sendPushToAdmins(`Material — ${vModel}`,`Material incluído: ${added.map(m=>m.name).join(", ")}`,"/?").catch(()=>{});}}catch(e){errToast(e);}}}
-      onUpdateVehicle={async(id,patch)=>{setVeh(p=>p.map(v=>v.id===id?{...v,...patch}:v));try{await db.updateVehicle(id,patch);if("photos" in patch||"photosFinishing" in patch){const v=vehicles.find(x=>x.id===id);const vModel=v?.model||v?.plate||"Veículo";const div="photosFinishing" in patch?"Finishing":"Performance";db.sendPushToAdmins(`Nova foto — ${vModel}`,`Foto adicionada (${div})`,"/?").catch(()=>{});}}catch(e){errToast(e);}}}
-      onLogout={doLogout}
-      purchaseOrders={purchaseOrders}
-      onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder({...p,employeeId:liveEmp.id});setPurchaseOrders(prev=>[r,...prev]);db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vehTitle(vehicles.find(x=>x.id===p.vehicleId))||"Veículo"}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(e){errToast(e);}}}
-      /></ErrorBoundary><GlobalErrorDisplay/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>
-  }
 
   // ── Admin gate: everything below requires the admin password ──
   if(!adminRole){

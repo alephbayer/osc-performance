@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico mais leve e seguro: carrega só os carros dele, sem valores nem dados de clientes, e atualiza sozinho a cada 30 segundos"
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico: o nome das tarefas do gestor não pode mais ser alterado pelo mecânico"
       },
       {

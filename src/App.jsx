@@ -5004,7 +5004,7 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
           <TaskLabel task={task} onUpdate={onUpdate} readOnly={!own}/>
         </div>
         {task.outsourced&&<div style={{marginTop:5,padding:"5px 10px",background:"#a78bfa10",border:"1px solid #a78bfa33",borderRadius:6,fontSize:12,color:"#c4b5fd"}}>
-          ℹ️ Este serviço é realizado por um terceiro. Não é necessária a sua execução.
+          <Ic n="info"/> Este serviço é realizado por um terceiro. Não é necessária a sua execução.
         </div>}
         {task.description&&<div style={{fontSize:12,color:B.gray400,marginTop:5,background:"rgba(128,128,128,0.12)",borderRadius:6,padding:"7px 10px",borderLeft:"2px solid rgba(128,128,128,0.35)",lineHeight:1.55,whiteSpace:"pre-wrap"}}>{task.description}</div>}
         {signer&&task.done&&<div style={{marginTop:2}}>
@@ -5013,7 +5013,7 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
         {/* Updates feed button — always visible for mechanic */}
         <button onClick={()=>setShowUpdates(u=>!u)} style={{marginTop:4,background:"none",border:`1px solid ${showUpdates?B.blue:B.gray700}`,borderRadius:6,padding:"2px 8px",cursor:"pointer",color:showUpdates?B.blue:B.gray500,fontSize:10,fontWeight:600,display:"flex",alignItems:"center",gap:3}}>
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-          {(task.updates||[]).length>0?`${(task.updates||[]).length} update${(task.updates||[]).length!==1?"s":""}  ${showUpdates?"▲":"▼"}`:"Adicionar update"}
+          {(task.updates||[]).length>0?<>{(task.updates||[]).length} update{(task.updates||[]).length!==1?"s":""}{showUpdates?<IChevU s={10}/>:<IChevD s={10}/>}</>:"Adicionar update"}
         </button>
       </div>
       {own&&<button onClick={()=>setConfirmDel(true)} style={{background:"none",border:"none",cursor:"pointer",color:B.gray600,padding:2,display:"flex",flexShrink:0,marginTop:1}}
@@ -13409,6 +13409,7 @@ const PV_IC={
   moon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
   contrast:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
   dot:'<circle cx="12" cy="12" r="3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
 };
 function PvIc({n,s=14,c="currentColor",style}) {
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0,...style}} dangerouslySetInnerHTML={{__html:PV_IC[n]||PV_IC.dot}}/>;
@@ -14690,7 +14691,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.302";
+const APP_VERSION = "2026.11.30.303";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

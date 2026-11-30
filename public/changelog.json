@@ -3,6 +3,10 @@
     "date": "2026-11-30",
     "changes": [
       {
+        "type": "fix",
+        "text": "Portal do mecânico: aviso de serviço terceirizado e botão de updates com ícones de traço no lugar de emoji e setas"
+      },
+      {
         "type": "feat",
         "text": "Portal do mecânico mais leve e seguro: carrega só os carros dele, sem valores nem dados de clientes, e atualiza sozinho a cada 30 segundos"
       },

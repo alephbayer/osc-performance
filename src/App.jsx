@@ -2453,6 +2453,12 @@ async function renderElegantQuote(o) {
   // Rodapé de cada página
   const total=doc.getNumberOfPages()-(closePg?1:0);
   for(let pg=1;pg<=total;pg++){ doc.setPage(pg); hair(H-16); cap(divisionName,mx,H-10,6.5,gray); cap(`Página ${pg} / ${total}`,W-mx,H-10,6.5,gray,{align:"right"}); }
+  // Nome da aba ao abrir o PDF: título do documento + número da OS + veículo (sem isso o leitor mostra "Sem título" ou o nome do arquivo)
+  try{
+    const tabTitle=[docTitle,String(osLabel||"").trim(),[vehTitle(vehicle),vehicle.plate].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+    doc.setProperties({title:tabTitle,subject:docTitle,author:company?.name||"OSC Group",creator:company?.name||"OSC Group"});
+    if(doc.viewerPreferences) doc.viewerPreferences({DisplayDocTitle:true});
+  }catch{}
   doc.save(fileName);
 }
 // Extrato da OS (link de acompanhamento e portal do cliente): retrato do momento, sem aceite nem condições comerciais
@@ -14693,7 +14699,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.305";
+const APP_VERSION = "2026.11.30.306";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

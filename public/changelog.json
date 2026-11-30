@@ -3,6 +3,10 @@
     "date": "2026-11-30",
     "changes": [
       {
+        "type": "feat",
+        "text": "Ao abrir um PDF, a aba mostra o tipo do documento, o número da OS e o veículo (ex.: \"Ordem de serviço · OS-174 · Challenger EDU2J19\")"
+      },
+      {
         "type": "fix",
         "text": "PDF de OS do histórico: título \"Ordem de serviço\" com o número certo, inclusive FD da Finishing e o número do Onmotor nas OSs importadas"
       },

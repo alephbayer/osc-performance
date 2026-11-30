@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Orçamentos: botão \"Abrir OS\" leva os serviços direto para a OS (abre uma nova ou soma à OS já aberta), sem passar por agendamento"
+      },
+      {
+        "type": "fix",
+        "text": "Orçamento convertido em agendamento agora leva as horas e o valor por hora; antes, ao virar OS, as tarefas ficavam sem horas"
+      },
+      {
+        "type": "feat",
         "text": "Orçamentos: o cliente escolhe quais serviços aprovar (link e portal); a oficina vê o que foi aprovado e só esses itens vão para o agendamento"
       },
       {

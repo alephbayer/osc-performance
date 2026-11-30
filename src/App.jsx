@@ -2466,14 +2466,17 @@ async function generateFinishingPDF(vehicle, tasks, client, employee, defaultRat
 
 // Orçamento (Agendamentos > Orçamentos): converte os itens em "tarefas" e usa o mesmo motor dos PDFs da OS.
 // Valor de cada item = quoteItemTotal (M.O./valor + peças com markup). Item sem valor nenhum não aparece (só serviços cobrados).
+// Item do orçamento -> campos de tarefa: por hora (h × R$/h) ou valor fechado ("1x"); peças entram como "apenas orçamento"
+// (não baixam estoque; as do estoque guardam quoteStockId para dar baixa depois), com o markup explícito do orçamento.
+function quoteItemToTask(it){
+  const price=Number(it.price||0), h=Number(it.hours||0);
+  const byHour=!it.outsourced&&h>0&&price>0;
+  return { label:it.label||"Serviço", description:it.description||"", category:it.category||null, outsourced:!!it.outsourced,
+    hours:byHour?h:(price>0?1:0), ratePerHour:byHour?price/h:price, rateType:byHour?"hour":"qty",
+    materials:(it.materials||[]).map(m=>({name:m.name||"Peça",brand:m.brand||"",qty:Number(m.qty||1),cost:Number(m.cost||0),markup:Number(m.markup||0),quoteOnly:true,...(m.stockId?{quoteStockId:m.stockId}:{})})) };
+}
 function quoteToPdfTasks(items){
-  return (items||[]).filter(it=>quoteItemTotal(it)>0.004).map((it,i)=>{
-    const price=Number(it.price||0), h=Number(it.hours||0);
-    const byHour=!it.outsourced&&h>0&&price>0;
-    return { id:`q${i}`, label:it.label||"Serviço", description:it.description||"", category:it.category||null, outsourced:!!it.outsourced,
-      hours:byHour?h:(price>0?1:0), ratePerHour:byHour?price/h:price, rateType:byHour?"hour":"qty",
-      materials:(it.materials||[]).map(m=>({name:m.name||"Peça",brand:m.brand||"",qty:Number(m.qty||1),cost:Number(m.cost||0),markup:Number(m.markup||0)})) };
-  });
+  return (items||[]).filter(it=>quoteItemTotal(it)>0.004).map((it,i)=>({id:`q${i}`,...quoteItemToTask(it)}));
 }
 async function generateBudgetPDF({quote, client, vehicle, company, defaultRate}) {
   const fin=(quote.division||"performance")==="finishing";
@@ -9946,7 +9949,7 @@ function QuoteItemStockSearch({stock=[],onAdd}) {
   </div>);
 }
 
-function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,onDelete,onConvertToAppointment,defaultRate=0,stock=[],company={}}) {
+function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,onDelete,onConvertToAppointment,onConvertToOS,employees=[],defaultRate=0,stock=[],company={}}) {
   const DRAFT_KEY="osc_quote_draft";
   const [showNew,setShowNew]=useState(()=>{ try{return !!sessionStorage.getItem(DRAFT_KEY);}catch{return false;} });
   const [form,setForm]=useState(()=>{ try{const s=sessionStorage.getItem(DRAFT_KEY);return s?JSON.parse(s):{tempName:"",tempPhone:"",tempModel:"",tempYear:"",tempPlate:"",description:"",notes:"",division:"performance",clientId:"",vehicleId:"",items:[]};}catch{return {tempName:"",tempPhone:"",tempModel:"",tempYear:"",tempPlate:"",description:"",notes:"",division:"performance",clientId:"",vehicleId:"",items:[]};} });
@@ -9969,6 +9972,8 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
   const setNewItemHours=(h)=>setNewItem(p=>({...p,hours:h,price:Math.round(h*defaultRate*100)/100}));
   const [copiedId,setCopiedId]=useState(null);
   const [confirmDelQ,setConfirmDelQ]=useState(null);
+  const [osPick,setOsPick]=useState(null); // orçamento esperando a escolha do mecânico para abrir a OS
+  const [osBusy,setOsBusy]=useState(false);
   const [expandedQuotes,setExpandedQuotes]=useState({});
   const toggleQuote=(id)=>setExpandedQuotes(p=>({...p,[id]:!p[id]}));
 
@@ -10038,6 +10043,34 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
   const statusCfg={draft:{label:"Rascunho",color:B.gray500},sent:{label:"Enviado",color:B.blue},approved:{label:"Aprovado",color:B.green},rejected:{label:"Recusado",color:B.red}};
 
   return(<div>
+    {osPick&&(()=>{
+      const q=osPick, fin=(q.division||"performance")==="finishing";
+      const v=q.vehicleId?vehicles.find(x=>x.id===q.vehicleId):null;
+      const already=fin?!!v?.enteredAtFinishing:!!v?.enteredAt;
+      const its=q.status==="approved"&&q.approvedItems?.length?q.approvedItems:q.items||[];
+      const go=async(mid)=>{ if(osBusy) return; setOsBusy(true); try{ await onConvertToOS(q,mid); }finally{ setOsBusy(false); setOsPick(null); } };
+      const row={padding:"10px 12px",borderRadius:9,background:B.gray800,border:`1px solid ${B.gray700}`,cursor:osBusy?"wait":"pointer",fontSize:13,color:B.white,opacity:osBusy?.6:1};
+      return <div style={{position:"fixed",inset:0,boxSizing:"border-box",background:"rgba(0,0,0,0.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+        <div style={{background:B.gray900,borderRadius:16,padding:22,maxWidth:400,width:"100%",border:`1px solid ${B.orange}44`}}>
+          <div style={{fontWeight:800,fontSize:15,color:B.white,marginBottom:4}}>{already?"Adicionar à OS aberta":`Abrir OS${fin?" Finishing":""}`}</div>
+          <div style={{fontSize:12,color:B.gray400,marginBottom:14,lineHeight:1.5}}>
+            {its.length} serviço{its.length!==1?"s":""} · {fmtBRL(quoteTotal(its))}{q.status!=="approved"?" · orçamento ainda não aprovado pelo cliente":""}.
+            {already?" Este veículo já tem OS aberta: os serviços entram nela.":" As peças entram como \"apenas orçamento\" (não baixam o estoque)."}
+          </div>
+          {already?<button disabled={osBusy} onClick={()=>go(null)} style={{...row,width:"100%",background:`${B.orange}22`,border:`1px solid ${B.orange}66`,color:B.orange,fontWeight:800,marginBottom:12}}>{osBusy?"Adicionando…":"Adicionar serviços"}</button>
+          :<>
+            <div style={{fontSize:11,color:B.gray500,marginBottom:6}}>{fin?"Responsável":"Mecânico principal"} (opcional)</div>
+            <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:14,maxHeight:240,overflowY:"auto"}}>
+              <div onClick={()=>go(null)} style={{...row,color:B.gray400,fontStyle:"italic",fontSize:12}}>Sem mecânico vinculado</div>
+              {employees.filter(e=>e.active!==false&&(fin?e.division==="finishing":e.division!=="finishing")).map(emp=>(
+                <div key={emp.id} onClick={()=>go(emp.id)} style={row}><b>{emp.name}</b>{emp.specialty&&<span style={{fontSize:10,color:B.orange,marginLeft:6}}>{emp.specialty}</span>}</div>
+              ))}
+            </div>
+          </>}
+          <button disabled={osBusy} onClick={()=>setOsPick(null)} style={{width:"100%",padding:"8px 0",borderRadius:9,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray300,fontSize:13,cursor:"pointer"}}>Cancelar</button>
+        </div>
+      </div>;
+    })()}
     {confirmDelQ&&<ConfirmModal title="Excluir orçamento?" message={`O orçamento${confirmDelQ.label?` de ${confirmDelQ.label}`:""} será apagado e o link deixa de funcionar para o cliente.`} confirmLabel="Excluir orçamento" onConfirm={()=>{onDelete(confirmDelQ.id);setConfirmDelQ(null);}} onCancel={()=>setConfirmDelQ(null)}/>}
     {/* Header */}
     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
@@ -10244,7 +10277,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
       const total=quoteTotal(q.items);
       const clientName=q.clientId?clients.find(c=>c.id===q.clientId)?.name:q.tempName;
       const vModel=q.vehicleId?vehTitle(vehicles.find(v=>v.id===q.vehicleId)):q.tempModel;
-      const isConverted=q.status==="approved"&&q.appointmentId;
+      const isConverted=q.status==="approved"&&(q.appointmentId||q.osOpenedAt);
       const isEditable=q.status==="draft"||q.status==="sent";
       const isExpanded=!!expandedQuotes[q.id];
       const apprSet=q.status==="approved"?quoteApprovedSet(q):null; // null = tudo aprovado
@@ -10257,7 +10290,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
           <div style={{flex:1,minWidth:0}}>
             <div style={{fontWeight:800,fontSize:14,color:isConverted?B.gray400:B.white,display:"flex",alignItems:"center",gap:6}}>
               {vModel||"Veículo"}
-              {isConverted&&<span style={{fontSize:10,color:B.green,fontWeight:700,background:`${B.green}15`,borderRadius:99,padding:"1px 7px"}}><Ic n="done"/> Convertido</span>}
+              {isConverted&&<span style={{fontSize:10,color:B.green,fontWeight:700,background:`${B.green}15`,borderRadius:99,padding:"1px 7px"}}><Ic n="done"/> {q.osOpenedAt?"OS aberta":"Convertido"}</span>}
             </div>
             {clientName&&<div style={{fontSize:12,color:B.gray500}}>{clientName}{q.tempPhone?` · ${q.tempPhone}`:""}</div>}
             <div style={{fontSize:11,color:B.gray600,marginTop:2}}>{new Date(q.createdAt).toLocaleDateString("pt-BR")}</div>
@@ -10324,9 +10357,13 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
               style={{padding:"5px 10px",borderRadius:7,background:`${B.amber}18`,border:`1px solid ${B.amber}33`,color:B.amber,fontSize:11,fontWeight:700,cursor:"pointer"}}>
               <Ic n="upload"/> Enviar
             </button>}
-            {q.status==="approved"&&!q.appointmentId&&<button onClick={()=>onConvertToAppointment(q)}
+            {!isConverted&&q.status!=="rejected"&&onConvertToOS&&<button onClick={()=>setOsPick(q)}
+              style={{padding:"5px 10px",borderRadius:7,background:`${B.orange}18`,border:`1px solid ${B.orange}33`,color:B.orange,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
+              <Ic n="wrench"/> Abrir OS
+            </button>}
+            {q.status==="approved"&&!isConverted&&<button onClick={()=>onConvertToAppointment(q)}
               style={{padding:"5px 10px",borderRadius:7,background:`${B.green}18`,border:`1px solid ${B.green}33`,color:B.green,fontSize:11,fontWeight:700,cursor:"pointer"}}>
-              <Ic n="ready"/> Converter
+              <Ic n="ready"/> Agendar
             </button>}
             <button onClick={()=>setConfirmDelQ({id:q.id,label:[vModel,clientName].filter(Boolean).join(" · ")})} title="Excluir orçamento"
               style={{padding:"5px 10px",borderRadius:7,background:`${B.red}10`,border:`1px solid ${B.red}22`,color:B.red,fontSize:11,cursor:"pointer",marginLeft:"auto"}}>
@@ -10341,7 +10378,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
 
 function AppointmentsTab({appointments=[],vehicles=[],clients=[],employees=[],adminRole,  onAdd,onUpdate,onDelete,onAddService,onUpdateService,onDeleteService,
   onAddPayment,onDeletePayment,onConvertToOS,onAddExpense,stock=[],clientNotes=[],company={},defaultRate=0,
-  quotes=[],onAddQuote,onUpdateQuote,onDeleteQuote,onConvertQuoteToAppointment}) {
+  quotes=[],onAddQuote,onUpdateQuote,onDeleteQuote,onConvertQuoteToAppointment,onConvertQuoteToOS}) {
   const [subTab,setSubTab]=useState("appointments"); // "appointments"|"quotes"
 
   const [showNew,setShowNew]=useState(false);
@@ -10391,7 +10428,7 @@ function AppointmentsTab({appointments=[],vehicles=[],clients=[],employees=[],ad
       ))}
     </div>
     {subTab==="quotes"&&<QuotesTab quotes={quotes} clients={clients} vehicles={vehicles} adminRole={adminRole} defaultRate={defaultRate||0} stock={stock} company={company}
-      onAdd={onAddQuote} onUpdate={onUpdateQuote} onDelete={onDeleteQuote} onConvertToAppointment={onConvertQuoteToAppointment}/>}
+      onAdd={onAddQuote} onUpdate={onUpdateQuote} onDelete={onDeleteQuote} onConvertToAppointment={onConvertQuoteToAppointment} onConvertToOS={onConvertQuoteToOS} employees={employees}/>}
     {subTab==="appointments"&&<>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
       <div style={{fontSize:13,color:B.gray400}}>{openAppts.length} em aberto</div>
@@ -14494,7 +14531,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.296";
+const APP_VERSION = "2026.11.30.297";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19755,6 +19792,27 @@ function MainApp() {
     }catch(e){ errToast(e); }
   };
 
+  // Orçamento aprovado -> cliente e veículo cadastrados (cria se forem novos). Relê do banco: a aprovação
+  // pelo link ?q= pode ter criado o cliente depois que o app abriu. Retorna null se já foi convertido.
+  const quoteParties=async(quoteLocal)=>{
+    const quote=await db.getQuote(quoteLocal.id).catch(()=>quoteLocal)||quoteLocal;
+    if(quote.appointmentId||quote.osOpenedAt){ toast_("Este orçamento já foi convertido"); setQuotes(p=>p.map(q=>q.id===quote.id?{...q,...quote}:q)); return null; }
+    let clientId=quote.clientId;
+    let vehicleId=quote.vehicleId;
+    if(clientId&&!clients.some(c=>c.id===clientId)){ try{ const row=await db.getClientRow(clientId); if(row) setCli(p=>p.some(c=>c.id===row.id)?p:[...p,row]); }catch{} }
+    if(!clientId&&quote.tempName){
+      // mesmo celular de um cliente já cadastrado: usa o cadastro existente
+      const dig=String(quote.tempPhone||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
+      const same=dig.length>=10?clients.find(c=>String(c.phone||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")===dig):null;
+      if(same) clientId=same.id;
+      else { const newCli=await db.addClient(quote.tempName,quote.tempPhone||"",quote.tempEmail||""); setCli(p=>[...p,newCli]); clientId=newCli.id; }
+    }
+    if(!vehicleId&&quote.tempModel){
+      const newV=await db.addVehicle({...vehFormOut({...(quote.tempVehicle||{}),model:quote.tempModel,plate:quote.tempPlate||""}),clientId,status:"active"});
+      setVeh(p=>[...p,newV]); vehicleId=newV.id;
+    }
+    return {quote,clientId,vehicleId};
+  };
   const openNewOSFinishing=async(vid,employeeId,enteredAtStr)=>{
     try{
       const osNumber=await db.openNewOSFinishing(vid,employeeId);
@@ -21564,39 +21622,47 @@ function MainApp() {
             }
           }catch(e){errToast(e);}}}
           onDeleteQuote={async id=>{try{await db.deleteQuote(id);setQuotes(p=>p.filter(q=>q.id!==id));toast_("Orçamento removido");}catch(e){errToast(e);}}}
+          onConvertQuoteToOS={async(quoteLocal,mechanicId)=>{
+            try{
+              const r=await quoteParties(quoteLocal); if(!r) return;
+              const {quote,clientId,vehicleId}=r;
+              if(!vehicleId){ toast_("Orçamento sem veículo: preencha o veículo antes de abrir a OS"); return; }
+              const fin=(quote.division||"performance")==="finishing";
+              const v=vehicles.find(x=>x.id===vehicleId);
+              const already=fin?!!v?.enteredAtFinishing:!!v?.enteredAt; // OS já aberta: os serviços entram nela
+              if(!already){ if(fin) await openNewOSFinishing(vehicleId,mechanicId||null,null); else await openNewOS(vehicleId,mechanicId||null,null); }
+              const its=quote.status==="approved"&&quote.approvedItems?.length?quote.approvedItems:quote.items||[];
+              let n=0;
+              for(const it of its){
+                const {idx,...item}=it;
+                try{ const t=await db.addTask({vehicleId,...quoteItemToTask(item),division:fin?"finishing":"performance",done:false,warranty:false,discount:0}); setTsk(p=>[...p,t]); n++; }catch(e){ console.error("Erro ao criar tarefa:",e); }
+              }
+              const now=new Date().toISOString();
+              await db.updateQuote(quote.id,{status:"approved",osOpenedAt:now,clientId,vehicleId,...(quote.approvedAt?{}:{approvedAt:now})});
+              setQuotes(p=>p.map(q=>q.id===quote.id?{...q,status:"approved",osOpenedAt:now,clientId,vehicleId}:q));
+              toast_(`${already?"Serviços adicionados à OS aberta":"OS aberta"}: ${n} tarefa${n!==1?"s":""}${n<its.length?` (${its.length-n} com erro)`:""}`);
+            }catch(e){errToast(e);}
+          }}
           onConvertQuoteToAppointment={async(quoteLocal)=>{
             try{
-              // relê do banco: a aprovação pelo link ?q= pode ter criado o cliente depois que o app abriu
-              const quote=await db.getQuote(quoteLocal.id).catch(()=>quoteLocal)||quoteLocal;
-              if(quote.appointmentId){ toast_("Este orçamento já foi convertido"); setQuotes(p=>p.map(q=>q.id===quote.id?{...q,...quote}:q)); return; }
-              let clientId=quote.clientId;
-              let vehicleId=quote.vehicleId;
-              if(clientId&&!clients.some(c=>c.id===clientId)){ try{ const row=await db.getClientRow(clientId); if(row) setCli(p=>p.some(c=>c.id===row.id)?p:[...p,row]); }catch{} }
-              if(!clientId&&quote.tempName){
-                // mesmo celular de um cliente já cadastrado: usa o cadastro existente
-                const dig=String(quote.tempPhone||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
-                const same=dig.length>=10?clients.find(c=>String(c.phone||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")===dig):null;
-                if(same) clientId=same.id;
-                else { const newCli=await db.addClient(quote.tempName,quote.tempPhone||"",quote.tempEmail||""); setCli(p=>[...p,newCli]); clientId=newCli.id; }
-              }
-              if(!vehicleId&&quote.tempModel){
-                const newV=await db.addVehicle({...vehFormOut({...(quote.tempVehicle||{}),model:quote.tempModel,plate:quote.tempPlate||""}),clientId,status:"active"});
-                setVeh(p=>[...p,newV]); vehicleId=newV.id;
-              }
+              const r=await quoteParties(quoteLocal); if(!r) return;
+              const {quote,clientId,vehicleId}=r;
               // Create appointment
               const apptData={vehicleId,clientId,title:quote.description||"Orçamento aprovado",scheduledDate:null,notes:"",status:"pending"}; // observações do orçamento são internas e o portal mostra as do agendamento
               const newAppt=await db.addAppointment(apptData);
               // Add services — map price → estimatedValue
               const approvedItems=quote.approvedItems?.length?quote.approvedItems:quote.items||[];
               for(const item of approvedItems){
+                const tk=quoteItemToTask(item);
                 await db.addAppointmentService({
                   appointmentId:newAppt.id,
-                  label:item.label||"Serviço",
-                  category:item.category||null,
+                  label:tk.label,
+                  category:tk.category,
                   division:quote.division||"performance",
                   estimatedValue:Number(item.price||0),
-                  notes:item.description||"",
-                  materials:item.materials||[],
+                  notes:tk.description,
+                  materials:tk.materials,
+                  hours:tk.hours, rate:tk.ratePerHour, // antes não ia: ao virar OS, a tarefa ficava sem horas
                 });
               }
               // Reload appointments to get full data with services

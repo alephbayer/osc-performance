@@ -1832,7 +1832,7 @@ export const db = {
       status:q.status||"draft", notes:q.notes||"",
       items:q.items||[], approvedItems:q.approved_items||[],
       approvedAt:q.approved_at, rejectedAt:q.rejected_at,
-      appointmentId:q.appointment_id,
+      appointmentId:q.appointment_id, osOpenedAt:q.os_opened_at||null,
     });
   },
   // Modelo do veículo e nome do cliente de um orçamento (para o aviso à oficina no link ?q=)
@@ -1859,7 +1859,7 @@ export const db = {
       description:data.description||"",division:data.division||"performance",
       status:data.status||"draft",notes:data.notes||"",
       items:data.items||[],approvedItems:data.approved_items||[],
-      approvedAt:data.approved_at,rejectedAt:data.rejected_at,appointmentId:data.appointment_id};
+      approvedAt:data.approved_at,rejectedAt:data.rejected_at,appointmentId:data.appointment_id,osOpenedAt:data.os_opened_at||null};
   },
   async addQuote(q) {
     const {data,error}=await supabase.from("quotes").insert({
@@ -1883,6 +1883,7 @@ export const db = {
     if(patch.approvedAt!==undefined) map.approved_at=patch.approvedAt;
     if(patch.rejectedAt!==undefined) map.rejected_at=patch.rejectedAt;
     if(patch.appointmentId!==undefined) map.appointment_id=patch.appointmentId;
+    if(patch.osOpenedAt!==undefined) map.os_opened_at=patch.osOpenedAt;
     if(patch.clientId!==undefined) map.client_id=patch.clientId;
     if(patch.notes!==undefined) map.notes=patch.notes;
     if(patch.division!==undefined) map.division=patch.division||"performance";

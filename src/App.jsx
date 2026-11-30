@@ -137,6 +137,9 @@ const todayLocal=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d
 // valor de um item do orçamento: M.O./valor + peças com markup (o mesmo que soma no total)
 const quoteItemTotal=it=>Number(it?.price||0)+(it?.materials||[]).reduce((ms,m)=>ms+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0);
 const quoteTotal=items=>(items||[]).reduce((s,it)=>s+quoteItemTotal(it),0);
+// Aprovação parcial: approvedItems guarda cópias dos itens com idx (posição em items). Sem idx (aprovações antigas) = tudo aprovado.
+const quoteApprovedSet=q=>{ const ai=q?.approvedItems||[]; return ai.length&&ai.every(a=>a.idx!=null)?new Set(ai.map(a=>a.idx)):null; };
+const quotePickItems=(items,off)=>(items||[]).map((it,i)=>({...it,idx:i})).filter(it=>!off?.[it.idx]);
 const fmtOS  =n  => n!=null ? `OS-${String(n).padStart(3,"0")}` : "";
 const fmtOSFD=n  => n!=null ? `FD-${String(n).padStart(3,"0")}` : "";
 // OS fechada: número do app ou, se importada de sistema antigo, "Onmotor 438"
@@ -639,6 +642,7 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
   const [pushStatus,setPushStatus]=useState(null);
   const [confirmQ,setConfirmQ]=useState(null); // {id, act:"approve"|"reject"}
   const [busyQ,setBusyQ]=useState(false);
+  const [offQ,setOffQ]=useState({}); // {quoteId:{idx:true}} itens desmarcados (aprovação parcial)
 
   useEffect(()=>{
     if(!VAPID_PUBLIC_KEY) return;
@@ -1030,6 +1034,9 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
           const statusCfg={draft:{label:"Pendente",color:B.amber},sent:{label:"Aguardando aprovação",color:B.amber},approved:{label:"Aprovado",color:B.green},rejected:{label:"Recusado",color:B.red}};
           const cfg=statusCfg[q.status]||statusCfg.draft;
           const sec={fontSize:10,letterSpacing:1,color:B.gray500,fontWeight:700,textTransform:"uppercase",marginBottom:8};
+          const canPick=isPending&&items.length>1, off=offQ[q.id]||{};
+          const picked=quotePickItems(items,canPick?off:null), pickedTotal=quoteTotal(picked);
+          const apprSet=q.status==="approved"?quoteApprovedSet(q):null;
           return(<div key={q.id} style={{background:B.gray800,borderRadius:16,marginBottom:14,overflow:"hidden",border:`1px solid ${isPending?B.amber+"55":B.gray700}`}}>
             <div style={{padding:"16px 18px 14px"}}>
               <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10}}>
@@ -1043,13 +1050,19 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
             </div>
             {items.length>0&&<div style={{padding:"14px 18px",borderTop:`1px solid ${B.gray700}`}}>
               <div style={sec}>Serviços · {items.length}</div>
+              {canPick&&<div style={{fontSize:11,color:B.gray400,marginBottom:6}}>Toque nos serviços para escolher quais aprovar.</div>}
               {items.map((it,i)=>{
-                return(<div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,padding:"9px 0",borderTop:i?`1px solid ${B.gray700}`:"none"}}>
-                  <div style={{minWidth:0}}>
+                const dim=(canPick&&off[i])||(apprSet&&!apprSet.has(i));
+                return(<div key={i} onClick={canPick?()=>setOffQ(p=>({...p,[q.id]:{...(p[q.id]||{}),[i]:!(p[q.id]||{})[i]}})):undefined} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,padding:"9px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:canPick?"pointer":"default",opacity:dim?.45:1}}>
+                  {canPick&&<div style={{width:18,height:18,marginTop:1,borderRadius:5,flexShrink:0,border:`1.5px solid ${off[i]?B.gray500:B.green}`,background:off[i]?"none":B.green,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                    {!off[i]&&<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.white} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>}
+                  </div>}
+                  <div style={{minWidth:0,flex:1}}>
                     <div style={{fontWeight:700,fontSize:13,color:B.white}}>{it.label}</div>
                     {it.description&&<div style={{fontSize:11,color:B.gray400,marginTop:2}}>{it.description}</div>}
                     {it.hours>0&&<div style={{fontSize:11,color:B.gray500,marginTop:2}}>{it.hours}h estimadas</div>}
                     {(it.materials||[]).length>0&&<div style={{fontSize:11,color:B.gray500,marginTop:2}}>Peças: {(it.materials||[]).map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${m.qty}`:""}`).join(", ")}</div>}
+                    {apprSet&&!apprSet.has(i)&&<div style={{fontSize:11,color:B.gray500,marginTop:2,fontWeight:700}}>Não aprovado</div>}
                   </div>
                   <div style={{fontWeight:700,fontSize:13,color:B.white,flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>
                 </div>);
@@ -1058,6 +1071,10 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                 <span style={{fontSize:10,letterSpacing:1,color:B.gray400,fontWeight:700,textTransform:"uppercase"}}>Total estimado</span>
                 <span style={{fontSize:22,fontWeight:800,color:B.orange,letterSpacing:-.4}}>{fmtBRL(total)}</span>
               </div>
+              {((canPick&&picked.length<items.length)||(apprSet&&apprSet.size<items.length))&&<div style={{marginTop:8,display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
+                <span style={{fontSize:10,letterSpacing:1,color:B.green,fontWeight:700,textTransform:"uppercase"}}>{apprSet?`Aprovado · ${apprSet.size} de ${items.length}`:`Selecionados · ${picked.length} de ${items.length}`}</span>
+                <span style={{fontSize:17,fontWeight:800,color:B.green}}>{fmtBRL(apprSet?quoteTotal(q.approvedItems):pickedTotal)}</span>
+              </div>}
               {total>0&&<button onClick={()=>generateBudgetPDF({quote:q,client,vehicle:q.vehicleId?vehicles.find(v=>v.id===q.vehicleId):null,company,defaultRate}).catch(()=>{})}
                 style={{marginTop:12,width:"100%",minHeight:40,borderRadius:10,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontWeight:700,fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"inherit"}}>
                 <Ic n="download"/> Baixar orçamento (PDF)
@@ -1065,9 +1082,9 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
             </div>}
             {isPending&&confirmQ?.id===q.id&&<div ref={el=>{ if(el&&!el.dataset.shown){ el.dataset.shown="1"; setTimeout(()=>{try{el.scrollIntoView({block:"center",behavior:"smooth"});}catch{}},30); } }} style={{padding:"14px 18px 18px",borderTop:`1px solid ${B.gray700}`}}>
               <div style={{fontSize:13,color:B.white,fontWeight:700,lineHeight:1.5,marginBottom:4}}>{confirmQ.act==="approve"?"Confirmar a aprovação?":"Confirmar a recusa?"}</div>
-              <div style={{fontSize:12,color:B.gray400,lineHeight:1.55,marginBottom:12}}>{confirmQ.act==="approve"?`${items.length} serviço${items.length!==1?"s":""} · ${fmtBRL(total)}. A oficina recebe o aviso e entra em contato para agendar.`:"A oficina recebe o aviso de que você não aprovou este orçamento."}</div>
+              <div style={{fontSize:12,color:B.gray400,lineHeight:1.55,marginBottom:12}}>{confirmQ.act==="approve"?`${picked.length} serviço${picked.length!==1?"s":""}${picked.length<items.length?` de ${items.length}`:""} · ${fmtBRL(pickedTotal)}. A oficina recebe o aviso e entra em contato para agendar.`:"A oficina recebe o aviso de que você não aprovou este orçamento."}</div>
               <div style={{display:"flex",gap:10}}>
-                <button disabled={busyQ} onClick={async()=>{setBusyQ(true);try{ if(confirmQ.act==="approve") await onApproveQuote(q.id,items); else await onRejectQuote(q.id); }finally{ setBusyQ(false); setConfirmQ(null); }}}
+                <button disabled={busyQ} onClick={async()=>{setBusyQ(true);try{ if(confirmQ.act==="approve") await onApproveQuote(q.id,picked); else await onRejectQuote(q.id); }finally{ setBusyQ(false); setConfirmQ(null); }}}
                   style={{flex:1,minHeight:46,borderRadius:12,background:confirmQ.act==="approve"?B.green:B.red,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit",opacity:busyQ?.6:1}}>
                   {busyQ?"Enviando…":confirmQ.act==="approve"?"Sim, aprovar":"Sim, recusar"}
                 </button>
@@ -1078,9 +1095,9 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
               </div>
             </div>}
             {isPending&&confirmQ?.id!==q.id&&<div style={{padding:"14px 18px 18px",display:"flex",gap:10,borderTop:`1px solid ${B.gray700}`}}>
-              <button onClick={()=>setConfirmQ({id:q.id,act:"approve"})}
-                style={{flex:1,minHeight:46,borderRadius:12,background:B.green,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:7,fontFamily:"inherit"}}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Aprovar orçamento
+              <button disabled={!picked.length} onClick={()=>picked.length&&setConfirmQ({id:q.id,act:"approve"})}
+                style={{flex:1,minHeight:46,borderRadius:12,background:picked.length?B.green:B.gray700,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:picked.length?"pointer":"not-allowed",display:"flex",alignItems:"center",justifyContent:"center",gap:7,fontFamily:"inherit"}}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>{picked.length<items.length?`Aprovar ${picked.length} de ${items.length}`:"Aprovar orçamento"}
               </button>
               <button onClick={()=>setConfirmQ({id:q.id,act:"reject"})}
                 style={{minHeight:46,padding:"0 18px",borderRadius:12,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>
@@ -9790,6 +9807,7 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
   const [loading,setLoading]=useState(true);
   const [done,setDone]=useState(null); // "approved"|"rejected"
   const [confirm,setConfirm]=useState(null); // "approve"|"reject"
+  const [off,setOff]=useState({}); // itens desmarcados pelo cliente (aprovação parcial)
 
   useEffect(()=>{
     db.getQuote(quoteId).then(async q=>{
@@ -9805,6 +9823,9 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
   const items=quote.items||[];
   const total=quoteTotal(items);
   const alreadyAnswered=quote.status==="approved"||quote.status==="rejected"||done;
+  const canPick=!alreadyAnswered&&items.length>1;
+  const picked=quotePickItems(items,off), pickedTotal=quoteTotal(picked);
+  const apprSet=quoteApprovedSet(quote);
   const statusColor=quote.status==="approved"||done==="approved"?B.green:quote.status==="rejected"||done==="rejected"?B.red:B.amber;
   const statusLabel=quote.status==="approved"||done==="approved"?"Aprovado":quote.status==="rejected"||done==="rejected"?"Recusado":"Aguardando aprovação";
 
@@ -9827,12 +9848,16 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
       {items.length>0&&<div style={{background:"#fff",borderRadius:12,marginBottom:12,overflow:"hidden",border:"1px solid #e0e0e8"}}>
         <div style={{padding:"12px 16px",borderBottom:"1px solid #f0f0f5",fontSize:11,fontWeight:800,color:"#888",textTransform:"uppercase",letterSpacing:.8}}>Serviços e itens</div>
         {items.map((it,i)=>(
-          <div key={i} style={{padding:"12px 16px",borderBottom:i<items.length-1?"1px solid #f0f0f5":"none",display:"flex",alignItems:"center",gap:10}}>
+          <div key={i} onClick={canPick?()=>setOff(p=>({...p,[i]:!p[i]})):undefined} style={{padding:"12px 16px",borderBottom:i<items.length-1?"1px solid #f0f0f5":"none",display:"flex",alignItems:"center",gap:10,cursor:canPick?"pointer":"default",opacity:(canPick&&off[i])||(apprSet&&!apprSet.has(i))?.45:1}}>
+            {canPick&&<div style={{width:20,height:20,borderRadius:6,flexShrink:0,border:`2px solid ${off[i]?"#bbb":"#16a34a"}`,background:off[i]?"#fff":"#16a34a",display:"flex",alignItems:"center",justifyContent:"center"}}>
+              {!off[i]&&<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>}
+            </div>}
             <div style={{flex:1}}>
               <div style={{fontWeight:700,fontSize:14,color:"#222"}}>{it.label}</div>
               {it.description&&<div style={{fontSize:12,color:"#888",marginTop:2}}>{it.description}</div>}
               {it.hours>0&&<div style={{fontSize:11,color:"#aaa",marginTop:2}}>{it.hours}h estimadas</div>}
               {(it.materials||[]).length>0&&<div style={{fontSize:11,color:"#999",marginTop:2}}>Peças: {(it.materials||[]).map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${m.qty}`:""}`).join(", ")}</div>}
+              {apprSet&&!apprSet.has(i)&&<div style={{fontSize:11,color:"#999",marginTop:2,fontWeight:700}}>Não aprovado</div>}
             </div>
             {quoteItemTotal(it)>0&&<div style={{fontWeight:800,fontSize:14,color:"#DD8B34",flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>}
           </div>
@@ -9841,6 +9866,14 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
           <span style={{fontWeight:700,fontSize:13,color:"#555"}}>Total estimado</span>
           <span style={{fontWeight:900,fontSize:16,color:"#DD8B34"}}>{fmtBRL(total)}</span>
         </div>
+        {canPick&&Object.values(off).some(Boolean)&&<div style={{padding:"10px 16px",background:"#f0fdf4",display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid #dcfce7"}}>
+          <span style={{fontWeight:700,fontSize:13,color:"#166534"}}>Selecionados · {picked.length} de {items.length}</span>
+          <span style={{fontWeight:900,fontSize:16,color:"#16a34a"}}>{fmtBRL(pickedTotal)}</span>
+        </div>}
+        {apprSet&&apprSet.size<items.length&&<div style={{padding:"10px 16px",background:"#f0fdf4",display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid #dcfce7"}}>
+          <span style={{fontWeight:700,fontSize:13,color:"#166534"}}>Aprovado · {apprSet.size} de {items.length}</span>
+          <span style={{fontWeight:900,fontSize:16,color:"#16a34a"}}>{fmtBRL(quoteTotal(quote.approvedItems))}</span>
+        </div>}
       </div>}
       {total>0&&<button onClick={async()=>{ try{ const s=await db.getCompanyPublic(); await generateBudgetPDF({quote,client:null,vehicle:null,company:s.company,defaultRate:s.defaultRate}); }catch(e){ alert("Não foi possível gerar o PDF. Tente de novo."); } }}
         style={{width:"100%",padding:"11px 0",borderRadius:12,background:"#fff",border:"1px solid #ccc",color:"#444",fontWeight:700,fontSize:13,cursor:"pointer",marginBottom:12,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
@@ -9851,9 +9884,9 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
       {/* Actions */}
       {!alreadyAnswered&&confirm&&<div style={{background:"#fff",borderRadius:12,padding:"16px",marginTop:8,border:`2px solid ${confirm==="approve"?"#16a34a":"#ef4444"}`}}>
         <div style={{fontWeight:800,fontSize:15,color:"#222",marginBottom:4}}>{confirm==="approve"?"Confirmar a aprovação?":"Confirmar a recusa?"}</div>
-        <div style={{fontSize:13,color:"#666",lineHeight:1.5,marginBottom:14}}>{confirm==="approve"?`${items.length} serviço${items.length!==1?"s":""} · ${fmtBRL(total)}. A oficina recebe o aviso e entra em contato para agendar.`:"A oficina recebe o aviso de que você não aprovou este orçamento."}</div>
+        <div style={{fontSize:13,color:"#666",lineHeight:1.5,marginBottom:14}}>{confirm==="approve"?`${picked.length} serviço${picked.length!==1?"s":""}${picked.length<items.length?` de ${items.length}`:""} · ${fmtBRL(pickedTotal)}. A oficina recebe o aviso e entra em contato para agendar.`:"A oficina recebe o aviso de que você não aprovou este orçamento."}</div>
         <div style={{display:"flex",gap:10}}>
-          <button onClick={async()=>{const act=confirm;setConfirm(null);if(act==="approve"){setDone("approved");await onApprove(quoteId,items);}else{setDone("rejected");await onReject(quoteId);}}}
+          <button onClick={async()=>{const act=confirm;setConfirm(null);if(act==="approve"){setDone("approved");setQuote(q=>({...q,approvedItems:picked}));await onApprove(quoteId,picked);}else{setDone("rejected");await onReject(quoteId);}}}
             style={{flex:1,padding:"13px 0",borderRadius:12,background:confirm==="approve"?"#16a34a":"#ef4444",border:"none",color:"#fff",fontWeight:800,fontSize:15,cursor:"pointer"}}>
             {confirm==="approve"?"Sim, aprovar":"Sim, recusar"}
           </button>
@@ -9861,15 +9894,16 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
         </div>
       </div>}
       {!alreadyAnswered&&!confirm&&<div style={{display:"flex",flexDirection:"column",gap:10,marginTop:8}}>
-        <button onClick={()=>setConfirm("approve")}
-          style={{padding:"14px 0",borderRadius:12,background:"#16a34a",border:"none",color:"#fff",fontWeight:800,fontSize:16,cursor:"pointer"}}>
-          <Ic n="ready"/> Aprovar orçamento
+        {canPick&&<div style={{textAlign:"center",fontSize:12,color:"#888"}}>Toque nos serviços para escolher quais aprovar.</div>}
+        <button onClick={()=>picked.length&&setConfirm("approve")} disabled={!picked.length}
+          style={{padding:"14px 0",borderRadius:12,background:picked.length?"#16a34a":"#ccc",border:"none",color:"#fff",fontWeight:800,fontSize:16,cursor:picked.length?"pointer":"not-allowed"}}>
+          <Ic n="ready"/> {picked.length<items.length?`Aprovar ${picked.length} de ${items.length} serviços`:"Aprovar orçamento"}
         </button>
         <button onClick={()=>setConfirm("reject")}
           style={{padding:"14px 0",borderRadius:12,background:"#fff",border:"2px solid #ef4444",color:"#ef4444",fontWeight:700,fontSize:15,cursor:"pointer"}}>
           <Ic n="xc"/> Recusar
         </button>
-        <div style={{textAlign:"center",fontSize:11,color:"#aaa",marginTop:4}}>Ao aprovar, você concorda com os serviços e valores listados acima.</div>
+        <div style={{textAlign:"center",fontSize:11,color:"#aaa",marginTop:4}}>Ao aprovar, você concorda com os serviços selecionados e seus valores.</div>
       </div>}
 
       {(done==="approved"||quote.status==="approved")&&<div style={{textAlign:"center",padding:"24px 0",fontSize:15,color:B.green,fontWeight:700}}>
@@ -10213,6 +10247,9 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
       const isConverted=q.status==="approved"&&q.appointmentId;
       const isEditable=q.status==="draft"||q.status==="sent";
       const isExpanded=!!expandedQuotes[q.id];
+      const apprSet=q.status==="approved"?quoteApprovedSet(q):null; // null = tudo aprovado
+      const isPartial=!!apprSet&&apprSet.size<(q.items||[]).length;
+      const apprTotal=isPartial?quoteTotal(q.approvedItems):total;
       return(<div key={q.id} style={{background:B.gray900,borderRadius:12,marginBottom:10,border:`1px solid ${isConverted?B.gray700+"55":B.gray700}`,overflow:"hidden",opacity:isConverted?0.7:1}}>
         {/* Header — always clickable */}
         <div onClick={()=>toggleQuote(q.id)}
@@ -10226,8 +10263,8 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
             <div style={{fontSize:11,color:B.gray600,marginTop:2}}>{new Date(q.createdAt).toLocaleDateString("pt-BR")}</div>
           </div>
           <div style={{textAlign:"right",flexShrink:0,display:"flex",alignItems:"center",gap:8}}>
-            <div style={{fontSize:11,fontWeight:700,color:cfg.color,background:`${cfg.color}18`,borderRadius:99,padding:"2px 8px"}}>{cfg.label}</div>
-            {total>0&&<div style={{fontSize:13,fontWeight:800,color:isConverted?B.gray500:B.orange}}>{fmtBRL(total)}</div>}
+            <div style={{fontSize:11,fontWeight:700,color:cfg.color,background:`${cfg.color}18`,borderRadius:99,padding:"2px 8px"}}>{isPartial?`Aprovado ${apprSet.size} de ${(q.items||[]).length}`:cfg.label}</div>
+            {total>0&&<div style={{fontSize:13,fontWeight:800,color:isConverted?B.gray500:B.orange,textAlign:"right"}}>{fmtBRL(apprTotal)}{isPartial&&<div style={{fontSize:10,fontWeight:500,color:B.gray500}}>de {fmtBRL(total)}</div>}</div>}
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={B.gray500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{transform:isExpanded?"rotate(180deg)":"rotate(0deg)",transition:"transform .2s",flexShrink:0}}><polyline points="6 9 12 15 18 9"/></svg>
           </div>
         </div>
@@ -10241,12 +10278,14 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
           {(q.items||[]).length>0&&<div style={{padding:"0 14px 10px"}}>
             {(q.items||[]).map((it,i)=>{
               const matT=(it.materials||[]).reduce((s,m)=>s+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0);
-              return(<div key={i} style={{background:B.gray800,borderRadius:8,padding:"8px 10px",marginBottom:6}}>
+              const notAppr=apprSet&&!apprSet.has(i);
+              return(<div key={i} style={{background:B.gray800,borderRadius:8,padding:"8px 10px",marginBottom:6,opacity:notAppr?.45:1}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8}}>
                   <div style={{flex:1}}>
                     <div style={{fontWeight:700,fontSize:13,color:it.outsourced?B.purple:B.white}}>
                       {it.outsourced&&<span style={{fontSize:9,background:`${B.purple}22`,color:B.purple,borderRadius:4,padding:"1px 5px",marginRight:5}}>TERCEIRIZADO</span>}
                       {it.label}
+                      {notAppr&&<span style={{fontSize:9,color:B.red,border:`1px solid ${B.red}55`,borderRadius:4,padding:"1px 5px",marginLeft:6,fontWeight:700}}>NÃO APROVADO</span>}
                     </div>
                     {it.hours>0&&!it.outsourced&&<div style={{fontSize:11,color:B.gray500,marginTop:2}}>{it.hours}h × {fmtBRL(it.hours>0?it.price/it.hours:0)}/h</div>}
                     {(it.materials||[]).length>0&&<div style={{marginTop:4}}>
@@ -10264,6 +10303,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
               </div>);
             })}
             <div style={{textAlign:"right",fontSize:13,fontWeight:900,color:B.orange,marginTop:4,paddingRight:4}}>Total: {fmtBRL(total)}</div>
+            {isPartial&&<div style={{textAlign:"right",fontSize:13,fontWeight:900,color:B.green,marginTop:2,paddingRight:4}}>Aprovado pelo cliente: {fmtBRL(apprTotal)} · só estes itens vão para o agendamento</div>}
           </div>}
 
           {/* Actions */}
@@ -14454,7 +14494,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.295";
+const APP_VERSION = "2026.11.30.296";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -18952,10 +18992,12 @@ function PublicVehicleRoot({vehicleId,history}) {
 }
 
 // Avisa a oficina (todos os perfis, por isso sem valores) quando o cliente aprova ou recusa um orçamento
-function pushQuoteDecision(q,approved,model,clientName){
+function pushQuoteDecision(q,approved,model,clientName,approvedCount){
   if(!q) return;
   const who=clientName||q.tempName||"O cliente";
-  db.sendPushToAdmins(`Orçamento ${approved?"aprovado":"recusado"} — ${model||q.tempModel||"Veículo"}`,`${who} ${approved?"aprovou":"recusou"} o orçamento${approved?". Falta converter em agendamento.":"."}`,"/?").catch(()=>{});
+  const n=(q.items||[]).length, part=approved&&approvedCount!=null&&approvedCount<n;
+  // sem valores: o aviso chega também aos chefes
+  db.sendPushToAdmins(`Orçamento ${approved?(part?"aprovado em parte":"aprovado"):"recusado"} — ${model||q.tempModel||"Veículo"}`,`${who} ${approved?(part?`aprovou ${approvedCount} de ${n} serviços`:"aprovou o orçamento"):"recusou o orçamento"}${approved?". Falta converter em agendamento.":"."}`,"/?").catch(()=>{});
 }
 
 // Portal do cliente (?portal=cliente): login por celular + PIN validado no banco, sessão por token
@@ -19020,7 +19062,7 @@ function ClientPortalRoot() {
       toast_(nAp>0?"Decisão registrada. Obrigado!":"Decisão registrada");
       try{ const d=await db.loadClientPortal(token); if(d) setData(d); }catch{}
     }}
-    onApproveQuote={async(qid,items)=>{try{await db.updateQuote(qid,{status:"approved",approvedAt:new Date().toISOString(),approvedItems:items});setQuote(qid,{status:"approved",approvedItems:items});toast_("Orçamento aprovado");pushQuoteDecision(data.quotes.find(q=>q.id===qid),true,quoteModel(qid),cli.name);}catch(e){errToast(e);}}}
+    onApproveQuote={async(qid,items)=>{try{await db.updateQuote(qid,{status:"approved",approvedAt:new Date().toISOString(),approvedItems:items});setQuote(qid,{status:"approved",approvedItems:items});toast_("Orçamento aprovado");pushQuoteDecision(data.quotes.find(q=>q.id===qid),true,quoteModel(qid),cli.name,items.length);}catch(e){errToast(e);}}}
     onRejectQuote={async(qid)=>{try{await db.updateQuote(qid,{status:"rejected",rejectedAt:new Date().toISOString()});setQuote(qid,{status:"rejected"});toast_("Orçamento recusado");pushQuoteDecision(data.quotes.find(q=>q.id===qid),false,quoteModel(qid),cli.name);}catch(e){errToast(e);}}}/></ErrorBoundary>
     {toast&&<Toast msg={toast} onDone={()=>setTst(null)}/>}</div>;
 }
@@ -19040,7 +19082,7 @@ function PublicQuoteRoot({quoteId}) {
       }
       await db.updateQuote(qid,{status:"approved",approvedAt:new Date().toISOString(),approvedItems,clientId});
       const c=await ctx({...q,clientId});
-      pushQuoteDecision(q,true,c.model,c.clientName);
+      pushQuoteDecision(q,true,c.model,c.clientName,(approvedItems||[]).length);
     }catch(e){console.error(e);}
   }} onReject={async(qid)=>{
     const q=await db.getQuote(qid).catch(()=>null);

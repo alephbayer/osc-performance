@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Orçamentos: o cliente escolhe quais serviços aprovar (link e portal); a oficina vê o que foi aprovado e só esses itens vão para o agendamento"
+      },
+      {
+        "type": "feat",
         "text": "Orçamentos: PDF do orçamento no app, no link do cliente e no portal, no mesmo modelo dos orçamentos da OS"
       },
       {

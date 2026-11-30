@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico: o nome das tarefas do gestor não pode mais ser alterado pelo mecânico"
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico: ele só exclui e muda as horas das tarefas que ele mesmo criou; nas tarefas do gestor as horas aparecem só para leitura"
       },
       {

@@ -468,6 +468,11 @@ export const db = {
   },
 
   // Clients
+  async getClientRow(id) {
+    const { data, error } = await supabase.from("clients").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data;
+  },
   async addClient(name, phone, email="") {
     const { data, error } = await supabase.from("clients").insert({ name, phone, email }).select().single();
     if (error) throw error;
@@ -1875,6 +1880,7 @@ export const db = {
     if(patch.appointmentId!==undefined) map.appointment_id=patch.appointmentId;
     if(patch.clientId!==undefined) map.client_id=patch.clientId;
     if(patch.notes!==undefined) map.notes=patch.notes;
+    if(patch.division!==undefined) map.division=patch.division||"performance";
     if(patch.description!==undefined) map.description=patch.description;
     if(patch.vehicleId!==undefined) map.vehicle_id=patch.vehicleId;
     if(patch.tempName!==undefined) map.temp_name=patch.tempName||null;

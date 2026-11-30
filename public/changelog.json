@@ -4,6 +4,26 @@
     "changes": [
       {
         "type": "fix",
+        "text": "Orçamentos: as observações internas não aparecem mais para o cliente no link nem no portal"
+      },
+      {
+        "type": "fix",
+        "text": "Orçamentos: no link e no portal, o valor de cada serviço inclui as peças, e a soma bate com o total"
+      },
+      {
+        "type": "feat",
+        "text": "Orçamentos: escolha entre Performance e Finishing"
+      },
+      {
+        "type": "feat",
+        "text": "Orçamentos: veículo novo para um cliente já cadastrado"
+      },
+      {
+        "type": "fix",
+        "text": "Orçamentos: excluir pede confirmação; converter não cria cliente repetido quando o cliente aprovou pelo link"
+      },
+      {
+        "type": "fix",
         "text": "Nova OS de um carro que já teve OS: entra só o mecânico escolhido, sem os mecânicos da OS anterior"
       }
     ]

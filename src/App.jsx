@@ -134,7 +134,9 @@ const payMethodLabel=m=>{ const t=String(m||"").trim(); if(!t) return ""; if(t==
 const PayMethodOptions=({value})=>{ const v=payMethodLabel(value); return <>{!PAY_METHODS.includes(v)&&v&&<option value={value}>{v}</option>}{PAY_METHODS.map(m=><option key={m}>{m}</option>)}</>; };
 // "Hoje" no fuso local em YYYY-MM-DD (toISOString usa UTC e vira o dia seguinte depois das 21h)
 const todayLocal=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
-const quoteTotal=items=>(items||[]).reduce((s,it)=>s+Number(it.price||0)+(it.materials||[]).reduce((ms,m)=>ms+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0),0);
+// valor de um item do orçamento: M.O./valor + peças com markup (o mesmo que soma no total)
+const quoteItemTotal=it=>Number(it?.price||0)+(it?.materials||[]).reduce((ms,m)=>ms+Number(m.cost||0)*Number(m.qty||1)*(1+Number(m.markup||0)/100),0);
+const quoteTotal=items=>(items||[]).reduce((s,it)=>s+quoteItemTotal(it),0);
 const fmtOS  =n  => n!=null ? `OS-${String(n).padStart(3,"0")}` : "";
 const fmtOSFD=n  => n!=null ? `FD-${String(n).padStart(3,"0")}` : "";
 // OS fechada: número do app ou, se importada de sistema antigo, "Onmotor 438"
@@ -1042,7 +1044,6 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
             {items.length>0&&<div style={{padding:"14px 18px",borderTop:`1px solid ${B.gray700}`}}>
               <div style={sec}>Serviços · {items.length}</div>
               {items.map((it,i)=>{
-                const matTotal=(it.materials||[]).reduce((sm,m)=>sm+Number(m.cost||0)*Number(m.qty||1),0);
                 return(<div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,padding:"9px 0",borderTop:i?`1px solid ${B.gray700}`:"none"}}>
                   <div style={{minWidth:0}}>
                     <div style={{fontWeight:700,fontSize:13,color:B.white}}>{it.label}</div>
@@ -1050,17 +1051,13 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                     {it.hours>0&&<div style={{fontSize:11,color:B.gray500,marginTop:2}}>{it.hours}h estimadas</div>}
                     {(it.materials||[]).length>0&&<div style={{fontSize:11,color:B.gray500,marginTop:2}}>Peças: {(it.materials||[]).map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${m.qty}`:""}`).join(", ")}</div>}
                   </div>
-                  <div style={{fontWeight:700,fontSize:13,color:B.white,flexShrink:0}}>{fmtBRL(Number(it.price||0)+matTotal)}</div>
+                  <div style={{fontWeight:700,fontSize:13,color:B.white,flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>
                 </div>);
               })}
               <div style={{borderTop:`1px solid ${B.gray600}`,marginTop:6,paddingTop:12,display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
                 <span style={{fontSize:10,letterSpacing:1,color:B.gray400,fontWeight:700,textTransform:"uppercase"}}>Total estimado</span>
                 <span style={{fontSize:22,fontWeight:800,color:B.orange,letterSpacing:-.4}}>{fmtBRL(total)}</span>
               </div>
-            </div>}
-            {q.notes&&<div style={{padding:"12px 18px",borderTop:`1px solid ${B.gray700}`}}>
-              <div style={sec}>Observações</div>
-              <div style={{fontSize:12,color:B.gray300,whiteSpace:"pre-wrap",lineHeight:1.55}}>{q.notes}</div>
             </div>}
             {isPending&&confirmQ?.id===q.id&&<div ref={el=>{ if(el&&!el.dataset.shown){ el.dataset.shown="1"; setTimeout(()=>{try{el.scrollIntoView({block:"center",behavior:"smooth"});}catch{}},30); } }} style={{padding:"14px 18px 18px",borderTop:`1px solid ${B.gray700}`}}>
               <div style={{fontSize:13,color:B.white,fontWeight:700,lineHeight:1.5,marginBottom:4}}>{confirmQ.act==="approve"?"Confirmar a aprovação?":"Confirmar a recusa?"}</div>
@@ -9803,8 +9800,9 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
               <div style={{fontWeight:700,fontSize:14,color:"#222"}}>{it.label}</div>
               {it.description&&<div style={{fontSize:12,color:"#888",marginTop:2}}>{it.description}</div>}
               {it.hours>0&&<div style={{fontSize:11,color:"#aaa",marginTop:2}}>{it.hours}h estimadas</div>}
+              {(it.materials||[]).length>0&&<div style={{fontSize:11,color:"#999",marginTop:2}}>Peças: {(it.materials||[]).map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${m.qty}`:""}`).join(", ")}</div>}
             </div>
-            {it.price>0&&<div style={{fontWeight:800,fontSize:14,color:"#DD8B34",flexShrink:0}}>{fmtBRL(it.price)}</div>}
+            {quoteItemTotal(it)>0&&<div style={{fontWeight:800,fontSize:14,color:"#DD8B34",flexShrink:0}}>{fmtBRL(quoteItemTotal(it))}</div>}
           </div>
         ))}
         <div style={{padding:"12px 16px",background:"#fafafa",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
@@ -9813,11 +9811,6 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
         </div>
       </div>}
 
-      {/* Notes */}
-      {quote.notes&&<div style={{background:"#fffbea",borderRadius:12,padding:"12px 16px",marginBottom:12,fontSize:13,color:"#666",border:"1px solid #f0e68c",whiteSpace:"pre-wrap"}}>
-        <div style={{fontWeight:700,color:"#888",fontSize:11,marginBottom:4}}>OBSERVAÇÕES</div>
-        {quote.notes}
-      </div>}
 
       {/* Actions */}
       {!alreadyAnswered&&confirm&&<div style={{background:"#fff",borderRadius:12,padding:"16px",marginTop:8,border:`2px solid ${confirm==="approve"?"#16a34a":"#ef4444"}`}}>
@@ -9905,6 +9898,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
   // Recalc price when hours change in newItem
   const setNewItemHours=(h)=>setNewItem(p=>({...p,hours:h,price:Math.round(h*defaultRate*100)/100}));
   const [copiedId,setCopiedId]=useState(null);
+  const [confirmDelQ,setConfirmDelQ]=useState(null);
   const [expandedQuotes,setExpandedQuotes]=useState({});
   const toggleQuote=(id)=>setExpandedQuotes(p=>({...p,[id]:!p[id]}));
 
@@ -9955,9 +9949,10 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
     if(form._editing){
       // Update existing quote
       const {_editing,...patch}=form;
-      await onUpdate(_editing,{items:patch.items,description:patch.description,notes:patch.notes,tempName:patch.tempName,tempPhone:patch.tempPhone,tempModel:patch.tempModel,tempPlate:patch.tempPlate,tempVehicle:patch.tempVehicle||{},clientId:patch.clientId||null,vehicleId:patch.vehicleId||null});
+      await onUpdate(_editing,{items:patch.items,division:patch.division||"performance",description:patch.description,notes:patch.notes,tempName:patch.tempName,tempPhone:patch.tempPhone,tempModel:patch.tempModel,tempPlate:patch.tempPlate,tempVehicle:patch.tempVehicle||{},clientId:patch.clientId||null,vehicleId:patch.vehicleId||null});
     } else {
-      const payload={...form,status:"draft",createdAt:new Date().toISOString()};
+      const {_newVeh,...rest}=form;
+      const payload={...rest,status:"draft",createdAt:new Date().toISOString()};
       await onAdd(payload);
     }
     try{sessionStorage.removeItem(DRAFT_KEY);}catch{}
@@ -9973,6 +9968,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
   const statusCfg={draft:{label:"Rascunho",color:B.gray500},sent:{label:"Enviado",color:B.blue},approved:{label:"Aprovado",color:B.green},rejected:{label:"Recusado",color:B.red}};
 
   return(<div>
+    {confirmDelQ&&<ConfirmModal title="Excluir orçamento?" message={`O orçamento${confirmDelQ.label?` de ${confirmDelQ.label}`:""} será apagado e o link deixa de funcionar para o cliente.`} confirmLabel="Excluir orçamento" onConfirm={()=>{onDelete(confirmDelQ.id);setConfirmDelQ(null);}} onCancel={()=>setConfirmDelQ(null)}/>}
     {/* Header */}
     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
       <div style={{flex:1}}>
@@ -9988,6 +9984,15 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
     {showNew&&<div style={{background:B.gray900,borderRadius:14,padding:"16px",marginBottom:16,border:`1px solid ${B.orange}33`}}>
       <div style={{fontWeight:800,fontSize:14,color:B.white,marginBottom:12}}>{form._editing?"Editar orçamento":"Novo orçamento"}</div>
 
+      {/* Divisão */}
+      <div style={{display:"flex",gap:6,marginBottom:12}}>
+        {[["performance","Performance",B.orange],["finishing","Finishing",FD.primary]].map(([id,label,c])=>{
+          const on=(form.division||"performance")===id;
+          return <button key={id} onClick={()=>setForm(p=>({...p,division:id}))}
+            style={{flex:1,padding:"7px 0",borderRadius:8,border:`1px solid ${on?c:B.gray700}`,background:on?`${c}22`:"none",color:on?c:B.gray400,fontWeight:on?800:500,fontSize:12,cursor:"pointer"}}>{label}</button>;
+        })}
+      </div>
+
       {/* Client */}
       <div style={{marginBottom:10}}>
         <div style={{fontSize:11,color:B.gray400,fontWeight:700,marginBottom:5,textTransform:"uppercase",letterSpacing:.5}}>Cliente</div>
@@ -9998,7 +10003,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
             placeholder="Buscar cliente existente ou digitar novo nome"
             style={{width:"100%",padding:"8px 10px",borderRadius:8,border:`1px solid ${selectedClient?B.orange:B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none",boxSizing:"border-box"}}/>
           {clientOpen&&clientHits.length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:B.gray800,border:`1px solid ${B.gray600}`,borderRadius:8,zIndex:50,marginTop:2,maxHeight:160,overflowY:"auto"}}>
-            {clientHits.map(c=><div key={c.id} onMouseDown={()=>{setForm(p=>({...p,clientId:c.id,tempName:"",tempPhone:""}));setClientSearch("");setClientOpen(false);}}
+            {clientHits.map(c=><div key={c.id} onMouseDown={()=>{setForm(p=>({...p,clientId:c.id,tempName:"",tempPhone:"",vehicleId:"",_newVeh:!!p.tempModel}));setClientSearch("");setClientOpen(false);}}
               style={{padding:"8px 12px",cursor:"pointer",borderBottom:`1px solid ${B.gray700}`}}
               onMouseEnter={e=>e.currentTarget.style.background=B.gray700}
               onMouseLeave={e=>e.currentTarget.style.background="none"}>
@@ -10011,27 +10016,29 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
           <input value={form.tempPhone} onChange={e=>setForm(p=>({...p,tempPhone:e.target.value}))} placeholder="Telefone (opcional)"
             style={{flex:1,padding:"7px 10px",borderRadius:7,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:12,outline:"none"}}/>
         </div>}
-        {form.clientId&&<button onClick={()=>{setForm(p=>({...p,clientId:"",vehicleId:""}));setClientSearch("");}} style={{marginTop:4,fontSize:11,color:B.gray500,background:"none",border:"none",cursor:"pointer"}}><Ic n="x"/> Limpar cliente</button>}
+        {form.clientId&&<button onClick={()=>{setForm(p=>({...p,clientId:"",vehicleId:"",_newVeh:false}));setClientSearch("");}} style={{marginTop:4,fontSize:11,color:B.gray500,background:"none",border:"none",cursor:"pointer"}}><Ic n="x"/> Limpar cliente</button>}
       </div>
 
       {/* Vehicle */}
       <div style={{marginBottom:10}}>
         <div style={{fontSize:11,color:B.gray400,fontWeight:700,marginBottom:5,textTransform:"uppercase",letterSpacing:.5}}>Veículo</div>
-        {form.clientId?<div style={{position:"relative"}}>
+        {form.clientId&&!form._newVeh?<div style={{position:"relative"}}>
           <input value={vehicleOpen?vehicleSearch:(selectedVehicle?`${vehTitle(selectedVehicle)}${selectedVehicle.plate?` · ${selectedVehicle.plate}`:""}`:"")}
             onChange={e=>{setVehicleSearch(e.target.value);setVehicleOpen(true);}}
             onFocus={()=>setVehicleOpen(true)} onBlur={()=>setTimeout(()=>setVehicleOpen(false),150)}
             placeholder="Buscar veículo do cliente"
             style={{width:"100%",padding:"8px 10px",borderRadius:8,border:`1px solid ${selectedVehicle?B.orange:B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none",boxSizing:"border-box"}}/>
           {vehicleOpen&&vehicleHits.filter(v=>v.clientId===form.clientId).length>0&&<div style={{position:"absolute",top:"100%",left:0,right:0,background:B.gray800,border:`1px solid ${B.gray600}`,borderRadius:8,zIndex:50,marginTop:2,maxHeight:140,overflowY:"auto"}}>
-            {vehicleHits.filter(v=>v.clientId===form.clientId).map(v=><div key={v.id} onMouseDown={()=>{setForm(p=>({...p,vehicleId:v.id,tempModel:"",tempPlate:""}));setVehicleSearch("");setVehicleOpen(false);}}
+            {vehicleHits.filter(v=>v.clientId===form.clientId).map(v=><div key={v.id} onMouseDown={()=>{setForm(p=>({...p,vehicleId:v.id,tempModel:"",tempPlate:"",tempYear:"",tempVehicle:{},_newVeh:false}));setVehicleSearch("");setVehicleOpen(false);}}
               style={{padding:"8px 12px",cursor:"pointer",borderBottom:`1px solid ${B.gray700}`}}
               onMouseEnter={e=>e.currentTarget.style.background=B.gray700}
               onMouseLeave={e=>e.currentTarget.style.background="none"}>
               <div style={{fontWeight:700,fontSize:12,color:B.white}}><VehName v={v} stack/><PlateTag v={v}/></div>
             </div>)}
           </div>}
+          <button onClick={()=>setForm(p=>({...p,vehicleId:"",_newVeh:true}))} style={{marginTop:4,fontSize:11,color:B.blue,background:"none",border:"none",cursor:"pointer",padding:0}}>+ Veículo novo para este cliente</button>
         </div>:<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          {form.clientId&&<button onClick={()=>setForm(p=>({...p,_newVeh:false,tempModel:"",tempPlate:"",tempYear:"",tempVehicle:{}}))} style={{flex:"1 1 100%",textAlign:"left",fontSize:11,color:B.gray400,background:"none",border:"none",cursor:"pointer",padding:0,marginBottom:2}}>Escolher veículo já cadastrado</button>}
           <div style={{flex:"1 1 100%"}}><VehicleFormFields value={{...(form.tempVehicle||{}),model:form.tempModel||"",plate:form.tempPlate||"",year:form.tempYear||(form.tempVehicle||{}).year||""}}
             inputStyle={{padding:"7px 10px",borderRadius:7,background:B.gray800,fontSize:12}}
             onChange={v=>setForm(p=>({...p,tempModel:v.model,tempPlate:v.plate,tempYear:v.year,tempVehicle:{brand:v.brand,year:v.year,color:v.color,engine:v.engine,fuelType:v.fuelType,chassis:v.chassis,engineNumber:v.engineNumber}}))}/></div>
@@ -10225,7 +10232,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
 
           {/* Actions */}
           <div style={{padding:"8px 14px",borderTop:`1px solid ${B.gray800}`,display:"flex",gap:6,flexWrap:"wrap"}}>
-            {isEditable&&<button onClick={()=>{setShowNew(true);setForm({...q,tempYear:(q.tempVehicle||{}).year||"",_editing:q.id});setExpandedQuotes(p=>({...p,[q.id]:false}));}}
+            {isEditable&&<button onClick={()=>{setShowNew(true);setForm({...q,tempYear:(q.tempVehicle||{}).year||"",_newVeh:!!(q.clientId&&!q.vehicleId&&q.tempModel),_editing:q.id});setExpandedQuotes(p=>({...p,[q.id]:false}));}}
               style={{padding:"5px 10px",borderRadius:7,background:`${B.orange}18`,border:`1px solid ${B.orange}33`,color:B.orange,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
               <Ic n="note"/> Editar
             </button>}
@@ -10241,7 +10248,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
               style={{padding:"5px 10px",borderRadius:7,background:`${B.green}18`,border:`1px solid ${B.green}33`,color:B.green,fontSize:11,fontWeight:700,cursor:"pointer"}}>
               <Ic n="ready"/> Converter
             </button>}
-            <button onClick={()=>onDelete(q.id)}
+            <button onClick={()=>setConfirmDelQ({id:q.id,label:[vModel,clientName].filter(Boolean).join(" · ")})} title="Excluir orçamento"
               style={{padding:"5px 10px",borderRadius:7,background:`${B.red}10`,border:`1px solid ${B.red}22`,color:B.red,fontSize:11,cursor:"pointer",marginLeft:"auto"}}>
               <ITrash s={11}/>
             </button>
@@ -14407,7 +14414,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.293";
+const APP_VERSION = "2026.11.30.294";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21475,21 +21482,27 @@ function MainApp() {
             }
           }catch(e){errToast(e);}}}
           onDeleteQuote={async id=>{try{await db.deleteQuote(id);setQuotes(p=>p.filter(q=>q.id!==id));toast_("Orçamento removido");}catch(e){errToast(e);}}}
-          onConvertQuoteToAppointment={async(quote)=>{
+          onConvertQuoteToAppointment={async(quoteLocal)=>{
             try{
-              // Create client if temp
+              // relê do banco: a aprovação pelo link ?q= pode ter criado o cliente depois que o app abriu
+              const quote=await db.getQuote(quoteLocal.id).catch(()=>quoteLocal)||quoteLocal;
+              if(quote.appointmentId){ toast_("Este orçamento já foi convertido"); setQuotes(p=>p.map(q=>q.id===quote.id?{...q,...quote}:q)); return; }
               let clientId=quote.clientId;
               let vehicleId=quote.vehicleId;
+              if(clientId&&!clients.some(c=>c.id===clientId)){ try{ const row=await db.getClientRow(clientId); if(row) setCli(p=>p.some(c=>c.id===row.id)?p:[...p,row]); }catch{} }
               if(!clientId&&quote.tempName){
-                const newCli=await db.addClient(quote.tempName,quote.tempPhone||"",quote.tempEmail||"");
-                setCli(p=>[...p,newCli]); clientId=newCli.id;
+                // mesmo celular de um cliente já cadastrado: usa o cadastro existente
+                const dig=String(quote.tempPhone||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
+                const same=dig.length>=10?clients.find(c=>String(c.phone||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")===dig):null;
+                if(same) clientId=same.id;
+                else { const newCli=await db.addClient(quote.tempName,quote.tempPhone||"",quote.tempEmail||""); setCli(p=>[...p,newCli]); clientId=newCli.id; }
               }
               if(!vehicleId&&quote.tempModel){
                 const newV=await db.addVehicle({...vehFormOut({...(quote.tempVehicle||{}),model:quote.tempModel,plate:quote.tempPlate||""}),clientId,status:"active"});
                 setVeh(p=>[...p,newV]); vehicleId=newV.id;
               }
               // Create appointment
-              const apptData={vehicleId,clientId,title:quote.description||"Orçamento aprovado",scheduledDate:null,notes:quote.notes||"",status:"pending"};
+              const apptData={vehicleId,clientId,title:quote.description||"Orçamento aprovado",scheduledDate:null,notes:"",status:"pending"}; // observações do orçamento são internas e o portal mostra as do agendamento
               const newAppt=await db.addAppointment(apptData);
               // Add services — map price → estimatedValue
               const approvedItems=quote.approvedItems?.length?quote.approvedItems:quote.items||[];

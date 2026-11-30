@@ -1058,6 +1058,10 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                 <span style={{fontSize:10,letterSpacing:1,color:B.gray400,fontWeight:700,textTransform:"uppercase"}}>Total estimado</span>
                 <span style={{fontSize:22,fontWeight:800,color:B.orange,letterSpacing:-.4}}>{fmtBRL(total)}</span>
               </div>
+              {total>0&&<button onClick={()=>generateBudgetPDF({quote:q,client,vehicle:q.vehicleId?vehicles.find(v=>v.id===q.vehicleId):null,company,defaultRate}).catch(()=>{})}
+                style={{marginTop:12,width:"100%",minHeight:40,borderRadius:10,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontWeight:700,fontSize:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontFamily:"inherit"}}>
+                <Ic n="download"/> Baixar orçamento (PDF)
+              </button>}
             </div>}
             {isPending&&confirmQ?.id===q.id&&<div ref={el=>{ if(el&&!el.dataset.shown){ el.dataset.shown="1"; setTimeout(()=>{try{el.scrollIntoView({block:"center",behavior:"smooth"});}catch{}},30); } }} style={{padding:"14px 18px 18px",borderTop:`1px solid ${B.gray700}`}}>
               <div style={{fontSize:13,color:B.white,fontWeight:700,lineHeight:1.5,marginBottom:4}}>{confirmQ.act==="approve"?"Confirmar a aprovação?":"Confirmar a recusa?"}</div>
@@ -2440,6 +2444,34 @@ async function generateFinishingPDF(vehicle, tasks, client, employee, defaultRat
     payments:(payments||[]).filter(p=>p.vehicleId===vehicle.id&&!p.osHistoryId&&(p.division||"performance")==="finishing"), osDiscountPct:vehicle.osDiscountPctFinishing,
     tagline:"OSC Finishing Division — Excelência em cada detalhe",
     fileName:`finishing-${(vehicle.plate||"").replace(/\s/g,"")}-${new Date().toISOString().slice(0,10)}.pdf`,
+  });
+}
+
+// Orçamento (Agendamentos > Orçamentos): converte os itens em "tarefas" e usa o mesmo motor dos PDFs da OS.
+// Valor de cada item = quoteItemTotal (M.O./valor + peças com markup). Item sem valor nenhum não aparece (só serviços cobrados).
+function quoteToPdfTasks(items){
+  return (items||[]).filter(it=>quoteItemTotal(it)>0.004).map((it,i)=>{
+    const price=Number(it.price||0), h=Number(it.hours||0);
+    const byHour=!it.outsourced&&h>0&&price>0;
+    return { id:`q${i}`, label:it.label||"Serviço", description:it.description||"", category:it.category||null, outsourced:!!it.outsourced,
+      hours:byHour?h:(price>0?1:0), ratePerHour:byHour?price/h:price, rateType:byHour?"hour":"qty",
+      materials:(it.materials||[]).map(m=>({name:m.name||"Peça",brand:m.brand||"",qty:Number(m.qty||1),cost:Number(m.cost||0),markup:Number(m.markup||0)})) };
+  });
+}
+async function generateBudgetPDF({quote, client, vehicle, company, defaultRate}) {
+  const fin=(quote.division||"performance")==="finishing";
+  const tv=quote.tempVehicle||{};
+  const v=vehicle||{ model:quote.tempModel||"", plate:quote.tempPlate||"", year:tv.year||"", color:tv.color||"", brand:tv.brand||"" };
+  const cli=client||(quote.tempName?{name:quote.tempName,phone:quote.tempPhone||""}:null);
+  const plate=(v.plate||"").replace(/\s/g,"");
+  const ts=quoteToPdfTasks(quote.items);
+  return renderElegantQuote({
+    vehicle:{...v,fuelCost:0,fuels:[],tows:[],freights:[],importParts:[]}, ts, warrantyTs:[], client:cli, employee:null, company, defaultRate,
+    accent:fin?[168,85,247]:[221,139,52], accentText:fin?[130,60,200]:[190,105,25],
+    divisionName:fin?"OSC Finishing Division":(company?.name||"OSC Group"), osLabel:"",
+    notes:"", checklist:[], perf:!fin, payments:[], osDiscountPct:0,
+    tagline:fin?"OSC Finishing Division — Excelência em cada detalhe":`${company?.name||"OSC Group"} — Excelência em cada revisão`,
+    fileName:`orcamento-${fin?"finishing-":""}${plate||"veiculo"}-${new Date().toISOString().slice(0,10)}.pdf`,
   });
 }
 
@@ -9810,6 +9842,10 @@ function PublicQuoteView({quoteId,onApprove,onReject}) {
           <span style={{fontWeight:900,fontSize:16,color:"#DD8B34"}}>{fmtBRL(total)}</span>
         </div>
       </div>}
+      {total>0&&<button onClick={async()=>{ try{ const s=await db.getCompanyPublic(); await generateBudgetPDF({quote,client:null,vehicle:null,company:s.company,defaultRate:s.defaultRate}); }catch(e){ alert("Não foi possível gerar o PDF. Tente de novo."); } }}
+        style={{width:"100%",padding:"11px 0",borderRadius:12,background:"#fff",border:"1px solid #ccc",color:"#444",fontWeight:700,fontSize:13,cursor:"pointer",marginBottom:12,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+        <Ic n="download"/> Baixar orçamento (PDF)
+      </button>}
 
 
       {/* Actions */}
@@ -9876,7 +9912,7 @@ function QuoteItemStockSearch({stock=[],onAdd}) {
   </div>);
 }
 
-function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,onDelete,onConvertToAppointment,defaultRate=0,stock=[]}) {
+function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,onDelete,onConvertToAppointment,defaultRate=0,stock=[],company={}}) {
   const DRAFT_KEY="osc_quote_draft";
   const [showNew,setShowNew]=useState(()=>{ try{return !!sessionStorage.getItem(DRAFT_KEY);}catch{return false;} });
   const [form,setForm]=useState(()=>{ try{const s=sessionStorage.getItem(DRAFT_KEY);return s?JSON.parse(s):{tempName:"",tempPhone:"",tempModel:"",tempYear:"",tempPlate:"",description:"",notes:"",division:"performance",clientId:"",vehicleId:"",items:[]};}catch{return {tempName:"",tempPhone:"",tempModel:"",tempYear:"",tempPlate:"",description:"",notes:"",division:"performance",clientId:"",vehicleId:"",items:[]};} });
@@ -10240,6 +10276,10 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
               style={{padding:"5px 10px",borderRadius:7,background:`${B.blue}18`,border:`1px solid ${B.blue}33`,color:B.blue,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
               {copiedId===q.id?<><Ic n="done"/> Copiado</>:<><Ic n="link"/> Link</>}
             </button>}
+            {total>0&&<button onClick={()=>generateBudgetPDF({quote:q,client:q.clientId?clients.find(c=>c.id===q.clientId):null,vehicle:q.vehicleId?vehicles.find(v=>v.id===q.vehicleId):null,company,defaultRate}).catch(e=>toast_(`Erro ao gerar PDF: ${e.message}`))}
+              style={{padding:"5px 10px",borderRadius:7,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontSize:11,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
+              <Ic n="download"/> PDF
+            </button>}
             {isEditable&&<button onClick={()=>{onUpdate(q.id,{status:"sent"});copyLink(q.id);}}
               style={{padding:"5px 10px",borderRadius:7,background:`${B.amber}18`,border:`1px solid ${B.amber}33`,color:B.amber,fontSize:11,fontWeight:700,cursor:"pointer"}}>
               <Ic n="upload"/> Enviar
@@ -10310,7 +10350,7 @@ function AppointmentsTab({appointments=[],vehicles=[],clients=[],employees=[],ad
         </button>
       ))}
     </div>
-    {subTab==="quotes"&&<QuotesTab quotes={quotes} clients={clients} vehicles={vehicles} adminRole={adminRole} defaultRate={defaultRate||0} stock={stock}
+    {subTab==="quotes"&&<QuotesTab quotes={quotes} clients={clients} vehicles={vehicles} adminRole={adminRole} defaultRate={defaultRate||0} stock={stock} company={company}
       onAdd={onAddQuote} onUpdate={onUpdateQuote} onDelete={onDeleteQuote} onConvertToAppointment={onConvertQuoteToAppointment}/>}
     {subTab==="appointments"&&<>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
@@ -14414,7 +14454,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.294";
+const APP_VERSION = "2026.11.30.295";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

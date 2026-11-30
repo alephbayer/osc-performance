@@ -1845,6 +1845,11 @@ export const db = {
     const vName = vb && !vm.toUpperCase().startsWith(vb.toUpperCase() + " ") ? [vb, vm].filter(Boolean).join(" ") : vm;
     return { model: vName || q?.tempModel || "", plate: v.data?.plate || q?.tempPlate || "", clientName: c.data?.name || q?.tempName || "" };
   },
+  // Dados da empresa para o cabeçalho do PDF no link público do orçamento
+  async getCompanyPublic() {
+    const { data } = await supabase.from("settings").select("default_rate,company_name,company_address,company_phone,company_document").eq("id", 1).maybeSingle();
+    return { defaultRate: Number(data?.default_rate || 0), company: { name: data?.company_name || "OSC Group", address: data?.company_address || "", phone: data?.company_phone || "", document: data?.company_document || "" } };
+  },
   async getQuote(id) {
     const {data,error}=await supabase.from("quotes").select("*").eq("id",id).single();
     if(error) throw error;

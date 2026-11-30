@@ -4,6 +4,7 @@
 // Variações: troque perf:true/false e divisionName ("OSC Group" / "OSC Finishing Division") nos dados abaixo.
 // Cobrança parcial: node scripts/pdf-test.cjs saida.pdf parcial  (gera saida-perf.pdf e saida-fin.pdf)
 // Extrato da OS: node scripts/pdf-test.cjs saida.pdf extrato  (gera saida-ambas.pdf e saida-fin.pdf)
+// Orçamento (Agendamentos > Orçamentos): node scripts/pdf-test.cjs saida.pdf orcamento  (gera saida-perf.pdf e saida-fin.pdf)
 // Depois: pdftoppm -r 70 -png saida.pdf pag   (e olhe cada página)
 const {jsPDF}=require('jspdf');
 const isInternalTask=t=>false;
@@ -36,6 +37,9 @@ __ext('async function generatePartialChargePDF(','generatePartialChargePDF');
 __ext('async function generateStatementPDF(','generateStatementPDF');
 __ext('async function generateClosedStatementPDF(','generateClosedStatementPDF');
 __ext('function partialChargeItems(','partialChargeItems');
+__ext('function quoteToPdfTasks(','quoteToPdfTasks');
+__ext('async function generateBudgetPDF(','generateBudgetPDF');
+{const a=__app.indexOf('const quoteItemTotal=');eval('globalThis.quoteItemTotal='+__app.slice(a,__app.indexOf('\n',a)).replace('const quoteItemTotal=',''));}
 __ext('function partialChargeBuild(','partialChargeBuild');
 const renderElegantQuote=(...a)=>globalThis.renderElegantQuote(...a);
 
@@ -108,4 +112,22 @@ const extrato=async()=>{
  await globalThis.generateClosedStatementPDF({h,vehicle,client,company,defaultRate:300,payments:[{osHistoryId:"h1",amount:22000,method:"pix",paidAt:"2026-10-19"}]});
  require("fs").renameSync("extrato-EDU2J19-OS-150.pdf",out+"-fechada.pdf");
 };
-(process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});
+const orcamento=async()=>{
+ const out=(process.argv[2]||"orcamento.pdf").replace(/\.pdf$/,"");
+ const company={name:"OSC Group",address:"Estrada da Ilha, 2706 - Galpão 04, Guaratiba",phone:"21966816241",document:"23783927000140"};
+ const day=new Date().toISOString().slice(0,10);
+ const items=[
+  {label:"Revisão completa",hours:3,price:1260,category:"Manutenção",materials:[{name:"Óleo 5W30",brand:"Motul",qty:7,cost:60,markup:50},{name:"Filtro de óleo",qty:1,cost:80,markup:0,stockId:"s1"}]},
+  {label:"Alinhamento e balanceamento",outsourced:true,price:250},
+  {label:"Troca de pastilhas dianteiras",hours:1.5,price:630,category:"Freios",materials:[{name:"Pastilhas cerâmicas",qty:1,cost:420,markup:40}]},
+  {label:"Tarefa interna sem valor",hours:0,price:0},
+ ];
+ const soma=items.reduce((s,it)=>s+quoteItemTotal(it),0); console.log("total esperado (tela):",soma.toFixed(2));
+ await globalThis.generateBudgetPDF({quote:{division:"performance",items,tempName:"Cliente Novo",tempPhone:"21999998888",tempModel:"BMW 320i",tempPlate:"ABC1D23",tempVehicle:{year:2019,color:"Branco"}},client:null,vehicle:null,company,defaultRate:420});
+ require("fs").renameSync(`orcamento-ABC1D23-${day}.pdf`,out+"-perf.pdf");
+ const fi=[{label:"Pintura completa",hours:1,price:18000,category:"Pintura",materials:[{name:"Verniz HS",qty:2,cost:300,markup:50}]},{label:"Polimento técnico",price:1500}];
+ console.log("total esperado fin:",fi.reduce((s,it)=>s+quoteItemTotal(it),0).toFixed(2));
+ await globalThis.generateBudgetPDF({quote:{division:"finishing",items:fi},client:{name:"Alessandro",phone:"21966816241"},vehicle:{model:"Porsche 911",plate:"EDU2J19",year:2015},company,defaultRate:420});
+ require("fs").renameSync(`orcamento-finishing-EDU2J19-${day}.pdf`,out+"-fin.pdf");
+};
+(process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

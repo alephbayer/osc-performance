@@ -3,6 +3,10 @@
     "date": "2026-11-30",
     "changes": [
       {
+        "type": "feat",
+        "text": "Orçamentos: PDF do orçamento no app, no link do cliente e no portal, no mesmo modelo dos orçamentos da OS"
+      },
+      {
         "type": "fix",
         "text": "Orçamentos: as observações internas não aparecem mais para o cliente no link nem no portal"
       },

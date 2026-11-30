@@ -179,6 +179,7 @@ const mapTaskIn = (t) => ({
   ratePerHour: t.rate_per_hour,
   completedAt: t.completed_at,
   completedByEmployeeId: t.completed_by_employee_id || null,
+  createdByEmployeeId: t.created_by_employee_id || null,
   outsourced: t.outsourced || false,
   warranty: t.warranty || false,
   internal: typeof t.internal === 'boolean' ? t.internal : null,
@@ -211,6 +212,7 @@ const mapTaskOut = (t) => ({
   spec: t.spec || null,
   spec_photos: t.specPhotos || null,
   discount: Number(t.discount || 0),
+  ...(t.createdByEmployeeId ? { created_by_employee_id: t.createdByEmployeeId } : {}),
 });
 const mapStockIn = (s) => ({
   id: s.id,

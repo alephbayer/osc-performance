@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico: ele só exclui e muda as horas das tarefas que ele mesmo criou; nas tarefas do gestor as horas aparecem só para leitura"
+      },
+      {
+        "type": "feat",
         "text": "Orçamentos com as mesmas opções da OS: peças importadas (cotação, impostos, frete) e frete ligados a um serviço, reboque, combustível e desconto geral sobre a mão de obra"
       },
       {

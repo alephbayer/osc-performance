@@ -4983,6 +4983,9 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
   const [showUpdates,setShowUpdates]=useState(false);
   const [updateText,setUpdateText]=useState("");
   const signer = task.completedByEmployeeId ? employees.find(e=>e.id===task.completedByEmployeeId) : null;
+  // No portal do mecânico (currentEmployee), excluir e mudar horas só nas tarefas que ele criou;
+  // as do gestor (sem autor) mostram as horas só para leitura.
+  const own = !currentEmployee || task.createdByEmployeeId===currentEmployee.id;
   const addMat=()=>{ if(!newMat.trim())return; onUpdate(task.id,{materials:[...mats,{name:newMat.trim(),brand:newBrand.trim(),cost:0,qty:1,fromStock:false,stockItemId:null}]}); setNewMat(""); setNewBrand(""); };
   const updMat=(idx,patch)=>onUpdate(task.id,{materials:mats.map((m,i)=>i===idx?patch:m)});
   const rmMat =(idx)=>onUpdate(task.id,{materials:mats.filter((_,i)=>i!==idx)});
@@ -5014,8 +5017,8 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
           {(task.updates||[]).length>0?`${(task.updates||[]).length} update${(task.updates||[]).length!==1?"s":""}  ${showUpdates?"▲":"▼"}`:"Adicionar update"}
         </button>
       </div>
-      <button onClick={()=>setConfirmDel(true)} style={{background:"none",border:"none",cursor:"pointer",color:B.gray600,padding:2,display:"flex",flexShrink:0,marginTop:1}}
-        onMouseEnter={e=>e.currentTarget.style.color=B.red} onMouseLeave={e=>e.currentTarget.style.color=B.gray600}><ITrash s={14}/></button>
+      {own&&<button onClick={()=>setConfirmDel(true)} style={{background:"none",border:"none",cursor:"pointer",color:B.gray600,padding:2,display:"flex",flexShrink:0,marginTop:1}}
+        onMouseEnter={e=>e.currentTarget.style.color=B.red} onMouseLeave={e=>e.currentTarget.style.color=B.gray600}><ITrash s={14}/></button>}
     </div>
     <div style={{marginLeft:30,marginTop:6}}>
       {/* materials list */}
@@ -5035,11 +5038,14 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
             style={{background:B.gray700,border:`1px solid ${B.gray600}`,borderRadius:6,padding:"3px 9px",outline:"none",color:B.gray300,fontSize:12,width:"100%",boxSizing:"border-box"}}/>}
         </div>
         {/* hours */}
-        <div style={{display:"flex",alignItems:"center",gap:5,background:B.gray700,borderRadius:6,padding:"4px 9px",flexShrink:0}}>
+        {own?<div style={{display:"flex",alignItems:"center",gap:5,background:B.gray700,borderRadius:6,padding:"4px 9px",flexShrink:0}}>
           <IClock s={12} c={B.gray400}/>
           <InlineEdit value={task.hours?String(task.hours):""} onSave={v=>onUpdate(task.id,{hours:parseFloat(v)||0})} placeholder="Horas" type="number"/>
           <span style={{fontSize:12,color:B.gray400}}>h</span>
         </div>
+        :Number(task.hours)>0&&task.rateType!=="qty"&&<div title="Horas definidas pelo gestor" style={{display:"flex",alignItems:"center",gap:5,borderRadius:6,padding:"4px 9px",flexShrink:0,fontSize:12,color:B.gray400}}>
+          <IClock s={12} c={B.gray500}/>{String(task.hours).replace(".",",")} h
+        </div>}
       </div>
     </div>
   </div>
@@ -14685,7 +14691,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.299";
+const APP_VERSION = "2026.11.30.300";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19629,10 +19635,10 @@ function MainApp() {
     const liveEmp=mechSession?employees.find(e=>e.id===mechSession.id)||null:null;
     if(!liveEmp) return <div key={theme} style={{height:"100%",overflow:"auto",WebkitOverflowScrolling:"touch",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><ClientLoginScreen kind="mechanic" onLogin={doLogin}/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>;
     return <div key={theme} style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}><ErrorBoundary><MechanicPortal employee={liveEmp} vehicles={vehicles} tasks={tasks} employees={employees} clients={clients} stock={stock}
-      onAddTask={async(vid,lbl)=>{try{const div=liveEmp.division||"performance";const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:div==="finishing"?1:0,ratePerHour:null,completedAt:null,division:div,rateType:div==="finishing"?"qty":"hour"});setTsk(p=>[...p,row]);const v=vehicles.find(x=>x.id===vid);const vModel=vehTitle(v)||v?.plate||"Veículo";db.sendPushToAdmins(`Nova tarefa — ${vModel}`,lbl,"/?").catch(()=>{});}catch(e){errToast(e);}}}
+      onAddTask={async(vid,lbl)=>{try{const div=liveEmp.division||"performance";const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:div==="finishing"?1:0,ratePerHour:null,completedAt:null,division:div,rateType:div==="finishing"?"qty":"hour",createdByEmployeeId:liveEmp.id});setTsk(p=>[...p,row]);const v=vehicles.find(x=>x.id===vid);const vModel=vehTitle(v)||v?.plate||"Veículo";db.sendPushToAdmins(`Nova tarefa — ${vModel}`,lbl,"/?").catch(()=>{});}catch(e){errToast(e);}}}
       onToggleTask={async id=>{const t=tasks.find(x=>x.id===id);const nowDone=!t.done;const completedAt=nowDone?new Date().toISOString():null;const completedByEmployeeId=nowDone?liveEmp.id:null;setTsk(p=>p.map(x=>x.id===id?{...x,done:nowDone,completedAt,completedByEmployeeId}:x));try{await db.updateTask(id,{done:nowDone,completedAt,completedByEmployeeId});const v=vehicles.find(x=>x.id===t.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";if(nowDone){db.sendPushToAdmins(`${vModel}`,`Tarefa concluída: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço concluído: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}else{db.sendPushToAdmins(`${vModel}`,`Tarefa reaberta: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço reaberto: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}pushToVehicleMechs(t.vehicleId,nowDone?`Tarefa concluída — ${vModel}`:`Tarefa reaberta — ${vModel}`,t.label,t.division);}catch(e){errToast(e);}}}
-      onDeleteTask={async id=>{const t=tasks.find(x=>x.id===id);setTsk(p=>p.filter(t=>t.id!==id));try{await db.deleteTask(id);const v=vehicles.find(x=>x.id===t?.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";if(t)db.sendPushToAdmins(`${vModel}`,`Tarefa removida: ${t.label}`,"/?").catch(()=>{});if(t&&v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço removido: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}catch(e){errToast(e);}}}
-      onUpdateTask={async(id,patch)=>{const tOld=tasks.find(x=>x.id===id);setTsk(p=>p.map(t=>t.id===id?{...t,...patch}:t));try{await db.updateTask(id,patch);if(patch.materials){const v=vehicles.find(x=>x.id===tOld?.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";const added=addedMaterials(tOld?.materials,patch.materials);if(added.length)db.sendPushToAdmins(`Material — ${vModel}`,`Material incluído: ${added.map(m=>m.name).join(", ")}`,"/?").catch(()=>{});}}catch(e){errToast(e);}}}
+      onDeleteTask={async id=>{const t=tasks.find(x=>x.id===id);if(t&&t.createdByEmployeeId!==liveEmp.id){window.alert("Só o gestor pode excluir esta tarefa.");return;}setTsk(p=>p.filter(t=>t.id!==id));try{await db.deleteTask(id);const v=vehicles.find(x=>x.id===t?.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";if(t)db.sendPushToAdmins(`${vModel}`,`Tarefa removida: ${t.label}`,"/?").catch(()=>{});if(t&&v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço removido: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}catch(e){errToast(e);}}}
+      onUpdateTask={async(id,patch)=>{const tOld=tasks.find(x=>x.id===id);if("hours" in patch&&tOld&&tOld.createdByEmployeeId!==liveEmp.id){const{hours,...rest}=patch;patch=rest;if(!Object.keys(patch).length)return;}setTsk(p=>p.map(t=>t.id===id?{...t,...patch}:t));try{await db.updateTask(id,patch);if(patch.materials){const v=vehicles.find(x=>x.id===tOld?.vehicleId);const vModel=vehTitle(v)||v?.plate||"Veículo";const added=addedMaterials(tOld?.materials,patch.materials);if(added.length)db.sendPushToAdmins(`Material — ${vModel}`,`Material incluído: ${added.map(m=>m.name).join(", ")}`,"/?").catch(()=>{});}}catch(e){errToast(e);}}}
       onUpdateVehicle={async(id,patch)=>{setVeh(p=>p.map(v=>v.id===id?{...v,...patch}:v));try{await db.updateVehicle(id,patch);if("photos" in patch||"photosFinishing" in patch){const v=vehicles.find(x=>x.id===id);const vModel=v?.model||v?.plate||"Veículo";const div="photosFinishing" in patch?"Finishing":"Performance";db.sendPushToAdmins(`Nova foto — ${vModel}`,`Foto adicionada (${div})`,"/?").catch(()=>{});}}catch(e){errToast(e);}}}
       onLogout={doLogout}
       purchaseOrders={purchaseOrders}

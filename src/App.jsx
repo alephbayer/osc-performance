@@ -6551,7 +6551,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
       renderTask={renderTaskEditor} onAddTask={onAddTask} payments={payments}
       renderFull={()=><VehicleCard {...props} defaultOpen hidePageBtn openPageOnMount={false}/>}
       onClose={()=>{setShowPage(false);try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body)}
-    <div style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
+    <div data-veh={vehicle.id} style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
       {/* header */}
       <div style={{display:"flex",alignItems:narrow?"flex-start":"center",flexWrap:narrow?"wrap":"nowrap",gap:10,background:B.gray700,padding:"10px 14px",cursor:"pointer"}} onClick={()=>setOpen(o=>!o)}>
         {/* Foto do carro + placa */}
@@ -7298,8 +7298,8 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
 }
 
 // ─── EmployeeCard ─────────────────────────────────────────────────────────────
-function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRate,onAddVehicle,onDeleteVehicle,onTransferMechanic,onTransferOwner,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onConsumeStock,onReturnStock,onDelete,onSendWA,onUpdatePhone,onUpdateName,onUpdateDivision,onUpdateSpecialty,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,isOwner=false,purchaseOrders=[],onAddPurchaseOrder}) {
-  const [open,setOpen]=useState(false);
+function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRate,onAddVehicle,onDeleteVehicle,onTransferMechanic,onTransferOwner,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onConsumeStock,onReturnStock,onDelete,onSendWA,onUpdatePhone,onUpdateName,onUpdateDivision,onUpdateSpecialty,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,isOwner=false,purchaseOrders=[],onAddPurchaseOrder,focusVehicleId=null}) {
+  const [open,setOpen]=useState(()=>!!focusVehicleId&&employee.working_vehicle_id===focusVehicleId);
   const [showF,setSF]=useState(false);
   const [showPicker,setShowPicker]=useState(false);
   const [confirmDel,setConfirmDel]=useState(false);
@@ -7337,7 +7337,7 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
         onDeleteVehicle={onDeleteVehicle} onTransferMechanic={onTransferMechanic} onTransferOwner={onTransferOwner}
         onConsumeStock={onConsumeStock} onReturnStock={onReturnStock}
         onAddMechanic={onAddMechanic} onRemoveMechanic={onRemoveMechanic} onSetStatus={onSetStatus} onDeliver={onDeliver} isOwner={isOwner}
-        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} workEmp={employee}/>;
+        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} workEmp={employee} defaultOpen={!!focusVehicleId&&focusVehicleId===v.id}/>;
   const totT=tasks.filter(t=>empV.find(v=>v.id===t.vehicleId)).length;
   const donT=tasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&t.done).length;
   const addV=()=>{if(!vf.model.trim()||!vf.plate.trim())return;onAddVehicle(employee.id,vehFormOut(vf));setVf(VEH_FORM_EMPTY);setSF(false);};
@@ -14905,7 +14905,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.331";
+const APP_VERSION = "2026.12.02.332";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19711,6 +19711,7 @@ function MainApp() {
   const [showQuickPecasVeiculo,setShowQuickPecasVeiculo]=useState(false);
   const [showQuickMatSortidos,setShowQuickMatSortidos]=useState(false);
   const [showNovaOS,setShowNovaOS]=useState(false);
+  const [dashFocus,setDashFocus]=useState(null); // carro tocado no "Em trabalho" do Início (chefes: abre e rola até o card)
   const mainScrollRef=useRef(null);
   const matDebounce=useRef({});
   const [theme,setTheme]=useState(getTheme);
@@ -21223,6 +21224,18 @@ function MainApp() {
       const rows=emps.map(e=>({e,v:e.working_vehicle_id&&!workStale(e,vehicles)?vehicles.find(x=>x.id===e.working_vehicle_id)||null:null}));
       const on=rows.filter(r=>r.v).sort((a,b)=>(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
       const off=rows.filter(r=>!r.v).map(r=>r.e.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt-BR"));
+      // Gestor/admin: abre a página do carro (?carro=, mesmo caminho do link copiado). Chefes: abre o card na aba deles e rola até ele
+      const openWork=(v,fd)=>{
+        if(adminRole==="owner"||adminRole==="admin"){
+          try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){}
+          goSection("oficina",fd?"finishing":"clients");
+          return;
+        }
+        setDashFocus(v.id);
+        goSection("oficina",fd?"finishing":"mechanics");
+        setTimeout(()=>{document.querySelector(`[data-veh="${v.id}"]`)?.scrollIntoView({behavior:"smooth",block:"start"});},600);
+        setTimeout(()=>setDashFocus(null),1500);
+      };
       const since=iso=>{ if(!iso) return ""; const d=new Date(iso); const t=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); return d.toDateString()===new Date().toDateString()?`desde ${t}`:`desde ${d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}`; };
       return(<>
         <SL2 label="Em trabalho"/>
@@ -21232,7 +21245,7 @@ function MainApp() {
             const fd=e.division==="finishing";
             const vt=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===(fd?"finishing":"performance"));
             const dn=vt.filter(t=>t.done).length;
-            return(<div key={e.id} onClick={()=>goSection("oficina",fd?"finishing":"clients")} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
+            return(<div key={e.id} onClick={()=>openWork(v,fd)} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
               <IWrench s={13} c={fd?FD.primary:B.orange}/>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:10,fontWeight:600,letterSpacing:".12em",textTransform:"uppercase",color:B.gray400}}>{e.name}</div>
@@ -21807,7 +21820,7 @@ function MainApp() {
                   v.plate.toLowerCase().includes(mechSearch.toLowerCase())
                 )
               )
-              .map(emp=><EmployeeCard key={emp.id} employee={emp} vehicles={vehicles} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate}
+              .map(emp=><EmployeeCard key={emp.id} focusVehicleId={dashFocus} employee={emp} vehicles={vehicles} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate}
                 onAddVehicle={addVeh} onDeleteVehicle={delVeh} onTransferMechanic={xferMech} onTransferOwner={xferOwn}
                 onAddTask={addTask} onToggleTask={toggleT} onDeleteTask={delTask} onUpdateTask={updTask} onUpdateVehicle={updVeh}
                 onConsumeStock={consumeStock} onReturnStock={returnStock}
@@ -22049,7 +22062,7 @@ function MainApp() {
           const finEmployees=employees.filter(e=>e.division==="finishing");
           const sortedFin=[...filtered].sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
           return <div style={{display:"flex",flexDirection:"column",gap:8}}>
-            {sortedFin.map(v=><VehicleCard key={v.id} vehicle={v} tasks={tasks} employees={finEmployees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={adminRole==="owner"||adminRole==="admin"}
+            {sortedFin.map(v=><VehicleCard key={v.id} openPageOnMount={(adminRole==="owner"||adminRole==="admin")&&new URLSearchParams(window.location.search).get("carro")===v.id} defaultOpen={dashFocus===v.id} vehicle={v} tasks={tasks} employees={finEmployees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={adminRole==="owner"||adminRole==="admin"}
               onAddTask={addTask} onToggleTask={toggleT} onDeleteTask={delTask} onUpdateTask={updTask} onUpdateVehicle={updVeh} onDeleteVehicle={delVeh}
               onTransferMechanic={xferMech} onTransferOwner={xferOwn}
               onConsumeStock={consumeStock} onReturnStock={returnStock}

@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Tocar num mecânico do \"Em trabalho\" no Início abre o carro: página do carro para gestor e administrativo; card aberto na aba da divisão para os chefes"
+      },
+      {
+        "type": "feat",
         "text": "Início mostra em qual carro cada mecânico está trabalhando, com tarefas feitas e horário; chefes veem só a própria divisão"
       },
       {

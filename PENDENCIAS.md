@@ -313,3 +313,10 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] Menores: categoria "materiais" (Mat. Sortido) fora de `EXPENSE_CATS`; investimento comprado vira despesa "outros" (ferramenta deveria ir para Patrimônio)
 - [ ] **Aleph conferir:** venda 4 (R$ 1.214, 03/08) com 2 pagamentos de R$ 1.214 (Pix e Transferência); pagamento avulso de R$ 3.500 (13/10) sem venda
 - Função antiga `financeSummary` (linha ~1517) segue em outro uso; não mexi
+
+## Dashboard / Início (2026-12-02)
+- Mapa: `DashHome` dentro do `MainApp`. Gestor: receita do mês (todos os pagamentos, duas divisões), alertas, OSs ativas, A receber (`ReceivablesPanel`), resumo do mês. Admin: alertas (com devedores em R$) + 4 cards, sem "+". Chefes: OSs ativas, tarefas, progresso da equipe, sem valores
+- [x] v2026.12.02.330: card "clientes com saldo em aberto" usa `computeReceivables` (mesma conta do A receber; crédito do cliente abatido, mostrado no cliente). Nos dados reais de hoje nada muda (10 OSs, 5 clientes, R$ 21.210,12; nenhum deles com crédito). Testado: build. Não testado no app ao vivo
+- [ ] Receita do mês do Início soma as duas divisões e usa `paidAt||createdAt`; o Financeiro (`finResult`) separa por divisão e usa só `paidAt`. Decidir com o Aleph
+- [ ] "Clientes ativos" conta todos os clientes do cadastro (nome enganoso)
+- [ ] Admin sem atalho "Nova OS" no Início (o "+" do cabeçalho é só do gestor)

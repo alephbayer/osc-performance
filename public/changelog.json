@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Início: clientes com saldo em aberto agora usam a mesma conta do painel A receber, com o crédito do cliente abatido"
+      },
+      {
         "type": "feat",
         "text": "Card do carro em trabalho com borda laranja, destacado dos demais"
       },

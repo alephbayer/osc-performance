@@ -14905,7 +14905,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.329";
+const APP_VERSION = "2026.12.02.330";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21228,29 +21228,14 @@ function MainApp() {
       const todayStr=new Date().toLocaleDateString("sv-SE");
       const todayCalEvents=(calendarEvents||[]).filter(e=>!e.done&&((e.date<=todayStr&&(e.endDate||e.date)>=todayStr)||((e.type==="task"||e.type==="reminder")&&e.date<todayStr))).map(e=>({...e,_late:e.date<todayStr&&(e.endDate||e.date)<todayStr}));
 
-      // Clientes com veículo entregue e conta em aberto
-      // Agrupar OSs com saldo em aberto por cliente, ordem alfabética
-      const osComSaldo=osHistory.filter(os=>{
-        if(!os.delivered_at&&!os.deliveredAt) return false;
-        const paid=(payments||[]).filter(p=>p.osHistoryId===os.id).reduce((s,p)=>s+Number(p.amount||0),0);
-        const owed=Number(os.total_value||os.total||0)-paid;
-        return owed>0.01;
-      }).map(os=>{
-        const cli=clients.find(c=>c.id===(os.client_id||os.clientId));
-        const paid=(payments||[]).filter(p=>p.osHistoryId===os.id).reduce((s,p)=>s+Number(p.amount||0),0);
-        const owed=Number(os.total_value||os.total||0)-paid;
-        return {os,cli,owed};
-      });
-      // Agrupar por cliente
-      const devedoresMap=new Map();
-      osComSaldo.forEach(({os,cli,owed})=>{
-        const key=cli?.id||os.client_id||os.clientId||"sem-cliente";
-        if(!devedoresMap.has(key)) devedoresMap.set(key,{cli,osList:[],totalOwed:0});
-        const g=devedoresMap.get(key);
-        g.osList.push({os,owed});
-        g.totalOwed+=owed;
-      });
-      const devedores=[...devedoresMap.values()].sort((a,b)=>(a.cli?.name||"").localeCompare(b.cli?.name||"","pt-BR"));
+      // Clientes com OS fechada e saldo em aberto: mesma conta do painel "A receber" (computeReceivables), já com crédito do cliente abatido
+      const rec=computeReceivables(vehicles,tasks,payments,osHistory,clients,clientCredits,defaultRate,sales);
+      const devedores=rec.list.map(c=>{
+        const osList=c.items.filter(i=>i.kind==="closed").map(i=>({os:osHistory.find(h=>"h"+h.id===i.key)||{id:i.key},owed:i.collect}));
+        const totalOwed=Math.min(c.closed,c.collect);
+        const credit=Math.max(0,osList.reduce((s,o)=>s+o.owed,0)-totalOwed);
+        return {cli:clients.find(x=>x.id===c.id)||{id:c.id,name:c.name},osList,totalOwed,credit};
+      }).filter(d=>d.osList.length>0&&d.totalOwed>=0.01).sort((a,b)=>(a.cli?.name||"").localeCompare(b.cli?.name||"","pt-BR"));
       const totalDevido=devedores.reduce((s,d)=>s+d.totalOwed,0);
 
       if(!hasPurchases&&!hasInvest&&!hasNotes&&lowStock===0&&pendingMateriais===0&&approvedMateriais===0&&boughtMateriais===0&&todayCalEvents.length===0&&devedores.length===0) return(
@@ -21272,13 +21257,13 @@ function MainApp() {
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={B.gray500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{transform:open?"rotate(180deg)":"rotate(0deg)",transition:"transform .2s",flexShrink:0}}><polyline points="6 9 12 15 18 9"/></svg>
             </div>
             {open&&<div style={{borderTop:`1px solid ${B.gray700}`}}>
-              {devedores.map(({cli,osList,totalOwed},i)=>(
+              {devedores.map(({cli,osList,totalOwed,credit},i)=>(
                 <div key={cli?.id||i} style={{borderBottom:i<devedores.length-1?`1px solid ${B.gray700}`:""}}>
                   {/* Cliente header */}
                   <div style={{padding:"10px 16px",display:"flex",alignItems:"center",gap:10,background:B.gray900}}>
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{fontWeight:800,fontSize:13,color:B.white}}>{cli?.name||"Cliente"}</div>
-                      <div style={{fontSize:11,color:B.gray500}}>{osList.length} OS{osList.length!==1?"s":""} em aberto</div>
+                      <div style={{fontSize:11,color:B.gray500}}>{osList.length} OS{osList.length!==1?"s":""} em aberto{credit>0.005?` · crédito ${fmtBRL(credit)} abatido`:""}</div>
                     </div>
                     <div style={{fontWeight:900,fontSize:14,color:B.red,flexShrink:0}}>{fmtBRL(totalOwed)}</div>
                   </div>

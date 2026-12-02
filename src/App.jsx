@@ -1752,7 +1752,8 @@ function buildDeliveryInfo({vehicle,tasks,deliveryCheck,client,employees,company
     osLabel:isFD?fmtOSFD(vehicle.osNumberFinishing):fmtOS(vehicle.osNumber),
     divisionLabel:isFD?"Finishing Division":"Performance",
     clientName:client?.name||"",
-    mechNames:ids.map(id=>(employees||[]).find(e=>e.id===id)?.name).filter(Boolean),
+    // Finishing: operação de equipe, sem mecânico no termo
+    mechNames:isFD?[]:ids.map(id=>(employees||[]).find(e=>e.id===id)?.name).filter(Boolean), isFD:!!isFD,
     enteredAt:isFD?vehicle.enteredAtFinishing:vehicle.enteredAt, deliveredAt:deliveredAt||null,
     tasks, deliveryCheck, company,
   };
@@ -1800,7 +1801,7 @@ async function generateDeliveryCheckPDF(info, opts={}) {
   doc.text([`Placa: ${info.plate||"—"}`,info.year&&`Ano: ${info.year}`,info.color&&`Cor: ${info.color}`].filter(Boolean).join("  ·  "),mx+5,y+19);
   label("CLIENTE",mx+5,y+25); val(info.clientName,mx+5,y+30,9);
   label("ORDEM DE SERVIÇO",mx+colW+3,y+7); val(`${info.osLabel||"—"}${info.divisionLabel?"  ·  "+info.divisionLabel:""}`,mx+colW+3,y+13,10);
-  label("MECÂNICO(S) DA OS",mx+colW+3,y+19); val((info.mechNames||[]).join(", ")||"—",mx+colW+3,y+24,8.5);
+  if(!info.isFD){ label("MECÂNICO(S) DA OS",mx+colW+3,y+19); val((info.mechNames||[]).join(", ")||"—",mx+colW+3,y+24,8.5); }
   doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(...gray);
   doc.text(`Entrada: ${info.enteredAt?fmtD2(info.enteredAt):"—"}   ·   Entrega: ${info.deliveredAt?fmtD2(info.deliveredAt):"—"}`,mx+colW+3,y+31);
   y+=40;
@@ -14735,7 +14736,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.317";
+const APP_VERSION = "2026.12.02.318";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

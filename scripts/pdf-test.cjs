@@ -7,6 +7,7 @@
 // OS comum (carro em serviço, sem ficha): node scripts/pdf-test.cjs saida.pdf os  (título "Ordem de serviço")
 // Orçamento (Agendamentos > Orçamentos): node scripts/pdf-test.cjs saida.pdf orcamento  (gera saida-perf.pdf e saida-fin.pdf)
 // Financeiro (acertos internos): node scripts/pdf-test.cjs saida.pdf financeiro  (gera saida-perf.pdf e saida-fin.pdf)
+// Conferência de entrega: node scripts/pdf-test.cjs saida.pdf entrega  (gera saida-perf.pdf e saida-fin.pdf)
 // Depois: pdftoppm -r 70 -png saida.pdf pag   (e olhe cada página)
 const {jsPDF}=require('jspdf');
 const isInternalTask=t=>false;
@@ -160,4 +161,20 @@ async function financeiro(){
  globalThis.__finOut=out+"-fin.pdf"; await globalThis.generateFinancePDF({...base,finDiv:"finishing"});
  console.log("ok",out+"-perf.pdf",out+"-fin.pdf");
 }
-(process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});
+async function entrega(){
+ const out=(process.argv[2]||"entrega.pdf").replace(/\.pdf$/,"");
+ __ext('function buildDeliveryInfo(','buildDeliveryInfo');
+ const a=__app.indexOf('async function generateDeliveryCheckPDF(');let f=__app.slice(a);f=f.slice(0,f.indexOf('\n}\n')+3);
+ eval('globalThis.generateDeliveryCheckPDF='+f.replace('async function generateDeliveryCheckPDF','async function'));
+ const emps=[{id:"e1",name:"Pedro Vitoriano"},{id:"e2",name:"Bruno Teixeira"}];
+ const vehicle={id:"v",model:"Dodge Challenger SRT8",plate:"EDU2J19",year:2010,color:"Amarelo",osNumber:174,osNumberFinishing:31,enteredAt:"2026-11-01",enteredAtFinishing:"2026-11-05",mechanicIds:["e1","e2"]};
+ const tasks=[{id:"t1",label:"Pintura de capô",category:"Pintura",done:true},{id:"t2",label:"Polimento técnico",category:"Acabamento / Finalização",done:true}];
+ const dc={t1:{by:"Gestor",at:"2026-12-02T10:00:00Z"},t2:{by:"Gestor",at:"2026-12-02T10:05:00Z"}};
+ for(const [isFD,suf] of [[false,"perf"],[true,"fin"]]){
+  const info=globalThis.buildDeliveryInfo({vehicle,tasks,deliveryCheck:dc,client:{name:"Cliente Teste"},employees:emps,company:{name:"OSC Group"},isFD,deliveredAt:"2026-12-02T12:00:00Z"});
+  const r=await globalThis.generateDeliveryCheckPDF(info);
+  __fs.writeFileSync(out+"-"+suf+".pdf",Buffer.from(await r.blob.arrayBuffer()));
+ }
+ console.log("ok",out+"-perf.pdf",out+"-fin.pdf");
+}
+(process.argv[3]==="entrega"?entrega():process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

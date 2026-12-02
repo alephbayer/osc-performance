@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Termo de conferência de entrega da Finishing sem o campo de mecânicos da OS"
+      },
+      {
         "type": "feat",
         "text": "PDF de cobrança parcial: mesma capa com o logo, o carro e o nome do cliente"
       },

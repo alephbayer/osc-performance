@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Card do mecânico fechado mostra o carro em trabalho em destaque: foto, placa, marca e modelo, cor, ano, OS e progresso das tarefas; tocar abre o card"
+      },
+      {
         "type": "fix",
         "text": "Botão \"Materiais\" dos serviços mais visível: maior e em laranja quando o serviço tem materiais"
       },

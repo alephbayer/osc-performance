@@ -6383,6 +6383,27 @@ function PausedFold({count,children,style,forceOpen=false}){
     {open&&children}
   </>;
 }
+// Faixa do carro em trabalho no cabeçalho do mecânico quando o card dele está fechado
+function WorkBanner({v,tasks=[],division="performance",onClick}){
+  if(!v) return null;
+  const fd=division==="finishing";
+  const vt=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===(fd?"finishing":"performance"));
+  const dn=vt.filter(t=>t.done).length, pct=vt.length?Math.round(dn/vt.length*100):0;
+  const os=fd?v.osNumberFinishing:v.osNumber;
+  const meta=[v.color,v.year,os?(fd?fmtOSFD(os):fmtOS(os)):null].filter(Boolean).join(" · ");
+  return <div onClick={onClick} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 14px",margin:"0 12px 12px",borderRadius:10,background:`${B.orange}0f`,border:`1px solid ${B.orange}44`,cursor:"pointer"}}>
+    <CarIdBlock vehicle={v}/>
+    <div style={{flex:1,minWidth:0}}>
+      <div style={{fontSize:9.5,fontWeight:600,letterSpacing:".14em",textTransform:"uppercase",color:B.orange,display:"flex",alignItems:"center",gap:5,marginBottom:3}}><IWrench s={10} c={B.orange}/>Em trabalho</div>
+      <div style={{fontSize:15,color:B.white,lineHeight:1.3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/></div>
+      {meta&&<div style={{fontSize:11,color:B.gray400,marginTop:2}}>{meta}</div>}
+      {vt.length>0&&<div style={{display:"flex",alignItems:"center",gap:8,marginTop:6}}>
+        <div style={{flex:1,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${pct}%`,height:"100%",background:B.orange}}/></div>
+        <span style={{fontSize:10.5,color:B.gray400,whiteSpace:"nowrap"}}>{dn}/{vt.length} tarefas</span>
+      </div>}
+    </div>
+  </div>;
+}
 // Rótulo de seção "Em trabalho"
 const WorkLabel=()=><div style={{display:"flex",alignItems:"center",gap:8,margin:"2px 2px 8px",color:B.orange}}><span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}><Ic n="wrench"/> Em trabalho</span><div style={{flex:1,height:1,background:`${B.orange}33`}}/></div>;
 
@@ -7336,7 +7357,6 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
           :<>
             <div style={{fontWeight:600,fontSize:14,color:B.white}}>{employee.name}</div>
             <div style={{fontSize:12,color:B.gray400,marginTop:2}}>{empV.length} veículo{empV.length!==1?"s":""} · {donT}/{totT} tarefas {totT>0&&donT===totT?<span style={{color:B.green,fontWeight:700,display:"flex",alignItems:"center"}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>:""}</div>
-            {workV&&<div style={{fontSize:11,color:B.orange,marginTop:3,display:"flex",alignItems:"center",gap:5}}><IWrench s={11} c={B.orange}/>Em trabalho: {vehTitle(workV)||workV.model}{workV.plate?` · ${workV.plate}`:""}</div>}
             {employee.phone&&<div style={{fontSize:11,color:B.wa,marginTop:2,display:"flex",alignItems:"center",gap:4}}><IPhone s={11} c={B.wa}/>{employee.phone}</div>}
             {employee.division==="finishing"
               ?<div style={{marginTop:2}}><span style={{fontSize:10,color:FD.primary,border:`1px solid ${FD.border}`,borderRadius:6,padding:"1px 7px"}}>Finishing</span></div>
@@ -7366,6 +7386,7 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
         <div style={{padding:7,color:B.gray400,display:"flex"}}>{open?<IChevU s={14} c={B.gray400}/>:<IChevD s={14} c={B.gray400}/>}</div>
       </div>
     </div>
+    {!open&&workV&&<div style={{paddingTop:12}}><WorkBanner v={workV} tasks={tasks} division={employee.division==="finishing"?"finishing":"performance"} onClick={()=>setOpen(true)}/></div>}
     {open&&<div style={{padding:"12px 16px"}}>
       {isOwner&&<MechPinReset employee={employee}/>}
       {/* Specialty selector — performance only, owner only */}
@@ -9030,10 +9051,10 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
           <div style={{flex:1}}>
             <div style={{fontWeight:800,fontSize:14,color:emp?B.white:B.gray400}}>{emp?emp.name:"Sem mecânico atribuído"}</div>
             <div style={{fontSize:11,color:B.gray400,marginTop:1}}>{gVs.length} veículo{gVs.length!==1?"s":""} · {doneTasks}/{totalTasks} tarefas</div>
-            {workV&&<div style={{fontSize:11,color:B.orange,marginTop:3,display:"flex",alignItems:"center",gap:5}}><IWrench s={11} c={B.orange}/>Em trabalho: {vehTitle(workV)||workV.model}{workV.plate?` · ${workV.plate}`:""}</div>}
           </div>
           <div style={{color:B.gray400,flexShrink:0}}>{isCollapsed?<IChevD s={15}/>:<IChevU s={15}/>}</div>
         </div>
+        {isCollapsed&&workV&&<div style={{paddingTop:12}}><WorkBanner v={workV} tasks={tasks} division={division||"performance"} onClick={()=>toggle(key)}/></div>}
         {!isCollapsed&&<div style={{padding:"10px 12px",display:"flex",flexDirection:"column",gap:8}}>
           {workV&&<><WorkLabel/>{mkVC(workV)}{activeVs.length>1&&<div style={{height:1,background:B.gray700,margin:"6px 0"}}/>}</>}
           {activeVs.filter(v=>v!==workV).map(v=>mkVC(v))}
@@ -14882,7 +14903,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.327";
+const APP_VERSION = "2026.12.02.328";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

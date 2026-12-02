@@ -11740,7 +11740,8 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
                     const rawFuels=Array.isArray(h.fuels)?h.fuels:(h.fuels?JSON.parse(JSON.stringify(h.fuels)):[]);
                     const rawTows=Array.isArray(h.tows)?h.tows:(h.tows?JSON.parse(JSON.stringify(h.tows)):[]);
                     const histVehicle={...vehicle,osNumber:h.os_number,plate:vehicle.plate,model:vehTitle(vehicle),fuelCost:Number(h.fuel_cost||0),fuels:rawFuels,tows:rawTows,freights:Array.isArray(h.freights)?h.freights:[],importParts:Array.isArray(h.import_parts)?h.import_parts:[],osDiscountPct:Number(h.os_discount_pct||0)};
-                    const hEmployee=employees.find(e=>(h.mechanic_ids||[]).includes(e.id))||null;
+                    // Finishing: operação de equipe, sem mecânico no PDF
+                    const hEmployee=(h.division||"performance")==="finishing"?null:(employees.find(e=>(h.mechanic_ids||[]).includes(e.id))||null);
                     await generateQuotePDF(histVehicle,[],hClient,hEmployee,company,defaultRate,hTasks,payments.filter(p=>p.osHistoryId===h.id),{total:h.total_value!=null?Number(h.total_value):undefined,note:h.discount_note||"",osLabel:histOsLabel(h)});
                   }catch(err){alert("Erro ao gerar PDF: "+err.message);}
                   setPdfLoading(null);
@@ -14738,7 +14739,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.320";
+const APP_VERSION = "2026.12.02.321";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

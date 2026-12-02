@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "PDF de OS fechada da Finishing (histórico do carro) sem o nome do mecânico"
+      },
+      {
         "type": "feat",
         "text": "Extrato da OS (portal e link de acompanhamento): mesma capa com o logo, o carro e o nome do cliente"
       },

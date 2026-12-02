@@ -16,7 +16,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Campo "carro em trabalho" por mecânico (`employees.working_vehicle_id`, migration 082; `mech_load` devolve o campo). Botão "Trabalhar neste"/"Em trabalho" no card; carro no topo da lista e no cabeçalho do mecânico (OS agrupada, aba Mecânicos, portal do mecânico) (v2026.12.02.324)
 - [x] Pausar/Retomar visível para todos (antes só gestor, no menu ···); no portal do mecânico grava status e tempo pausado da divisão dele e avisa os admins. Seção Pausados fechada por padrão (abre sozinha na busca ou com ?carro=)
 - [ ] Conferir no app ao vivo: marcar/desmarcar em trabalho (gestor, chefe e portal), pausar/retomar pelo portal
-- [ ] Carro em trabalho não é limpo automaticamente ao pausar, ficar pronto ou entregar: só deixa de aparecer no topo. Decidir se limpa
+- [x] Carro em trabalho limpo sozinho ao pausar, ficar pronto, entregar ou fechar a OS: gatilho `vehicles_clear_working` (migration 083, testado com rollback) + limpeza local na tela (v2026.12.02.325)
+- [x] v2026.12.02.324 tinha um hook (useMemo) depois dos `return` do MainApp, risco de travar a tela ao carregar; corrigido na v2026.12.02.325
 
 ## Mecânicos na nova OS
 - [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)

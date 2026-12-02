@@ -6348,6 +6348,14 @@ function WorkChip({emp,vehicle}){
     <IWrench s={11} c={on?B.orange:B.gray400}/>{on?"Em trabalho":"Trabalhar neste"}
   </button>;
 }
+// Mesma regra do gatilho do banco (migration 083): carro pausado, pronto, entregue ou sem OS deixa de ser "em trabalho"
+function workStale(emp,vehicles){
+  const vid=emp?.working_vehicle_id; if(!vid) return false;
+  const v=(vehicles||[]).find(x=>x.id===vid); if(!v) return false;
+  const fd=emp.division==="finishing";
+  const st=fd?(v.statusFinishing||"active"):v.status, open=fd?!!v.osNumberFinishing:!!v.osNumber;
+  return !open||st==="paused"||st==="ready"||st==="delivered";
+}
 // Seção de pausados: fechada por padrão
 function PausedFold({count,children,style,forceOpen=false}){
   const [open0,setOpen]=useState(false);
@@ -14861,7 +14869,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.324";
+const APP_VERSION = "2026.12.02.325";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19502,6 +19510,7 @@ function MechanicPortalRoot() {
     return()=>{alive=false;clearInterval(iv);document.removeEventListener("visibilitychange",onVis);};
   },[ses?.token]);
   const shell={height:"100%",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white};
+  useEffect(()=>{ if(data?.employee&&workStale(data.employee,data.vehicles)) setData(d=>({...d,employee:{...d.employee,working_vehicle_id:null,working_since:null}})); },[data]);
   if(!ses) return <div key={theme} style={{...shell,overflow:"auto",WebkitOverflowScrolling:"touch"}}><ErrorBoundary><ClientLoginScreen kind="mechanic" onLogin={doLogin}/></ErrorBoundary><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/></div>;
   if(!data&&err) return <ErrorScreen msg={err}/>;
   if(!data) return <LoadingScreen/>;
@@ -19902,6 +19911,8 @@ function MainApp() {
     mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
   };
 
+  useEffect(()=>{ if(employees.some(e=>workStale(e,vehicles))) setEmp(p=>p.map(e=>workStale(e,vehicles)?{...e,working_vehicle_id:null,working_since:null}:e)); },[vehicles,employees]);
+
   if(loading) return <LoadingScreen/>;
   if(loadError) return <ErrorScreen msg={loadError}/>;
 
@@ -19934,11 +19945,11 @@ function MainApp() {
     try{ await db.updateEmployee(id,{phone:ph}); toast_("WA salvo"); }catch(e){errToast(e);}
   };
   // Carro em trabalho de cada mecânico (um por vez)
-  const workCtx=useMemo(()=>({set:async(empId,vid)=>{
+  const workCtx={set:async(empId,vid)=>{
     const patch={working_vehicle_id:vid,working_since:vid?new Date().toISOString():null};
     setEmp(p=>p.map(e=>e.id===empId?{...e,...patch}:e));
     try{ await db.updateEmployee(empId,patch); }catch(e){errToast(e);}
-  }}),[]);
+  }};
   const updEmpN=async(id,n)=>{
     setEmp(p=>p.map(e=>e.id===id?{...e,name:n}:e));
     try{ await db.updateEmployee(id,{name:n}); toast_("Nome salvo"); }catch(e){errToast(e);}

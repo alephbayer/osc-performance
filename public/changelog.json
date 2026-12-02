@@ -3,6 +3,14 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Carro em trabalho é limpo sozinho quando o carro é pausado, fica pronto, é entregue ou tem a OS fechada"
+      },
+      {
+        "type": "fix",
+        "text": "Correção de um erro que podia travar a tela principal ao terminar de carregar"
+      },
+      {
         "type": "feat",
         "text": "Carro em trabalho: botão \"Trabalhar neste\" no card do carro marca o carro atual de cada mecânico; ele aparece no topo da lista do mecânico e no cabeçalho (\"Em trabalho: ...\"), na OS, na aba Mecânicos e no portal do mecânico"
       },

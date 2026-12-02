@@ -12952,7 +12952,7 @@ async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTran
   const black=[20,20,20], gray=[120,120,120], white=[255,255,255];
   const divColor=finDiv==="finishing"?[162,109,219]:[234,88,12];
   const divLabel=finDiv==="finishing"?"OSC Finishing Division":"OSC Performance";
-  const periodLabel=(from||to)?`${from?new Date(from+"T12:00").toLocaleDateString("pt-BR",""):""} ${from&&to?"→":""} ${to?new Date(to+"T12:00").toLocaleDateString("pt-BR",""):""}`.trim():"Todo o período";
+  const periodLabel=(from||to)?`${from?new Date(from+"T12:00").toLocaleDateString("pt-BR",""):""} ${from&&to?"a":""} ${to?new Date(to+"T12:00").toLocaleDateString("pt-BR",""):""}`.trim():"Todo o período";
   let y=16;
 
   // Header
@@ -13056,19 +13056,23 @@ async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTran
   }
   y+=4;
 
-  // Internal transfers (owner only)
+  // Acertos internos (só gestor). Campos da tabela internal_transfers: date, division_from, division_to, vehicle_id, reason, os_number
   if(adminRole==="owner"&&internalTransfers.length>0){
+    const dName=d=>d==="finishing"?"Finishing":"Performance";
     const filtered=internalTransfers.filter(t=>
-      inRange(t.createdAt)&&
-      (t.fromDivision===finDiv||t.toDivision===finDiv)
-    );
+      inRange(t.date||t.created_at)&&
+      (t.division_from===finDiv||t.division_to===finDiv)
+    ).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
     if(filtered.length>0){
       sectionHeader(`ACERTOS INTERNOS (${filtered.length})`);
       filtered.forEach(t=>{
-        const v=vehicles.find(x=>x.id===t.vehicleId);
-        const label=`${t.fromDivision||""} → ${t.toDivision||""}${t.description?` · ${t.description}`:""}`;
-        const sub=v?v.model:"";
-        row(label,Number(t.amount),sub,[162,109,219]);
+        const v=vehicles.find(x=>x.id===t.vehicle_id);
+        const os=t.os_number?(t.division_from==="finishing"&&String(t.source_key||"").startsWith("auto-parts-fd:")?fmtOSFD(t.os_number):fmtOS(t.os_number)):"";
+        const full=[`${dName(t.division_from)} para ${dName(t.division_to)}`,os,v?`${vehTitle(v)}${v.plate?` ${v.plate}`:""}`:"",t.date?new Date(t.date+"T12:00").toLocaleDateString("pt-BR"):"",t.reason||""].filter(Boolean).join(" · ");
+        doc.setFont("helvetica","normal"); doc.setFontSize(8);
+        const line=doc.splitTextToSize(full,contentW-34)[0];
+        // do ponto de vista da divisão do relatório: quem paga (origem) em vermelho, quem recebe em verde
+        row(line===full?full:line.replace(/\s+\S*$/,"")+"…",Number(t.amount),"",t.division_from===finDiv?[220,38,38]:[22,163,74]);
       });
     }
   }
@@ -14699,7 +14703,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.307";
+const APP_VERSION = "2026.12.02.308";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

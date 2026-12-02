@@ -6,6 +6,7 @@
 // Extrato da OS: node scripts/pdf-test.cjs saida.pdf extrato  (gera saida-ambas.pdf e saida-fin.pdf)
 // OS comum (carro em serviço, sem ficha): node scripts/pdf-test.cjs saida.pdf os  (título "Ordem de serviço")
 // Orçamento (Agendamentos > Orçamentos): node scripts/pdf-test.cjs saida.pdf orcamento  (gera saida-perf.pdf e saida-fin.pdf)
+// Financeiro (acertos internos): node scripts/pdf-test.cjs saida.pdf financeiro  (gera saida-perf.pdf e saida-fin.pdf)
 // Depois: pdftoppm -r 70 -png saida.pdf pag   (e olhe cada página)
 const {jsPDF}=require('jspdf');
 const isInternalTask=t=>false;
@@ -142,4 +143,20 @@ const osComum=async()=>{
  const t={id:"a",vehicleId:"v",label:"Troca de óleo e filtros",hours:1.5,ratePerHour:300,division:"performance",category:"Manutenção",materials:[{name:"Óleo 5W30",qty:7,cost:60,markup:50}]};
  await globalThis.renderElegantQuote({vehicle:{model:"Dodge Challenger SRT8",plate:"EDU2J19",year:2010,osNumber:174},ts:[t],warrantyTs:[],client:{name:"Cliente"},employee:{name:"OSC"},company:{name:"OSC Group"},defaultRate:300,accent:[221,139,52],accentText:[190,105,25],divisionName:"OSC Group",osLabel:"OS-174",notes:"",checklist:[],perf:true,payments:[],osDiscountPct:0,tagline:"OSC Group",fileName:process.argv[2]||"os.pdf"});
 };
-(process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});
+async function financeiro(){
+ const out=(process.argv[2]||"financeiro.pdf").replace(/\.pdf$/,"");
+ const a=__app.indexOf('async function generateFinancePDF(');let f=__app.slice(a);f=f.slice(0,f.indexOf('\n}\n')+3);
+ f=f.replace(/doc\.save\(([^;]*)\);/,'require("fs").writeFileSync(globalThis.__finOut,Buffer.from(doc.output("arraybuffer")));');
+ if(typeof globalThis.fmtBRL!=="function") globalThis.fmtBRL=v=>"R$ "+Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+ eval('globalThis.generateFinancePDF='+f.replace('async function generateFinancePDF','async function'));
+ const vehicles=[{id:"v1",model:"911 Carrera",plate:"EDU2J19",year:2015},{id:"v2",model:"Dodge Challenger SRT8",plate:"ABC1D23",year:2010}];
+ const internalTransfers=[
+  {id:"t1",vehicle_id:"v1",os_number:17,division_from:"finishing",division_to:"performance",amount:6662.91,reason:"Peças da Finishing pagas pela Performance (automático)",date:"2026-11-20",auto:true,source_key:"auto-parts-fd:v1:17"},
+  {id:"t2",vehicle_id:"v2",os_number:174,division_from:"performance",division_to:"finishing",amount:450,reason:"Polimento do carro da Performance",date:"2026-11-25",auto:false},
+  {id:"t3",vehicle_id:null,os_number:null,division_from:"finishing",division_to:"performance",amount:130,reason:"",date:"2026-10-01",auto:false}];
+ const base={from:"2026-11-01",to:"2026-11-30",payments:[{id:"p",vehicleId:"v1",division:"finishing",amount:1000,method:"pix",paidAt:"2026-11-10"}],expenses:[],internalTransfers,vehicles,clients:[],tasks:[],defaultRate:420,osHistory:[],adminRole:"owner",sales:[]};
+ globalThis.__finOut=out+"-perf.pdf"; await globalThis.generateFinancePDF({...base,finDiv:"performance"});
+ globalThis.__finOut=out+"-fin.pdf"; await globalThis.generateFinancePDF({...base,finDiv:"finishing"});
+ console.log("ok",out+"-perf.pdf",out+"-fin.pdf");
+}
+(process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "Relatório financeiro em PDF: a seção de acertos internos volta a aparecer (com divisões, OS, veículo e data) e o período do cabeçalho sai legível"
+      },
+      {
+        "type": "fix",
         "text": "OS da Finishing: o responsável escolhido ao abrir a OS fica salvo (antes sumia ao recarregar o app)"
       },
       {

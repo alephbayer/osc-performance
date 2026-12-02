@@ -6336,7 +6336,36 @@ function StockImportModal({ stock, onClose, onImport }) {
   </div>);
 }
 
-function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageOnMount=false,vehicle,tasks,employees,clients,stock,defaultRate,managerMode,onAddTask,onToggleTask:_onToggleTask,onDeleteTask,onUpdateTask:_onUpdateTask,onDeleteVehicle,onTransferMechanic,onTransferOwner,onUpdateVehicle,onConsumeStock,onReturnStock,hideManagerButtons=false,payments=[],onAddPayment,onDeletePayment,onUpdatePayment,company,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,onDeliverFinishing,isOwner=false,division="performance",onAddPurchaseOrder,purchaseOrders=[],onOpenOS=null,currentMechanic=null,onCreateAppointment=null,onPostTimeline=null,canMarkReady=false}=props;
+// ─── Carro em trabalho (um por mecânico) ──────────────────────────────────────
+// set(empId, vehicleId|null) vem de quem carrega os mecânicos (app principal ou portal do mecânico)
+const WorkCtx=React.createContext(null);
+function WorkChip({emp,vehicle}){
+  const ctx=React.useContext(WorkCtx);
+  if(!ctx||!emp) return null;
+  const on=emp.working_vehicle_id===vehicle.id;
+  return <button onClick={e=>{e.stopPropagation();ctx.set(emp.id,on?null:vehicle.id);}} title={on?`Tirar de "em trabalho" de ${emp.name}`:`Marcar como o carro em trabalho de ${emp.name}`}
+    style={{background:on?`${B.orange}1f`:"none",border:`1px solid ${on?B.orange:B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:on?B.orange:B.gray400,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:600,flex:"0 0 auto"}}>
+    <IWrench s={11} c={on?B.orange:B.gray400}/>{on?"Em trabalho":"Trabalhar neste"}
+  </button>;
+}
+// Seção de pausados: fechada por padrão
+function PausedFold({count,children,style,forceOpen=false}){
+  const [open0,setOpen]=useState(false);
+  const open=open0||forceOpen;
+  if(!count) return null;
+  return <>
+    <div onClick={e=>{e.stopPropagation();setOpen(o=>!o);}} style={{display:"flex",alignItems:"center",gap:8,margin:"18px 2px 10px",color:B.amber,cursor:"pointer",userSelect:"none",...style}}>
+      <span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}><Ic n="pause"/> Pausados · {count}</span>
+      <div style={{flex:1,height:1,background:`${B.amber}33`}}/>
+      {open?<IChevU s={13} c={B.amber}/>:<IChevD s={13} c={B.amber}/>}
+    </div>
+    {open&&children}
+  </>;
+}
+// Rótulo de seção "Em trabalho"
+const WorkLabel=()=><div style={{display:"flex",alignItems:"center",gap:8,margin:"2px 2px 8px",color:B.orange}}><span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}><Ic n="wrench"/> Em trabalho</span><div style={{flex:1,height:1,background:`${B.orange}33`}}/></div>;
+
+function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageOnMount=false,vehicle,tasks,employees,clients,stock,defaultRate,managerMode,onAddTask,onToggleTask:_onToggleTask,onDeleteTask,onUpdateTask:_onUpdateTask,onDeleteVehicle,onTransferMechanic,onTransferOwner,onUpdateVehicle,onConsumeStock,onReturnStock,hideManagerButtons=false,payments=[],onAddPayment,onDeletePayment,onUpdatePayment,company,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,onDeliverFinishing,isOwner=false,division="performance",onAddPurchaseOrder,purchaseOrders=[],onOpenOS=null,currentMechanic=null,onCreateAppointment=null,onPostTimeline=null,canMarkReady=false,workEmp=null}=props;
   const [clientNotes,setClientNotes]=useState([]);
   const [showClientNotes,setShowClientNotes]=useState(false);
   const [openNotes,setOpenNotes]=useState({});
@@ -6584,6 +6613,19 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
         })()}
         {/* Tier 2 — Primários, permite wrap em múltiplas linhas */}
         <div style={{display:"flex",gap:4,flexWrap:"wrap",alignItems:"center"}}>
+          {/* Em trabalho: marca este carro como o atual do mecânico desta lista */}
+          {workEmp&&<WorkChip emp={workEmp} vehicle={vehicle}/>}
+          {/* Pausar / Retomar: para todos; pausados vão para a seção Pausados */}
+          {onSetStatus&&(()=>{
+            const curStatus=division==="finishing"?(vehicle.statusFinishing||"active"):vehicle.status;
+            const open=division==="finishing"?!!vehicle.enteredAtFinishing:!!vehicle.enteredAt;
+            if(!open||curStatus==="ready"||curStatus==="delivered") return null;
+            const pz=curStatus==="paused";
+            return <button onClick={()=>onSetStatus(vehicle.id,pz?"active":"paused")} title={pz?"Retomar o serviço":"Pausar o serviço"}
+              style={{background:pz?`${B.green}14`:"none",border:`1px solid ${pz?B.green+"66":B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:pz?B.green:B.gray400,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:600,flex:"0 0 auto"}}>
+              {pz?<IPlay s={11} c={B.green}/>:<IPause s={11} c={B.gray400}/>}{pz?"Retomar":"Pausar"}
+            </button>;
+          })()}
           {/* Urgente */}
           {managerMode&&<button onClick={()=>onUpdateVehicle&&onUpdateVehicle(vehicle.id,{urgent:!vehicle.urgent})}
             style={{background:vehicle.urgent?`${B.red}22`:"none",border:`1px solid ${vehicle.urgent?B.red:B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:vehicle.urgent?B.red:B.gray500,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:700,flex:"0 0 auto"}}>
@@ -6646,12 +6688,6 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
                 {!hideManagerButtons&&<button onClick={()=>{setXfO(true);setShowMoreMenu(false);}} style={{width:"100%",padding:"10px 14px",background:"none",border:"none",borderBottom:`1px solid ${B.gray700}`,cursor:"pointer",color:B.blue,display:"flex",alignItems:"center",gap:8,fontSize:12,fontWeight:600,textAlign:"left"}}>
                   <IUser s={13} c={B.blue}/>Cliente
                 </button>}
-                {/* Pausar / Retomar */}
-                {!hideManagerButtons&&isOwner&&onSetStatus&&(()=>{
-                  const curStatus=division==="finishing"?(vehicle.statusFinishing||"active"):vehicle.status;
-                  if(curStatus==="paused") return <button onClick={()=>{onSetStatus(vehicle.id,"active");setShowMoreMenu(false);}} style={{width:"100%",padding:"10px 14px",background:"none",border:"none",borderBottom:`1px solid ${B.gray700}`,cursor:"pointer",color:B.green,display:"flex",alignItems:"center",gap:8,fontSize:12,fontWeight:600,textAlign:"left"}}><IPlay s={13} c={B.green}/>Retomar</button>;
-                  return <button onClick={()=>{onSetStatus(vehicle.id,"paused");setShowMoreMenu(false);}} style={{width:"100%",padding:"10px 14px",background:"none",border:"none",borderBottom:`1px solid ${B.gray700}`,cursor:"pointer",color:B.amber,display:"flex",alignItems:"center",gap:8,fontSize:12,fontWeight:600,textAlign:"left"}}><IPause s={13} c={B.amber}/>Pausar</button>;
-                })()}
                 {/* Próxima visita */}
                 {!hideManagerButtons&&<button onClick={()=>{setShowNextVisit(true);setShowMoreMenu(false);}} style={{width:"100%",padding:"10px 14px",background:"none",border:"none",borderBottom:`1px solid ${B.gray700}`,cursor:"pointer",color:B.purple,display:"flex",alignItems:"center",gap:8,fontSize:12,fontWeight:600,textAlign:"left"}}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -7251,12 +7287,13 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
   const activeEmpV2=empV.filter(v=>!isVDone(v));
   const doneEmpV2=empV.filter(v=>isVDone(v));
   const isPzE=v=>(employee.division==="finishing"?v.statusFinishing:v.status)==="paused";
+  const workV=employee.working_vehicle_id?activeEmpV2.find(v=>v.id===employee.working_vehicle_id&&!isPzE(v))||null:null;
   const renderEV=v=><VehicleCard key={v.id} vehicle={v} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={false}
         onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask} onUpdateVehicle={onUpdateVehicle}
         onDeleteVehicle={onDeleteVehicle} onTransferMechanic={onTransferMechanic} onTransferOwner={onTransferOwner}
         onConsumeStock={onConsumeStock} onReturnStock={onReturnStock}
         onAddMechanic={onAddMechanic} onRemoveMechanic={onRemoveMechanic} onSetStatus={onSetStatus} onDeliver={onDeliver} isOwner={isOwner}
-        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders}/>;
+        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} workEmp={employee}/>;
   const totT=tasks.filter(t=>empV.find(v=>v.id===t.vehicleId)).length;
   const donT=tasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&t.done).length;
   const addV=()=>{if(!vf.model.trim()||!vf.plate.trim())return;onAddVehicle(employee.id,vehFormOut(vf));setVf(VEH_FORM_EMPTY);setSF(false);};
@@ -7278,6 +7315,7 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
           :<>
             <div style={{fontWeight:600,fontSize:14,color:B.white}}>{employee.name}</div>
             <div style={{fontSize:12,color:B.gray400,marginTop:2}}>{empV.length} veículo{empV.length!==1?"s":""} · {donT}/{totT} tarefas {totT>0&&donT===totT?<span style={{color:B.green,fontWeight:700,display:"flex",alignItems:"center"}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>:""}</div>
+            {workV&&<div style={{fontSize:11,color:B.orange,marginTop:3,display:"flex",alignItems:"center",gap:5}}><IWrench s={11} c={B.orange}/>Em trabalho: {vehTitle(workV)||workV.model}{workV.plate?` · ${workV.plate}`:""}</div>}
             {employee.phone&&<div style={{fontSize:11,color:B.wa,marginTop:2,display:"flex",alignItems:"center",gap:4}}><IPhone s={11} c={B.wa}/>{employee.phone}</div>}
             {employee.division==="finishing"
               ?<div style={{marginTop:2}}><span style={{fontSize:10,color:FD.primary,border:`1px solid ${FD.border}`,borderRadius:6,padding:"1px 7px"}}>Finishing</span></div>
@@ -7319,8 +7357,9 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
         </select>
         {employee.specialty&&<span style={{fontSize:10,fontWeight:700,color:B.blue,background:`${B.blue}18`,border:`1px solid ${B.blue}44`,borderRadius:5,padding:"2px 8px"}}>Filtra: {employee.specialty}</span>}
       </div>}
-      {activeEmpV2.filter(v=>!isPzE(v)).map(renderEV)}
-      {activeEmpV2.some(isPzE)&&<><div style={{display:"flex",alignItems:"center",gap:8,margin:"22px 2px 10px",color:B.amber}}><span style={{fontSize:10,fontWeight:800,letterSpacing:2,textTransform:"uppercase"}}><Ic n="pause"/> Pausados · {activeEmpV2.filter(isPzE).length}</span><div style={{flex:1,height:1,background:`${B.amber}33`}}/></div>{activeEmpV2.filter(isPzE).map(renderEV)}</>}
+      {workV&&<><WorkLabel/>{renderEV(workV)}</>}
+      {activeEmpV2.filter(v=>!isPzE(v)&&v!==workV).map(renderEV)}
+      <PausedFold count={activeEmpV2.filter(isPzE).length}>{activeEmpV2.filter(isPzE).map(renderEV)}</PausedFold>
       {doneEmpV2.length>0&&<div style={{marginTop:activeEmpV2.length>0?8:0}}>
         <div onClick={()=>setDoneOpen(o=>!o)} style={{display:"flex",alignItems:"center",gap:6,padding:"6px 10px",borderRadius:8,background:`${B.green}10`,border:`1px solid ${B.green}22`,cursor:"pointer",userSelect:"none",marginBottom:doneOpen?8:0}}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.green} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -8947,6 +8986,7 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
       const activeAll=sorted.filter(v=>!isVDone(v));
       const activeVs=activeAll.filter(v=>!isPzV(v));
       const pausedVs=activeAll.filter(isPzV);
+      const workV=emp?.working_vehicle_id?activeVs.find(v=>v.id===emp.working_vehicle_id)||null:null;
       const doneVs=sorted.filter(v=>isVDone(v));
       const isCollapsed = searching ? false : !!collapsed[key];
       const isDoneOpen = !!collapsedDone[key]||(!!carroParam0&&doneVs.some(v=>v.id===carroParam0));
@@ -8960,7 +9000,7 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
         onCreateAppointment={onCreateAppointment} onPostTimeline={onPostTimeline}
         onAddMechanic={addVehicleMechanic} onRemoveMechanic={removeVehicleMechanic} onSetStatus={setVehicleStatus}
         onDeliver={deliverVehicle} onDeliverFinishing={deliverVehicleFinishing} isOwner={adminRole==="owner"}
-        division={division||"performance"} onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} onOpenOS={onOpenOS}/>;
+        division={division||"performance"} onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} onOpenOS={onOpenOS} workEmp={emp||null}/>;
       return (<div key={key} style={{background:B.gray800,borderRadius:14,border:`1px solid ${B.gray700}`,overflow:"hidden"}}>
         <div onClick={()=>toggle(key)} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",cursor:"pointer",background:B.gray900,borderRadius:`14px 14px 0 0`,userSelect:"none"}}>
           <div style={{width:36,height:36,borderRadius:9,background:emp?`${B.orange}22`:B.gray700,border:`1px solid ${emp?B.orange+"44":B.gray600}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
@@ -8969,15 +9009,14 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
           <div style={{flex:1}}>
             <div style={{fontWeight:800,fontSize:14,color:emp?B.white:B.gray400}}>{emp?emp.name:"Sem mecânico atribuído"}</div>
             <div style={{fontSize:11,color:B.gray400,marginTop:1}}>{gVs.length} veículo{gVs.length!==1?"s":""} · {doneTasks}/{totalTasks} tarefas</div>
+            {workV&&<div style={{fontSize:11,color:B.orange,marginTop:3,display:"flex",alignItems:"center",gap:5}}><IWrench s={11} c={B.orange}/>Em trabalho: {vehTitle(workV)||workV.model}{workV.plate?` · ${workV.plate}`:""}</div>}
           </div>
           <div style={{color:B.gray400,flexShrink:0}}>{isCollapsed?<IChevD s={15}/>:<IChevU s={15}/>}</div>
         </div>
         {!isCollapsed&&<div style={{padding:"10px 12px",display:"flex",flexDirection:"column",gap:8}}>
-          {activeVs.map(v=>mkVC(v))}
-          {pausedVs.length>0&&<>
-            <div style={{display:"flex",alignItems:"center",gap:8,margin:"14px 2px 4px",color:B.amber}}><span style={{fontSize:10,fontWeight:800,letterSpacing:2,textTransform:"uppercase"}}><Ic n="pause"/> Pausados · {pausedVs.length}</span><div style={{flex:1,height:1,background:`${B.amber}33`}}/></div>
-            {pausedVs.map(v=>mkVC(v))}
-          </>}
+          {workV&&<><WorkLabel/>{mkVC(workV)}{activeVs.length>1&&<div style={{height:1,background:B.gray700,margin:"6px 0"}}/>}</>}
+          {activeVs.filter(v=>v!==workV).map(v=>mkVC(v))}
+          <PausedFold count={pausedVs.length} style={{margin:"14px 2px 4px"}} forceOpen={searching||(!!carroParam&&pausedVs.some(v=>v.id===carroParam))}>{pausedVs.map(v=>mkVC(v))}</PausedFold>
           {doneVs.length>0&&<div style={{marginTop:activeAll.length>0?4:0}}>
             <div onClick={e=>{e.stopPropagation();toggleDone(key);}} style={{display:"flex",alignItems:"center",gap:6,padding:"6px 10px",borderRadius:8,background:`${B.green}10`,border:`1px solid ${B.green}22`,cursor:"pointer",userSelect:"none"}}>
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.green} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -14644,7 +14683,7 @@ function MechPinReset({employee}) {
 }
 
 // ─── Mechanic Portal (filtered view for logged-in mechanic) ──────────────────
-function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onLogout,purchaseOrders=[],onAddPurchaseOrder}) {
+function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onLogout,purchaseOrders=[],onAddPurchaseOrder,onSetStatus}) {
   const isFD = employee.division === "finishing";
   const accentColor = isFD ? FD.primary : B.orange;
   const [pushStatus,setPushStatus]=useState(null); // null | "asking" | "granted" | "denied" | "unavailable"
@@ -14692,11 +14731,12 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   const totT=filteredTasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&(t.division||"performance")===div).length;
   const donT=filteredTasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&(t.division||"performance")===div&&t.done).length;
   const isPz=v=>(isFD?v.statusFinishing:v.status)==="paused";
+  const workV=employee.working_vehicle_id?empV.find(v=>v.id===employee.working_vehicle_id&&!isPz(v))||null:null;
   const renderMV=v=><VehicleCard key={v.id} vehicle={v} tasks={filteredTasks} employees={employees} clients={clients} stock={stock} defaultRate={0} managerMode={false}
           onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask}
           onDeleteVehicle={()=>{}} onTransferMechanic={()=>{}} onTransferOwner={()=>{}} onUpdateVehicle={onUpdateVehicle}
           onConsumeStock={()=>{}} onReturnStock={()=>{}} hideManagerButtons division={div}
-          onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} currentMechanic={employee}/>;
+          onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} currentMechanic={employee} workEmp={employee} onSetStatus={onSetStatus}/>;
   return (<div style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
     <div style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"env(safe-area-inset-top)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
       <div style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",height:58,gap:12}}>
@@ -14725,7 +14765,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
         {totT>0&&<ProgressBar value={donT} max={totT}/>}
       </div>
       {empV.length===0?<div style={{textAlign:"center",padding:"56px 0",color:B.gray400}}><div style={{fontSize:44,marginBottom:12}}><Ic n="wrench"/></div><div style={{fontWeight:700,fontSize:15,color:B.gray200}}>Nenhum veículo atribuído a você ainda</div></div>
-        :<>{empV.filter(v=>!isPz(v)).map(renderMV)}{empV.some(isPz)&&<><div style={{display:"flex",alignItems:"center",gap:8,margin:"22px 2px 10px",color:B.amber}}><span style={{fontSize:10,fontWeight:800,letterSpacing:2,textTransform:"uppercase"}}><Ic n="pause"/> Pausados · {empV.filter(isPz).length}</span><div style={{flex:1,height:1,background:`${B.amber}33`}}/></div>{empV.filter(isPz).map(renderMV)}</>}</>}
+        :<>{workV&&<><WorkLabel/>{renderMV(workV)}</>}{empV.filter(v=>!isPz(v)&&v!==workV).map(renderMV)}<PausedFold count={empV.filter(isPz).length}>{empV.filter(isPz).map(renderMV)}</PausedFold></>}
     </div>
     </div>{/* end scroll */}
   {showPartners&&<div style={{position:"fixed",inset:0,zIndex:300,background:B.black,overflowY:"auto",paddingTop:"env(safe-area-inset-top)"}}>
@@ -14821,7 +14861,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.323";
+const APP_VERSION = "2026.12.02.324";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19468,6 +19508,24 @@ function MechanicPortalRoot() {
   const me=data.employee, vehicles=data.vehicles, tasks=data.tasks, employees=data.employees;
   const setTsk=f=>setData(d=>({...d,tasks:f(d.tasks)}));
   const setVeh=f=>setData(d=>({...d,vehicles:f(d.vehicles)}));
+  // Carro em trabalho do próprio mecânico
+  const workCtx={set:async(empId,vid)=>{
+    const patch={working_vehicle_id:vid,working_since:vid?new Date().toISOString():null};
+    setData(d=>({...d,employee:d.employee?.id===empId?{...d.employee,...patch}:d.employee,employees:(d.employees||[]).map(e=>e.id===empId?{...e,...patch}:e)}));
+    try{ await db.updateEmployee(empId,patch); }catch(e){ errToast(e); }
+  }};
+  // Pausar / Retomar pelo portal (mesma conta de tempo pausado do app principal)
+  const portalSetStatus=async(vid,newStatus)=>{
+    if(newStatus!=="paused"&&newStatus!=="active") return;
+    const v=vehicles.find(x=>x.id===vid); if(!v) return;
+    const fd=(me.division||"performance")==="finishing";
+    const k=fd?{st:"statusFinishing",at:"pausedAtFinishing",ms:"totalPausedMsFinishing"}:{st:"status",at:"pausedAt",ms:"totalPausedMs"};
+    const patch={[k.st]:newStatus};
+    if(newStatus==="paused") patch[k.at]=new Date().toISOString();
+    else { if(v[k.st]==="paused"&&v[k.at]) patch[k.ms]=(v[k.ms]||0)+(Date.now()-new Date(v[k.at]).getTime()); patch[k.at]=null; }
+    setVeh(p=>p.map(x=>x.id===vid?{...x,...patch}:x));
+    try{ await db.updateVehicle(vid,patch); db.sendPushToAdmins(`${vTitle(vid)} — ${newStatus==="paused"?"pausado":"retomado"}`,`${me.name} ${newStatus==="paused"?"pausou":"retomou"} o serviço${fd?" (Finishing)":""}.`,"/?").catch(()=>{}); }catch(e){ errToast(e); }
+  };
   const vTitle=vid=>{const v=vehicles.find(x=>x.id===vid);return vehTitle(v)||v?.plate||"Veículo";};
   const pushToVehicleMechs=(vid,title,body,div=null)=>{
     if(!VAPID_PUBLIC_KEY) return;
@@ -19478,7 +19536,7 @@ function MechanicPortalRoot() {
     if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing").map(e=>e.id);
     mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
   };
-  return <div key={theme} style={{...shell,display:"flex",flexDirection:"column"}}><ErrorBoundary><MechanicPortal employee={me} vehicles={vehicles} tasks={tasks} employees={employees} clients={data.clients} stock={[]}
+  return <div key={theme} style={{...shell,display:"flex",flexDirection:"column"}}><ErrorBoundary><WorkCtx.Provider value={workCtx}><MechanicPortal employee={me} vehicles={vehicles} tasks={tasks} employees={employees} clients={data.clients} stock={[]} onSetStatus={portalSetStatus}
     onAddTask={async(vid,lbl)=>{try{const div=me.division||"performance";const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:div==="finishing"?1:0,ratePerHour:null,completedAt:null,division:div,rateType:div==="finishing"?"qty":"hour",createdByEmployeeId:me.id});setTsk(p=>[...p,row]);db.sendPushToAdmins(`Nova tarefa — ${vTitle(vid)}`,lbl,"/?").catch(()=>{});}catch(e){errToast(e);}}}
     onToggleTask={async id=>{const t=tasks.find(x=>x.id===id);if(!t)return;const nowDone=!t.done;const completedAt=nowDone?new Date().toISOString():null;const completedByEmployeeId=nowDone?me.id:null;setTsk(p=>p.map(x=>x.id===id?{...x,done:nowDone,completedAt,completedByEmployeeId}:x));try{await db.updateTask(id,{done:nowDone,completedAt,completedByEmployeeId});const v=vehicles.find(x=>x.id===t.vehicleId);const vModel=vTitle(t.vehicleId);if(nowDone){db.sendPushToAdmins(`${vModel}`,`Tarefa concluída: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço concluído: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}else{db.sendPushToAdmins(`${vModel}`,`Tarefa reaberta: ${t.label}`,"/?").catch(()=>{});if(v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço reaberto: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}pushToVehicleMechs(t.vehicleId,nowDone?`Tarefa concluída — ${vModel}`:`Tarefa reaberta — ${vModel}`,t.label,t.division);}catch(e){errToast(e);reload().catch(()=>{});}}}
     onDeleteTask={async id=>{const t=tasks.find(x=>x.id===id);if(t&&t.createdByEmployeeId!==me.id){window.alert("Só o gestor pode excluir esta tarefa.");return;}setTsk(p=>p.filter(x=>x.id!==id));try{await db.deleteTask(id);const v=vehicles.find(x=>x.id===t?.vehicleId);const vModel=vTitle(t?.vehicleId);if(t)db.sendPushToAdmins(`${vModel}`,`Tarefa removida: ${t.label}`,"/?").catch(()=>{});if(t&&v?.clientId)db.sendPushToClient(v.clientId,`${vModel}`,`Serviço removido: ${t.label}`,`/?v=${t.vehicleId}`).catch(()=>{});}catch(e){errToast(e);reload().catch(()=>{});}}}
@@ -19487,7 +19545,7 @@ function MechanicPortalRoot() {
     onLogout={doLogout}
     purchaseOrders={data.purchaseOrders}
     onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder({...p,employeeId:me.id});setData(d=>({...d,purchaseOrders:[r,...d.purchaseOrders]}));db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vTitle(p.vehicleId)}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(e){errToast(e);}}}
-    /></ErrorBoundary><GlobalErrorDisplay/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/>
+    /></WorkCtx.Provider></ErrorBoundary><GlobalErrorDisplay/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/>
     {toast&&<Toast msg={toast} onDone={()=>setTst(null)}/>}</div>;
 }
 
@@ -19875,6 +19933,12 @@ function MainApp() {
     setEmp(p=>p.map(e=>e.id===id?{...e,phone:ph}:e));
     try{ await db.updateEmployee(id,{phone:ph}); toast_("WA salvo"); }catch(e){errToast(e);}
   };
+  // Carro em trabalho de cada mecânico (um por vez)
+  const workCtx=useMemo(()=>({set:async(empId,vid)=>{
+    const patch={working_vehicle_id:vid,working_since:vid?new Date().toISOString():null};
+    setEmp(p=>p.map(e=>e.id===empId?{...e,...patch}:e));
+    try{ await db.updateEmployee(empId,patch); }catch(e){errToast(e);}
+  }}),[]);
   const updEmpN=async(id,n)=>{
     setEmp(p=>p.map(e=>e.id===id?{...e,name:n}:e));
     try{ await db.updateEmployee(id,{name:n}); toast_("Nome salvo"); }catch(e){errToast(e);}
@@ -21559,7 +21623,7 @@ function MainApp() {
     }
   };
   const creditCtx={clientCredits,applyClientCredit};
-  return (<CreditCtx.Provider value={creditCtx}><SvcCatalogCtx.Provider value={svcCatalog}><div key={theme} style={{height:"100%",overflow:"hidden",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white,display:"flex"}}>
+  return (<CreditCtx.Provider value={creditCtx}><SvcCatalogCtx.Provider value={svcCatalog}><WorkCtx.Provider value={workCtx}><div key={theme} style={{height:"100%",overflow:"hidden",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white,display:"flex"}}>
     {!online&&<div style={{position:"fixed",top:"calc(env(safe-area-inset-top) + 34px)",left:0,right:0,zIndex:2000,display:"flex",justifyContent:"center",pointerEvents:"none"}}><div style={{display:"inline-flex",alignItems:"center",gap:7,background:"#b91c1c",color:"#fff",fontSize:11,fontWeight:700,letterSpacing:.3,padding:"6px 13px",borderRadius:99,boxShadow:"0 4px 16px rgba(0,0,0,.28)"}}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0119 12.55"/><path d="M5 12.55a10.94 10.94 0 015.17-2.39"/><path d="M10.71 5.05A16 16 0 0122.58 9"/><path d="M1.42 9a15.91 15.91 0 014.7-2.88"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>Sem conexão · alterações não estão sendo salvas</div></div>}
 
     {/* ── Desktop sidebar (hidden on mobile via CSS) ── */}
@@ -22588,5 +22652,5 @@ function MainApp() {
         </div>);
       })()}
     </>}
-  </div></SvcCatalogCtx.Provider></CreditCtx.Provider>);
+  </div></WorkCtx.Provider></SvcCatalogCtx.Provider></CreditCtx.Provider>);
 }

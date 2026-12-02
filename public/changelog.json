@@ -3,6 +3,14 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Carro em trabalho: botão \"Trabalhar neste\" no card do carro marca o carro atual de cada mecânico; ele aparece no topo da lista do mecânico e no cabeçalho (\"Em trabalho: ...\"), na OS, na aba Mecânicos e no portal do mecânico"
+      },
+      {
+        "type": "feat",
+        "text": "Pausar e Retomar agora aparecem para todos, direto no card do carro; os pausados vão para a seção Pausados, que fica fechada até tocar"
+      },
+      {
         "type": "fix",
         "text": "Financeiro: o lucro agora desconta as despesas do período, e o custo das peças usa o preço de compra (não o valor cobrado do cliente)"
       },

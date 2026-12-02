@@ -12,6 +12,12 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] **Aleph:** usar o orçamento prévio nos próximos atendimentos e conferir o catálogo (`analises/catalogo-*.md`); apontar grupos errados
 - [ ] Depois das outras fontes: comparar com tempos de manual; decidir se leva para o app (sugestão de preço no orçamento, alerta de valor fora da faixa, botão iniciar/parar tarefa para medir tempo real)
 
+## Carro em trabalho e pausados
+- [x] Campo "carro em trabalho" por mecânico (`employees.working_vehicle_id`, migration 082; `mech_load` devolve o campo). Botão "Trabalhar neste"/"Em trabalho" no card; carro no topo da lista e no cabeçalho do mecânico (OS agrupada, aba Mecânicos, portal do mecânico) (v2026.12.02.324)
+- [x] Pausar/Retomar visível para todos (antes só gestor, no menu ···); no portal do mecânico grava status e tempo pausado da divisão dele e avisa os admins. Seção Pausados fechada por padrão (abre sozinha na busca ou com ?carro=)
+- [ ] Conferir no app ao vivo: marcar/desmarcar em trabalho (gestor, chefe e portal), pausar/retomar pelo portal
+- [ ] Carro em trabalho não é limpo automaticamente ao pausar, ficar pronto ou entregar: só deixa de aparecer no topo. Decidir se limpa
+
 ## Mecânicos na nova OS
 - [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)
 - [ ] **Aleph:** 24 dos 52 carros com OS aberta têm 2+ mecânicos da Performance; parte pode ser herança antiga. Conferir e remover à mão no card, ou pedir limpeza (só com OK, mexe em produção)

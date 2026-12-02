@@ -2096,7 +2096,7 @@ async function renderElegantQuote(o) {
     fitB(String(client?.name||"Não informado"),mx); fitB(String(vehTitle(vehicle)||""),colR); }
   txt(client?.phone?`Tel: ${fmtPh(client.phone)}`:"",mx,y+17.5,{s:9});
   txt(`Placa ${vehicle.plate||""}${vehicle.year?`  ·  ${vehicle.year}`:""}${vehicle.color?`  ·  ${vehicle.color}`:""}`,colR,y+17.5,{s:9});
-  if(employee?.name) txt(`${perf?"Mecânico":"Responsável"}: ${employee.name}`,colR,y+22.5,{s:9});
+  if(employee?.name&&perf) txt(`Mecânico: ${employee.name}`,colR,y+22.5,{s:9}); // Finishing: operação de equipe, sem responsável no PDF
   y+=30; hair(y); y+=8;
   if(o.statement){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); const sn=doc.splitTextToSize(o.closed?`Extrato de OS encerrada${o.closedAt?` em ${o.closedAt}`:""}, com os serviços e valores registrados no fechamento e os pagamentos recebidos até a posição indicada no topo.`:"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.",cw); doc.text(sn,mx,y); y+=sn.length*4+6; }
 
@@ -5405,11 +5405,11 @@ function NewOSModal({division,vehicles,clients,employees,onClose,onConfirm}) {
         })}
         {availVehicles.length===0&&<div style={{padding:"16px",textAlign:"center",color:B.gray500,fontSize:12}}>Nenhum resultado</div>}
       </div>
-      <select value={selE} onChange={e=>setSelE(e.target.value)}
+      {isFin?<div style={{marginBottom:14}}/>:<select value={selE} onChange={e=>setSelE(e.target.value)}
         style={{width:"100%",padding:"8px 10px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray800,color:selE?B.white:B.gray500,fontSize:13,outline:"none",boxSizing:"border-box",marginBottom:14}}>
         <option value="">Mecânico (opcional)</option>
         {relevantEmps.map(e=><option key={e.id} value={e.id}>{e.name}{e.specialty?` — ${e.specialty}`:""}</option>)}
-      </select>
+      </select>}
       <div style={{display:"flex",gap:8}}>
         <button onClick={async()=>{
           if(!selV||saving) return;
@@ -6431,7 +6431,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
   const paLast=paCan?paList.find(a=>a.vehicleId===vehicle.id&&(a.division||"performance")===division):null;
   const paSt=paLast&&(paLast.status!=="decided"||Date.now()-new Date(paLast.decidedAt||0).getTime()<7*86400000)?paStatus(paLast):null;
   const headMeta=(<>
-            {mechs.length>0&&<span style={{color:B.orange,display:"inline-flex",alignItems:"center",gap:3}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>{mechs.map(m=>m.name).join(", ")}</span>}
+            {mechs.length>0&&!isFD&&<span style={{color:B.orange,display:"inline-flex",alignItems:"center",gap:3}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>{mechs.map(m=>m.name).join(", ")}</span>}
             <span style={{background:sc.bg,border:`1px solid ${sc.border}`,borderRadius:5,padding:"0px 6px",color:sc.color,fontWeight:700,fontSize:10,display:"inline-flex",alignItems:"center",gap:3}}>{sc.icon}{sc.label}</span>
             {!narrow&&<CarSpecs vehicle={vehicle} style={{display:"inline-flex",color:B.gray300}}/>}
             {vehicle.notes&&<span style={{color:B.amber,fontSize:10,fontWeight:600,display:"inline-flex",alignItems:"center",gap:3}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Obs.</span>}
@@ -6751,8 +6751,8 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
           <span style={{fontSize:12.5,fontWeight:700,color:B.amber}}>Veículo pausado — aguardando cliente. Não trabalhe neste carro no momento.</span>
         </div>}
 
-        {/* Mechanic chips with add/remove — manager only */}
-        {managerMode&&<div style={{marginBottom:10}}>
+        {/* Mechanic chips with add/remove — manager only (Finishing não atrela mecânico: operação de equipe) */}
+        {managerMode&&!isFD&&<div style={{marginBottom:10}}>
           <div style={{fontSize:10,color:B.gray400,fontWeight:600,marginBottom:4,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Mecânicos</div>
           <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center"}}>
             {mechs.map(m=>(
@@ -7214,10 +7214,10 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
   };
   const [doneOpen,setDoneOpen]=useState(false);
   const empV=[...vehicles.filter(v=>{
+    // Finishing: operação de equipe, sem mecânico atrelado — todos veem todos os carros com OS FD aberta
+    if(employee.division==="finishing") return !!v.enteredAtFinishing;
     if(!(v.mechanicIds||[v.employeeId]).includes(employee.id)) return false;
     if(v.status==="delivered") return false;
-    // Only show if OS is open for this mechanic's division
-    if(employee.division==="finishing") return !!v.enteredAtFinishing;
     return !!v.enteredAt;
   })].sort((a,b)=>{
     const orderDiff=Number(a.sortOrder||0)-Number(b.sortOrder||0);
@@ -10234,13 +10234,15 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
           </div>
           {already?<button disabled={osBusy} onClick={()=>go(null)} style={{...row,width:"100%",background:`${B.orange}22`,border:`1px solid ${B.orange}66`,color:B.orange,fontWeight:800,marginBottom:12}}>{osBusy?"Adicionando…":"Adicionar serviços"}</button>
           :<>
-            <div style={{fontSize:11,color:B.gray500,marginBottom:6}}>{fin?"Responsável":"Mecânico principal"} (opcional)</div>
+            {fin?<button disabled={osBusy} onClick={()=>go(null)} style={{...row,width:"100%",background:`${FD.primary}22`,border:`1px solid ${FD.primary}66`,color:FD.primary,fontWeight:800,marginBottom:12}}>{osBusy?"Abrindo…":"Abrir OS Finishing"}</button>:<>
+            <div style={{fontSize:11,color:B.gray500,marginBottom:6}}>Mecânico principal (opcional)</div>
             <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:14,maxHeight:240,overflowY:"auto"}}>
               <div onClick={()=>go(null)} style={{...row,color:B.gray400,fontStyle:"italic",fontSize:12}}>Sem mecânico vinculado</div>
-              {employees.filter(e=>e.active!==false&&(fin?e.division==="finishing":e.division!=="finishing")).map(emp=>(
+              {employees.filter(e=>e.active!==false&&e.division!=="finishing").map(emp=>(
                 <div key={emp.id} onClick={()=>go(emp.id)} style={row}><b>{emp.name}</b>{emp.specialty&&<span style={{fontSize:10,color:B.orange,marginLeft:6}}>{emp.specialty}</span>}</div>
               ))}
             </div>
+            </>}
           </>}
           <button disabled={osBusy} onClick={()=>setOsPick(null)} style={{width:"100%",padding:"8px 0",borderRadius:9,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray300,fontSize:13,cursor:"pointer"}}>Cancelar</button>
         </div>
@@ -14586,9 +14588,10 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   };
   // Show vehicles where this mechanic is assigned AND relevant OS is active (not ready/delivered)
   const empV=[...vehicles.filter(v=>{
+    // Finishing: operação de equipe, sem mecânico atrelado — todos os carros com OS FD aberta e não pronta
+    if(isFD) return !!v.enteredAtFinishing&&(v.statusFinishing||"active")!=="ready";
     if(!(v.mechanicIds||[v.employeeId]).includes(employee.id)) return false;
     if(v.status==="ready"||v.status==="delivered") return false;
-    if(isFD) return !!v.enteredAtFinishing;
     return !!v.enteredAt || tasks.some(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance");
   })].sort((a,b)=>{
     const orderDiff=Number(a.sortOrder||0)-Number(b.sortOrder||0);
@@ -14732,7 +14735,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.313";
+const APP_VERSION = "2026.12.02.314";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19384,7 +19387,8 @@ function MechanicPortalRoot() {
     const v=vehicles.find(x=>x.id===vid);
     if(!v) return;
     let mechIds=(v.mechanicIds||[]).filter(Boolean);
-    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
+    // Finishing é operação de equipe: avisa todos da Finishing, não só os atrelados ao carro
+    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing").map(e=>e.id);
     mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
   };
   return <div key={theme} style={{...shell,display:"flex",flexDirection:"column"}}><ErrorBoundary><MechanicPortal employee={me} vehicles={vehicles} tasks={tasks} employees={employees} clients={data.clients} stock={[]}
@@ -19748,7 +19752,8 @@ function MainApp() {
     const v=vehicles.find(x=>x.id===vid);
     if(!v) return;
     let mechIds=(v.mechanicIds||[]).filter(Boolean);
-    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing"&&mechIds.includes(e.id)).map(e=>e.id);
+    // Finishing é operação de equipe: avisa todos da Finishing, não só os atrelados ao carro
+    if(div==="finishing") mechIds=employees.filter(e=>e.division==="finishing").map(e=>e.id);
     mechIds.forEach(mid=>db.sendPushToEmployee(mid,title,body,"/?portal=mecanico").catch(()=>{}));
   };
 

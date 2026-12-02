@@ -16,7 +16,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)
 - [ ] **Aleph:** 24 dos 52 carros com OS aberta têm 2+ mecânicos da Performance; parte pode ser herança antiga. Conferir e remover à mão no card, ou pedir limpeza (só com OK, mexe em produção)
 - [x] OS Finishing: `open_vehicle_os_finishing` agora grava o mecânico em `vehicle_mechanics` e usa a data informada (migration 080, v2026.12.02.307)
-- [ ] **Aleph:** 13 das 19 OSs Finishing abertas estão sem responsável da Finishing (abertas antes da correção); adicionar à mão no card
+- [x] ~~13 OSs Finishing sem responsável~~: não se aplica. Aleph (2026-12-02): na Finishing não importa mecânico atrelado, todos participam
 
 ## Catálogo de serviços (menu padrão)
 - [x] Análise (2026-11-26): não havia catálogo; serviço era texto livre na OS, orçamento e agendamento. 670 tarefas da Performance com 650 nomes diferentes, preços muito variados para o mesmo serviço, 165 tarefas a R$ 380/h (padrão hoje R$ 420), 185 sem valor, 18 sem categoria
@@ -281,4 +281,5 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Catálogo da Finishing (2026-12-02, OK do Aleph): 29 serviços novos (`source_key` `fd-hist:*`), preço fechado por unidade = mediana das 95 tarefas FD do histórico e abertas; pintura completa, desmontagem/remontagem e podres com nota "orçar caso a caso". Só dados, sem mudança de código
 - [ ] **Aleph:** passar preços de PPF, vitrificação e envelopamento (sem histórico) para entrar no catálogo; conferir a lista em Mais > Catálogo de serviços
 - [x] Linha do tempo (`VehicleStagesPage`, view "chrono") já existia na Finishing (mesma página). Ajustes v2026.12.02.312: tarefa por unidade (Finishing ou `rateType` qty) mostra "Serviço R$ X" (ou "Serviço 2 × R$ Y = R$ Z") no lugar de "M.O. 1 un ×"; chefes (sem `managerMode`) veem a linha de materiais sem valores. Só build verificado, não conferido na tela
-
+- [x] Finishing sem mecânico atrelado (v2026.12.02.314, migration 081): `mech_load` devolve ao funcionário da Finishing todos os carros com OS FD aberta e não pronta (antes só os atrelados, e filtrava pelo status da Performance: 6 de 18 visíveis); `MechanicPortal` e lista do funcionário em Mecânicos idem; `pushToVehicleMechs(...,"finishing")` avisa todos da Finishing; card do carro (chips "+ Mec." e nome no cabeçalho), Nova OS e "Abrir OS" do orçamento não pedem mecânico na Finishing; PDF da Finishing sem "Responsável". `vehicle_mechanics` antigos da Finishing ficam no banco, só não aparecem
+- [ ] Conferir no app ao vivo: portal do Pedro (Finishing) com todos os carros FD; Nova OS Finishing sem campo de mecânico. Só build verificado

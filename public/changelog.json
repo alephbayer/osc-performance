@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "Página do carro rola por trás da barra de status do iPhone, como o resto do app (a faixa fixa no topo saiu)"
+      },
+      {
+        "type": "fix",
         "text": "Botão Pronto do card do carro pede confirmação antes de marcar"
       },
       {

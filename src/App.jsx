@@ -15002,7 +15002,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.338";
+const APP_VERSION = "2026.12.02.339";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16083,15 +16083,15 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
       <div onClick={()=>setOpenId(isOpen?null:t.id)} style={{cursor:"pointer"}}>
         <div style={{display:"flex",alignItems:"flex-start",gap:10}}>
           {doneDot(t)}
-          <span style={{fontSize:13,fontWeight:700,color:t.done?B.gray400:B.white,textDecoration:t.done?"line-through":"none",flex:1,lineHeight:1.3}}>{t.label}</span>
-          {managerMode&&c.total>0&&<span style={{fontSize:12,fontWeight:800,color:t.done?B.green:B.gray200,flexShrink:0}}>{fmtBRL(c.total)}</span>}
+          <span style={{fontSize:13,fontWeight:t.done?500:600,color:t.done?B.gray400:B.white,flex:1,lineHeight:1.3}}>{t.label}</span>
+          {managerMode&&c.total>0&&<span style={{fontSize:12,fontWeight:600,color:t.done?B.green:B.gray200,flexShrink:0}}>{fmtBRL(c.total)}</span>}
         </div>
         <div style={{display:"flex",gap:5,flexWrap:"wrap",marginTop:5,alignItems:"center"}}>
-          {t.category&&<span style={{fontSize:9,fontWeight:800,color:col,background:`${col}18`,borderRadius:4,padding:"1px 6px",textTransform:"uppercase"}}>{t.category}</span>}
-          {t.outsourced&&<span style={{fontSize:9,fontWeight:800,color:"#a78bfa",background:"#a78bfa18",borderRadius:4,padding:"1px 6px"}}>3º</span>}
-          {t.warranty&&<span style={{fontSize:9,fontWeight:800,color:B.red,background:`${B.red}18`,borderRadius:4,padding:"1px 6px"}}>Garantia</span>}
+          {t.category&&<span style={{fontSize:10,fontWeight:500,color:col,background:`${col}18`,borderRadius:4,padding:"1px 6px"}}>{t.category}</span>}
+          {t.outsourced&&<span style={{fontSize:10,fontWeight:500,color:"#a78bfa",background:"#a78bfa18",borderRadius:4,padding:"1px 6px"}}>3º</span>}
+          {t.warranty&&<span style={{fontSize:10,fontWeight:500,color:B.red,background:`${B.red}18`,borderRadius:4,padding:"1px 6px"}}>Garantia</span>}
           {Number(t.hours)>0&&<span style={{fontSize:10,color:B.gray400}}>{t.hours}h</span>}
-          {warn&&<span title="Esta tarefa não tem tempo de mão de obra lançado" style={{fontSize:9,fontWeight:800,color:B.amber,background:`${B.amber}18`,border:`1px solid ${B.amber}55`,borderRadius:4,padding:"1px 6px"}}><Ic n="alert"/> sem {isFD?"quantidade":"tempo de M.O."}</span>}
+          {warn&&<span title="Esta tarefa não tem tempo de mão de obra lançado" style={{fontSize:10,fontWeight:500,color:B.amber,background:`${B.amber}18`,border:`1px solid ${B.amber}55`,borderRadius:4,padding:"1px 6px"}}><Ic n="alert"/> sem {isFD?"quantidade":"tempo de M.O."}</span>}
           {mats.length>0&&<span style={{fontSize:10,color:B.gray400}}>{mats.length} peça{mats.length!==1?"s":""}</span>}
           {matMatches(t).map((m,mi)=><span key={mi} style={{fontSize:10,fontWeight:700,color:B.blue,background:`${B.blue}18`,borderRadius:4,padding:"1px 6px"}}><Ic n="nut"/> {m.name}{m.brand?` · ${m.brand}`:""}</span>)}
           {(t.updates||[]).length>0&&<span style={{fontSize:10,color:B.gray400}}>{(t.updates||[]).length} atualiz.</span>}
@@ -16108,24 +16108,24 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
     return (<div key={t.id} style={{borderBottom:`1px solid ${B.gray800}`,background:isOpen?`${accent}08`:"none"}}>
       <div onClick={()=>setOpenId(isOpen?null:t.id)} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 14px",cursor:"pointer",opacity:t.done&&!isOpen?.72:1}}>
         {doneDot(t)}
-        <span style={{flex:1,minWidth:0,fontSize:13,fontWeight:t.done?600:700,color:t.done?B.gray300:B.white,textDecoration:t.done?"line-through":"none"}}>{t.label}</span>
+        <span style={{flex:1,minWidth:0,fontSize:13,fontWeight:t.done?500:600,color:t.done?B.gray400:B.white}}>{t.label}</span>
         <span style={{display:"flex",gap:5,flexWrap:"wrap",justifyContent:"flex-end",alignItems:"center"}}>
-          {t.outsourced&&<span style={{fontSize:9,fontWeight:800,color:"#a78bfa",background:"#a78bfa18",borderRadius:4,padding:"1px 6px"}}>3º</span>}
-          {t.warranty&&<span style={{fontSize:9,fontWeight:800,color:B.red,background:`${B.red}18`,borderRadius:4,padding:"1px 6px"}}>Garantia</span>}
-          {warn&&<span title="Sem tempo de mão de obra lançado" style={{fontSize:9,fontWeight:800,color:B.amber,background:`${B.amber}18`,border:`1px solid ${B.amber}55`,borderRadius:4,padding:"1px 6px"}}><Ic n="alert"/> sem {isFD?"quantidade":"tempo de M.O."}</span>}
+          {t.outsourced&&<span style={{fontSize:10,fontWeight:500,color:"#a78bfa",background:"#a78bfa18",borderRadius:4,padding:"1px 6px"}}>3º</span>}
+          {t.warranty&&<span style={{fontSize:10,fontWeight:500,color:B.red,background:`${B.red}18`,borderRadius:4,padding:"1px 6px"}}>Garantia</span>}
+          {warn&&<span title="Sem tempo de mão de obra lançado" style={{fontSize:10,fontWeight:500,color:B.amber,background:`${B.amber}18`,border:`1px solid ${B.amber}55`,borderRadius:4,padding:"1px 6px"}}><Ic n="alert"/> sem {isFD?"quantidade":"tempo de M.O."}</span>}
           {matMatches(t).map((m,mi)=><span key={mi} style={{fontSize:10,fontWeight:700,color:B.blue,background:`${B.blue}18`,borderRadius:4,padding:"1px 6px"}}><Ic n="nut"/> {m.name}</span>)}
           {!qn&&mats.length>0&&<span style={{fontSize:10,color:B.gray400}}>{mats.length} peça{mats.length!==1?"s":""}</span>}
           {t.done&&t.completedAt&&<span style={{fontSize:10,color:B.green}}>{fmtD(t.completedAt)}</span>}
         </span>
         <span style={{width:54,textAlign:"right",fontSize:12,color:Number(t.hours)>0?B.gray400:B.amber,flexShrink:0}}>{Number(t.hours)>0?`${t.hours}${isFD?" un":" h"}`:"—"}</span>
-        {managerMode&&<span style={{width:96,textAlign:"right",fontSize:13,fontWeight:800,color:t.done?B.green:B.gray100,flexShrink:0}}>{fmtBRL(c.total)}</span>}
+        {managerMode&&<span style={{width:96,textAlign:"right",fontSize:13,fontWeight:600,color:t.done?B.green:B.gray100,flexShrink:0}}>{fmtBRL(c.total)}</span>}
       </div>
       {isOpen&&<div style={{padding:"4px 14px 12px 42px"}}>{renderTask(t)}</div>}
     </div>);
   };
   const catTotals=cats.map(cat=>{const ct=vts.filter(t=>(t.category||null)===cat);return {cat,ct,total:sumT(ct),done:ct.filter(t=>t.done).length,hours:ct.reduce((a,t)=>a+(Number(t.hours)||0),0)};});
   const grand=catTotals.reduce((a,x)=>a+x.total,0)||1;
-  const tabBtn=(id,label)=><button onClick={()=>setView(id)} style={{padding:"7px 14px",borderRadius:8,border:`1px solid ${view===id?accent:B.gray600}`,background:view===id?`${accent}22`:"none",color:view===id?accent:B.gray300,fontWeight:700,fontSize:12,cursor:"pointer"}}>{label}</button>;
+  const tabBtn=(id,label)=><button onClick={()=>setView(id)} style={{padding:"7px 14px",borderRadius:8,border:`1px solid ${view===id?accent:B.gray600}`,background:view===id?`${accent}22`:"none",color:view===id?accent:B.gray300,fontWeight:500,fontSize:12,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap"}}>{label}</button>;
   return (<div style={{position:"fixed",inset:0,zIndex:9000,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto"}}>
     {/* faixa da status bar do iPhone: o conteúdo não passa por baixo dela */}
     <div style={{position:"sticky",top:0,height:"calc(env(safe-area-inset-top) + 30px)",background:B.black,zIndex:30}}/>
@@ -16134,7 +16134,7 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
         <button onClick={onClose} style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:B.gray200,fontWeight:700,fontSize:12,cursor:"pointer"}}>← Voltar</button>
         {vehicle.photo&&<img src={vehicle.photo} alt="" style={{width:42,height:42,borderRadius:8,objectFit:"cover"}}/>}
         <div style={{flex:1,minWidth:160}}>
-          <div style={{fontSize:18,fontWeight:900,color:B.white,lineHeight:1.15}}><VehName v={vehicle} stack/></div>
+          <div style={{fontSize:18,fontWeight:600,color:B.white,lineHeight:1.15}}><VehName v={vehicle} stack/></div>
           <div style={{fontSize:12,color:B.gray400,display:"flex",alignItems:"center",gap:6,marginTop:3}}><Plate plate={vehicle.plate} black={vehicle.blackPlate} fs={11.5}/>{(isFD?vehicle.osNumberFinishing:vehicle.osNumber)?<span>{isFD?fmtOSFD(vehicle.osNumberFinishing):fmtOS(vehicle.osNumber)}</span>:null}</div>
           {info&&<div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"4px 10px",marginTop:6,fontSize:11,color:B.gray400,fontWeight:400}}>
             <span style={{display:"inline-flex",alignItems:"center",gap:5,color:info.status.c,fontWeight:600}}><span style={{width:6,height:6,borderRadius:99,background:info.status.c}}/>{info.status.label}</span>
@@ -16146,18 +16146,25 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
           </div>}
         </div>
         <button onClick={()=>{try{navigator.clipboard.writeText(`${window.location.origin}/?carro=${vehicle.id}`);setCopied(true);setTimeout(()=>setCopied(false),1800);}catch(e){}}}
-          style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:copied?B.green:B.gray300,fontWeight:700,fontSize:12,cursor:"pointer"}}>{copied?<><Ic n="done"/> Link copiado</>:<><Ic n="link"/> Copiar link</>}</button>
+          style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:copied?B.green:B.gray300,fontWeight:500,fontSize:12,cursor:"pointer"}}>{copied?<><Ic n="done"/> Link copiado</>:<><Ic n="link"/> Copiar link</>}</button>
+        <button onClick={()=>setView(view==="full"?"board":"full")} style={{padding:"7px 2px",border:"none",background:"none",color:view==="full"?accent:B.blue,fontWeight:400,fontSize:12,cursor:"pointer",whiteSpace:"nowrap"}}>{view==="full"?"Voltar às tarefas":"OS completa"}</button>
       </div>
-      {managerMode&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:8,marginBottom:10}}>
-        {[["Total da OS",finTotal,B.white],["Investido",finInvested,B.green],["Pago",finPaid,B.blue],[finBalance>=0?"A receber":"Crédito",Math.abs(finBalance),finBalance>0.005?B.amber:B.green]].map(([l,v,c])=>(
-          <div key={l} style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:10,padding:"9px 12px"}}>
-            <div style={{fontSize:10,fontWeight:800,color:B.gray400,textTransform:"uppercase",letterSpacing:.5}}>{l}</div>
-            <div style={{fontSize:17,fontWeight:900,color:c,marginTop:2}}>{fmtBRL(v)}</div>
-          </div>))}
-        {extrasV>0&&<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:10,padding:"9px 12px"}}>
-          <div style={{fontSize:10,fontWeight:800,color:B.gray400,textTransform:"uppercase",letterSpacing:.5}}>Combust./reboque/frete</div>
-          <div style={{fontSize:17,fontWeight:900,color:B.gray200,marginTop:2}}>{fmtBRL(extrasV)}</div>
-        </div>}
+      {managerMode&&<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
+        <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
+          <div>
+            <div style={{fontSize:11,color:B.gray400}}>Total da OS</div>
+            <div style={{fontSize:20,fontWeight:600,color:B.white,letterSpacing:-.2}}>{fmtBRL(finTotal)}</div>
+          </div>
+          {finInvested<finTotal-0.005&&<div style={{textAlign:"right"}}>
+            <div style={{fontSize:11,color:B.gray400}}>Executado</div>
+            <div style={{fontSize:13,fontWeight:500,color:B.green}}>{fmtBRL(finInvested)}</div>
+          </div>}
+        </div>
+        <div style={{display:"flex",gap:"4px 16px",flexWrap:"wrap",marginTop:8,paddingTop:8,borderTop:`1px solid ${B.gray700}`,fontSize:12,color:B.gray400}}>
+          <span>Pago <b style={{fontWeight:600,color:B.blue}}>{fmtBRL(finPaid)}</b></span>
+          <span>{finBalance>=0?"A receber":"Crédito"} <b style={{fontWeight:600,color:finBalance>0.005?B.amber:B.green}}>{fmtBRL(Math.abs(finBalance))}</b></span>
+          {extrasV>0&&<span>Combustível, reboque e frete {fmtBRL(extrasV)}</span>}
+        </div>
       </div>}
       <div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"12px 14px",marginBottom:12}}>
         <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:B.gray300,marginBottom:6}}>
@@ -16165,28 +16172,31 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
         </div>
         <div style={{height:6,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${pct}%`,height:"100%",background:B.green,borderRadius:99}}/></div>
       </div>
-      {view!=="full"&&noLaborAll.length>0&&<div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",background:`${B.amber}12`,border:`1px solid ${B.amber}55`,borderRadius:10,padding:"9px 12px",marginBottom:10}}>
-        <span style={{fontSize:12,color:B.amber,fontWeight:700,flex:1,minWidth:200}}><Ic n="alert"/> {noLaborAll.length} tarefa{noLaborAll.length!==1?"s":""} sem {isFD?"quantidade":"tempo de mão de obra"} lançad{isFD?"a":"o"} ({noLaborAll.filter(t=>t.done).length} concluída{noLaborAll.filter(t=>t.done).length!==1?"s":""})</span>
-        <button onClick={()=>setOnlyNoLabor(o=>!o)} style={{padding:"5px 12px",borderRadius:7,border:`1px solid ${B.amber}`,background:onlyNoLabor?B.amber:"none",color:onlyNoLabor?B.black:B.amber,fontWeight:800,fontSize:11,cursor:"pointer"}}>{onlyNoLabor?"Mostrar todas":"Ver só essas"}</button>
+      {view!=="full"&&<div style={{marginBottom:10}}>
+        <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          <div style={{position:"relative",flex:1,minWidth:0}}>
+            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Tarefa ou material…" style={{width:"100%",boxSizing:"border-box",padding:"9px 34px 9px 12px",borderRadius:10,border:`1px solid ${B.gray600}`,background:B.gray900,color:B.white,fontSize:13,outline:"none"}}/>
+            {q&&<button onClick={()=>setQ("")} aria-label="Limpar busca" style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",color:B.gray400,cursor:"pointer",fontSize:15}}><Ic n="x"/></button>}
+          </div>
+          {noLaborAll.length>0&&<button onClick={()=>setOnlyNoLabor(o=>!o)} title={`${noLaborAll.length} tarefa${noLaborAll.length!==1?"s":""} sem ${isFD?"quantidade":"tempo de mão de obra"} lançad${isFD?"a":"o"} (${noLaborAll.filter(t=>t.done).length} concluída${noLaborAll.filter(t=>t.done).length!==1?"s":""}). Toque para ver só essas.`}
+            style={{flexShrink:0,display:"inline-flex",alignItems:"center",gap:4,padding:"6px 9px",borderRadius:99,border:`1px solid ${B.amber}${onlyNoLabor?"":"66"}`,background:onlyNoLabor?`${B.amber}22`:"none",color:B.amber,fontWeight:500,fontSize:11,cursor:"pointer",whiteSpace:"nowrap"}}>
+            <Ic n="alert"/>{noLaborAll.length} sem {isFD?"qtd.":"M.O."}{onlyNoLabor&&<Ic n="x"/>}
+          </button>}
+          {managerMode&&onAddTask&&<button onClick={()=>setNewTaskOpen(true)} title="Nova tarefa" aria-label="Nova tarefa" style={{flexShrink:0,width:38,height:38,borderRadius:10,border:"none",background:accent,color:B.white,cursor:"pointer",display:"inline-flex",alignItems:"center",justifyContent:"center"}}><IPlus s={18}/></button>}
+        </div>
+        {(qn||onlyNoLabor)&&<div style={{fontSize:11,color:B.gray400,marginTop:5}}>{vts.length} de {allVts.length} tarefa{allVts.length!==1?"s":""}{onlyNoLabor?` sem ${isFD?"quantidade":"tempo de M.O."}`:""}</div>}
       </div>}
-      {view!=="full"&&<div style={{position:"relative",marginBottom:10}}>
-        <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar tarefa ou material…" style={{width:"100%",boxSizing:"border-box",padding:"10px 36px 10px 12px",borderRadius:10,border:`1px solid ${B.gray600}`,background:B.gray900,color:B.white,fontSize:13,outline:"none"}}/>
-        {q&&<button onClick={()=>setQ("")} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",color:B.gray400,cursor:"pointer",fontSize:15}}><Ic n="x"/></button>}
-        {qn&&<div style={{fontSize:11,color:B.gray400,marginTop:5}}>{vts.length} resultado{vts.length!==1?"s":""} de {allVts.length} tarefa{allVts.length!==1?"s":""}</div>}
-      </div>}
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
+      <div style={{display:"flex",gap:8,alignItems:"center",overflowX:"auto",WebkitOverflowScrolling:"touch",scrollbarWidth:"none",margin:"0 -16px 14px",padding:"0 16px"}}>
         {tabBtn("board","Tarefas")}{tabBtn("lanes","Categorias")}{tabBtn("chrono","Linha do tempo")}
-        <button onClick={()=>setView(view==="full"?"board":"full")} style={{padding:"7px 4px",border:"none",background:"none",color:view==="full"?accent:B.blue,fontWeight:400,fontSize:12,cursor:"pointer"}}>{view==="full"?"Voltar às tarefas":"OS completa"}</button>
-        {managerMode&&onAddTask&&view!=="full"&&<button onClick={()=>setNewTaskOpen(true)} style={{marginLeft:"auto",padding:"7px 14px",borderRadius:8,border:"none",background:accent,color:B.white,fontWeight:800,fontSize:12,cursor:"pointer"}}>+ Nova tarefa</button>}
       </div>
       {newTaskOpen&&<NewTaskModal isFD={isFD} defaultRate={defaultRate} onClose={()=>setNewTaskOpen(false)} onSave={(label,cat,extra)=>onAddTask(vehicle.id,label,cat,div,extra)}/>}
       {view==="board"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(300px,1fr))",gap:14,alignItems:"start"}}>
         <div>
-          <div style={{fontSize:11,fontWeight:800,color:accent,textTransform:"uppercase",letterSpacing:.6,marginBottom:8}}>A fazer ({todo.length}){managerMode&&<span style={{float:"right",color:B.gray300}}>{fmtBRL(sumT(todo))}</span>}</div>
+          <div style={{fontSize:12,fontWeight:600,color:accent,marginBottom:8}}>A fazer <span style={{fontWeight:400,color:B.gray400}}>{todo.length}</span>{managerMode&&<span style={{float:"right",fontWeight:500,color:B.gray300}}>{fmtBRL(sumT(todo))}</span>}</div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>{todo.map(renderCard)}{todo.length===0&&<div style={{fontSize:12,color:B.gray500,padding:"14px 0"}}>Nada pendente <Ic n="spark"/></div>}</div>
         </div>
         <div>
-          <div style={{fontSize:11,fontWeight:800,color:B.green,textTransform:"uppercase",letterSpacing:.6,marginBottom:8}}>Concluídas ({done.length}){managerMode&&<span style={{float:"right",color:B.gray300}}>{fmtBRL(sumT(done))}</span>}</div>
+          <div style={{fontSize:12,fontWeight:600,color:B.green,marginBottom:8}}>Concluídas <span style={{fontWeight:400,color:B.gray400}}>{done.length}</span>{managerMode&&<span style={{float:"right",fontWeight:500,color:B.gray300}}>{fmtBRL(sumT(done))}</span>}</div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>{done.map(renderCard)}{done.length===0&&<div style={{fontSize:12,color:B.gray500,padding:"14px 0"}}>Nenhuma ainda.</div>}</div>
         </div>
       </div>}
@@ -16220,7 +16230,7 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
           {list.length===0&&<div style={{fontSize:12,color:B.gray500,padding:"14px 0"}}>Nenhuma tarefa concluída ainda.</div>}
           <div style={{display:"flex",flexDirection:"column",gap:14}}>
             {groups.map(g=>(<div key={g.k||"__sem"} style={{background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:12,overflow:"hidden"}}>
-              <div style={{padding:"9px 14px",borderBottom:`1px solid ${B.gray700}`,fontSize:10,fontWeight:800,color:B.gray400,textTransform:"uppercase",letterSpacing:1.2}}>
+              <div style={{padding:"9px 14px",borderBottom:`1px solid ${B.gray700}`,fontSize:11,fontWeight:500,color:B.gray300}}>
                 {g.k?new Date(g.d).toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"}):"Sem data de conclusão"}
                 <span style={{float:"right",color:B.gray500}}>{g.items.length}</span>
               </div>
@@ -16263,7 +16273,7 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
       })()}
       {view==="lanes"&&<div style={{display:"flex",flexDirection:"column",gap:14}}>
         {managerMode&&grand>1&&<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"12px 14px"}}>
-          <div style={{fontSize:10,fontWeight:800,color:B.gray400,textTransform:"uppercase",letterSpacing:.6,marginBottom:8}}>Onde está o dinheiro</div>
+          <div style={{fontSize:11,fontWeight:500,color:B.gray400,marginBottom:8}}>Onde está o dinheiro</div>
           <div style={{display:"flex",height:12,borderRadius:99,overflow:"hidden",gap:2}}>
             {catTotals.filter(x=>x.total>0).map(x=><div key={x.cat||"__n"} title={`${x.cat||"Sem categoria"} — ${fmtBRL(x.total)}`} style={{flex:x.total,background:x.cat?(catColors[x.cat]||B.gray500):B.gray500}}/>)}
           </div>
@@ -16281,18 +16291,18 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
             <div onClick={()=>setLaneOpen(p=>({...p,[key]:!open}))} style={{display:"flex",alignItems:"center",gap:14,padding:"12px 16px",cursor:"pointer",background:`linear-gradient(90deg,${col}24,${col}00 60%)`,borderBottom:open?`1px solid ${B.gray700}`:"none",flexWrap:"wrap"}}>
               <span style={{width:4,height:34,borderRadius:99,background:col,flexShrink:0}}/>
               <div style={{flex:"1 1 160px",minWidth:0}}>
-                <div style={{fontSize:14,fontWeight:900}}>{cat||"Sem categoria"}</div>
-                <div style={{fontSize:11,color:B.gray400}}>{cd} de {ct.length} tarefa{ct.length!==1?"s":""}{ch>0?` · ${ch}${isFD?" un":" h"} lançadas`:""}{nl>0&&<span style={{color:B.amber,fontWeight:700}}> · {nl} sem tempo de M.O.</span>}</div>
+                <div style={{fontSize:14,fontWeight:600}}>{cat||"Sem categoria"}</div>
+                <div style={{fontSize:11,color:B.gray400}}>{cd} de {ct.length} tarefa{ct.length!==1?"s":""}{ch>0?` · ${ch}${isFD?" un":" h"} lançadas`:""}{nl>0&&<span style={{color:B.amber}}> · {nl} sem tempo de M.O.</span>}</div>
               </div>
               <div style={{width:140,flexShrink:0}}>
                 <div style={{height:6,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${ct.length?cd/ct.length*100:0}%`,height:"100%",background:col}}/></div>
                 <div style={{fontSize:10,color:B.gray400,marginTop:3,textAlign:"right"}}>{ct.length?Math.round(cd/ct.length*100):0}%</div>
               </div>
               {managerMode&&<div style={{textAlign:"right",minWidth:110}}>
-                <div style={{fontSize:15,fontWeight:900}}>{fmtBRL(total)}</div>
+                <div style={{fontSize:14,fontWeight:600}}>{fmtBRL(total)}</div>
                 <div style={{fontSize:10,color:B.gray400}}>{fmtBRL(sumT(ct.filter(t=>!t.done)))} a fazer</div>
               </div>}
-              <span style={{color:B.gray400,fontSize:11,width:12}}>{open?"▲":"▼"}</span>
+              <span style={{color:B.gray400,display:"inline-flex"}}>{open?<IChevU s={14}/>:<IChevD s={14}/>}</span>
             </div>
             {open&&<div>{ordered.map(renderRow)}</div>}
           </div>);

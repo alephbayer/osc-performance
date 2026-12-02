@@ -3,6 +3,18 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Página do carro: valores num quadro só (Total da OS em destaque; Pago e A receber numa linha menor; \"Executado\" só enquanto falta serviço)"
+      },
+      {
+        "type": "fix",
+        "text": "Página do carro: aviso de tarefas sem tempo de M.O. virou um selo ao lado da busca; Nova tarefa virou botão com ícone; \"OS completa\" foi para o topo"
+      },
+      {
+        "type": "fix",
+        "text": "Página do carro: títulos sem caixa-alta, fontes mais leves, setas em ícone e tarefas concluídas sem o nome riscado"
+      },
+      {
         "type": "feat",
         "text": "Página do carro: barra de ações fixa embaixo (Pronto/Reabrir, Entregar, Conferir, Fotos, Pausar/Retomar e, para gestor e administrativo, Conta e PDF)"
       },

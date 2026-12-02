@@ -4,6 +4,18 @@
     "changes": [
       {
         "type": "fix",
+        "text": "Financeiro: o lucro agora desconta as despesas do período, e o custo das peças usa o preço de compra (não o valor cobrado do cliente)"
+      },
+      {
+        "type": "fix",
+        "text": "Financeiro: peças de OS já fechada continuam no custo; tela e PDF usam a mesma conta"
+      },
+      {
+        "type": "feat",
+        "text": "Financeiro abre no mês atual, com botão para voltar a ele; PDF com receita, custo de peças, despesas, lucro e a lista das peças"
+      },
+      {
+        "type": "fix",
         "text": "PDF de OS fechada da Finishing (histórico do carro) com o visual da Finishing: cor roxa, \"OSC Finishing Division\" e número FD"
       },
       {

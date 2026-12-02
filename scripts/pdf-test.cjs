@@ -152,12 +152,19 @@ async function financeiro(){
  f=f.replace(/doc\.save\(([^;]*)\);/,'require("fs").writeFileSync(globalThis.__finOut,Buffer.from(doc.output("arraybuffer")));');
  if(typeof globalThis.fmtBRL!=="function") globalThis.fmtBRL=v=>"R$ "+Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
  eval('globalThis.generateFinancePDF='+f.replace('async function generateFinancePDF','async function'));
- const vehicles=[{id:"v1",model:"911 Carrera",plate:"EDU2J19",year:2015},{id:"v2",model:"Dodge Challenger SRT8",plate:"ABC1D23",year:2010}];
+ // conta única (finResult e auxiliares)
+ if(typeof globalThis.todayISO!=="function") globalThis.todayISO=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});
+ {const b=__app.slice(__app.indexOf('const finDay='),__app.indexOf('async function generateFinancePDF('));(0,eval)(b.replace(/^const (finDay|finMonthRange)=/gm,'globalThis.$1='));}
+ const vehicles=[{id:"v1",model:"911 Carrera",plate:"EDU2J19",year:2015,enteredAt:"2026-11-03T12:00:00Z"},{id:"v2",model:"Dodge Challenger SRT8",plate:"ABC1D23",year:2010,enteredAt:"2026-11-12T12:00:00Z"}];
  const internalTransfers=[
   {id:"t1",vehicle_id:"v1",os_number:17,division_from:"finishing",division_to:"performance",amount:6662.91,reason:"Peças da Finishing pagas pela Performance (automático)",date:"2026-11-20",auto:true,source_key:"auto-parts-fd:v1:17"},
   {id:"t2",vehicle_id:"v2",os_number:174,division_from:"performance",division_to:"finishing",amount:450,reason:"Polimento do carro da Performance",date:"2026-11-25",auto:false},
   {id:"t3",vehicle_id:null,os_number:null,division_from:"finishing",division_to:"performance",amount:130,reason:"",date:"2026-10-01",auto:false}];
- const base={from:"2026-11-01",to:"2026-11-30",payments:[{id:"p",vehicleId:"v1",division:"finishing",amount:1000,method:"pix",paidAt:"2026-11-10"}],expenses:[],internalTransfers,vehicles,clients:[],tasks:[],defaultRate:420,osHistory:[],adminRole:"owner",sales:[]};
+ const payments=[{id:"p",vehicleId:"v1",division:"finishing",amount:1000,method:"pix",paidAt:"2026-11-10"},{id:"p2",vehicleId:"v2",division:"performance",amount:8500,method:"pix",paidAt:"2026-11-14"},{id:"p3",vehicleId:null,saleId:"s1",division:"performance",amount:1200,method:"pix",paidAt:"2026-11-16",note:"Venda nº 12 · aporte"}];
+ const expenses=[{id:"e1",name:"Insumos: Lixa 320",amount:180.5,category:"insumos",division:"ambos",recurrent:false,date:"2026-11-05T12:00:00Z"},{id:"e2",name:"Aluguel",amount:6000,category:"aluguel",division:"performance",recurrent:true,date:"2026-10-01T12:00:00Z"},{id:"e3",name:"Insumos: Massa",amount:90,category:"insumos",division:"finishing",recurrent:false,date:"2026-11-08T12:00:00Z"}];
+ const tasks=[{id:"k1",vehicleId:"v2",division:"performance",label:"Freios",materials:[{name:"Pastilhas dianteiras",cost:420,qty:1,markup:50,freight:25},{name:"Disco",cost:900,qty:2,bought:false}]},{id:"k2",vehicleId:"v1",division:"finishing",label:"Grade",materials:[{name:"Grade americana",cost:3300,qty:1,markup:0,orderedAt:"2026-11-21T12:00:00Z"}]}];
+ const osHistory=[{vehicle_id:"v1",division:"performance",delivered_at:"2026-11-28T15:00:00Z",tasks_snapshot:[{label:"Revisão",materials:[{name:"Óleo 5W30",cost:60,qty:7,markup:50}]}]}];
+ const base={from:"2026-11-01",to:"2026-11-30",payments,expenses,internalTransfers,vehicles,clients:[],tasks,defaultRate:420,osHistory,adminRole:"owner",sales:[],stock:[]};
  globalThis.__finOut=out+"-perf.pdf"; await globalThis.generateFinancePDF({...base,finDiv:"performance"});
  globalThis.__finOut=out+"-fin.pdf"; await globalThis.generateFinancePDF({...base,finDiv:"finishing"});
  console.log("ok",out+"-perf.pdf",out+"-fin.pdf");

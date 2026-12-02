@@ -12997,7 +12997,76 @@ function InternalTransfersPanel({transfers=[],vehicles=[],clients=[],osHistory=[
 }
 
 // ─── Finance PDF ─────────────────────────────────────────────────────────────
-async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTransfers,vehicles,clients,tasks,defaultRate,osHistory,adminRole,sales=[]}) {
+// ─── Resultado do Financeiro: FONTE ÚNICA da aba e do PDF ───────────────────────
+// Receita = pagamentos do período (OS aberta e fechada, vendas, aportes, avulsos; "Crédito" negativo desconta).
+// Custo de peças = custo de COMPRA (não o preço cobrado) das peças das OSs abertas e fechadas (retrato do fechamento).
+//   Data: compra (orderedAt) > conclusão da tarefa > entrega da OS > entrada do carro > hoje. Peça cobrada de OS aberta
+//   conta como comprada; m.bought===false fica de fora. Peça do estoque: custo do item no estoque.
+// Custo de vendas = custo dos itens das vendas recebidas, na data do recebimento.
+// Despesas = lançadas no período; recorrentes contam 1x por mês. "Ambos" entra na Performance (quem paga as contas).
+// Ferramentas (Patrimônio) e acertos internos não entram. Reboque, combustível, frete avulso e importados: fora (ainda).
+const finDay=v=>{ if(!v) return ""; const t=String(v); return /^\d{4}-\d{2}-\d{2}$/.test(t)?t:(isNaN(new Date(t))?"":new Date(t).toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})); };
+const finMonthRange=()=>{ const s=todayISO(); const y=+s.slice(0,4),m=+s.slice(5,7); return {from:`${s.slice(0,7)}-01`,to:`${s.slice(0,7)}-${String(new Date(y,m,0).getDate()).padStart(2,"0")}`}; };
+function matPurchaseCost(m,stockById={}){
+  if(!m||m.bought===false) return 0;
+  const qty=Number(m.qty||1), freight=Number(m.freight||0);
+  const sid=m.stockItemId||m.quoteStockId;
+  if(m.fromStock||m.quoteStockId){
+    const si=sid?stockById[sid]:null;
+    const unit=si&&si.costPrice!=null&&Number(si.costPrice)>0?Number(si.costPrice):Number(m.cost||0); // sem custo no estoque: usa o valor gravado
+    return unit*qty+freight;
+  }
+  return Number(m.cost||0)*qty+freight;
+}
+function finResult({finDiv,from,to,payments=[],expenses=[],tasks=[],vehicles=[],osHistory=[],sales=[],stock=[]}){
+  const r2=n=>Math.round(n*100)/100;
+  const today=todayISO();
+  const inR=d=>{ if(!d) return false; if(from&&d<from) return false; if(to&&d>to) return false; return true; };
+  const divOf=x=>x||"performance";
+  // Receita
+  const pays=payments.filter(p=>divOf(p.division)===finDiv&&inR(finDay(p.paidAt)));
+  const revenue=r2(pays.reduce((s,p)=>s+Number(p.amount||0),0));
+  // Custo de peças
+  const stockById={}; stock.forEach(s=>{stockById[s.id]=s;});
+  const vById={}; vehicles.forEach(v=>{vById[v.id]=v;});
+  const partRows=[];
+  const addTask=(t,fallbackDay,src)=>{
+    (Array.isArray(t.materials)?t.materials:[]).forEach(m=>{
+      const c=matPurchaseCost(m,stockById); if(!c) return;
+      const d=finDay(m.orderedAt)||finDay(t.completedAt)||fallbackDay||today;
+      if(inR(d)) partRows.push({d,cost:c,name:m.name,taskLabel:t.label,vehicleId:t.vehicleId,src});
+    });
+  };
+  tasks.filter(t=>divOf(t.division)===finDiv).forEach(t=>{
+    const v=vById[t.vehicleId];
+    addTask(t,finDay(finDiv==="finishing"?(v?.enteredAtFinishing||v?.enteredAt):v?.enteredAt),"open");
+  });
+  osHistory.filter(h=>divOf(h.division)===finDiv&&Array.isArray(h.tasks_snapshot)).forEach(h=>{
+    h.tasks_snapshot.forEach(t=>addTask({...t,vehicleId:h.vehicle_id},finDay(h.delivered_at)||finDay(h.entered_at),"closed"));
+  });
+  const partsCost=r2(partRows.reduce((s,x)=>s+x.cost,0));
+  // Custo das vendas recebidas
+  const salesCost=r2(sales.filter(s=>divOf(s.division)===finDiv&&s.status!=="pending"&&inR(finDay(s.paid_at||s.sold_at)))
+    .reduce((a,s)=>a+(s.sale_items||[]).reduce((b,i)=>b+(i.cost!=null?Number(i.cost)*(Number(i.qty)||0):0),0),0));
+  // Despesas
+  const mFrom=(from||"").slice(0,7), mTo=(to||today).slice(0,7);
+  const expRows=[];
+  expenses.forEach(e=>{
+    const ed=(e.division==="ambos"||!e.division)?"performance":e.division;
+    if(ed!==finDiv) return;
+    const d=finDay(e.date||e.createdAt);
+    if(!e.recurrent){ if(inR(d)) expRows.push({e,d,amount:Number(e.amount||0)}); return; }
+    // recorrente: 1x por mês, do mês em que foi criada até o fim do período (ou o mês atual)
+    let ym=[d.slice(0,7),mFrom].filter(Boolean).sort().pop(); let n=0;
+    while(ym&&ym<=mTo&&ym<=today.slice(0,7)&&n<240){ expRows.push({e,d:`${ym}-01`,amount:Number(e.amount||0),recurrentMonth:ym}); n++;
+      const y=+ym.slice(0,4), mo=+ym.slice(5,7); ym=mo===12?`${y+1}-01`:`${y}-${String(mo+1).padStart(2,"0")}`; }
+  });
+  const expensesTotal=r2(expRows.reduce((s,x)=>s+x.amount,0));
+  const profit=r2(revenue-partsCost-salesCost-expensesTotal);
+  return {revenue,pays,partsCost,partRows,salesCost,expRows,expensesTotal,profit};
+}
+
+async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTransfers,vehicles,clients,tasks,defaultRate,osHistory,adminRole,sales=[],stock=[]}) {
   const jsPDF = await loadJsPDF();
   const doc = new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   const pageW=210, marginX=14, contentW=pageW-marginX*2;
@@ -13025,23 +13094,19 @@ async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTran
     return true;
   };
 
-  const divPayments=payments.filter(p=>(p.division||"performance")===finDiv&&inRange(p.paidAt)&&p.vehicleId); // OS payments only
-  // Vendas: entram pelos pagamentos ligados (sale_id) na data de cada aporte; vendas antigas sem vínculo entram pelo total
-  const salePays=payments.filter(p=>p.saleId&&(p.division||"performance")===finDiv&&inRange(p.paidAt));
-  const filteredSales=sales.filter(s=>(s.division||"performance")===finDiv&&s.status!=="pending"&&!payments.some(p=>p.saleId===s.id)&&inRange(s.paid_at||s.soldAt||s.sold_at));
-  const totalOSRevenue=divPayments.reduce((s,p)=>s+Number(p.amount),0);
-  const totalSalesRevenue=filteredSales.reduce((s,sale)=>s+Number(sale.total),0)+salePays.reduce((s,p)=>s+Number(p.amount),0);
-  const totalRevenue=totalOSRevenue+totalSalesRevenue;
-  const filteredExpenses=expenses.filter(e=>(e.division===finDiv||e.division==="ambos")&&(e.recurrent||inRange(e.date)));
-  const totalExpenses=filteredExpenses.reduce((s,e)=>s+Number(e.amount),0);
-
+  // Conta única com a aba (finResult)
+  const fs=finResult({finDiv,from,to,payments,expenses,tasks,vehicles,osHistory,sales,stock});
+  const divPayments=fs.pays.filter(p=>p.vehicleId);
+  const salePays=fs.pays.filter(p=>!p.vehicleId); // vendas, aportes e avulsos
+  const filteredExpenses=fs.expRows;
+  const totalRevenue=fs.revenue, totalExpenses=fs.expensesTotal;
   // Summary box
   doc.setDrawColor(220,220,220); doc.setLineWidth(0.3);
   doc.setFillColor(248,248,248); doc.rect(marginX,y,contentW,28,"FD");
   doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(...black);
-  const cols=[{label:"RECEITA TOTAL",val:totalRevenue,color:[22,163,74]},{label:"DESPESAS",val:totalExpenses,color:[220,38,38]},{label:"RESULTADO",val:totalRevenue-totalExpenses,color:totalRevenue-totalExpenses>=0?[22,163,74]:[220,38,38]}];
+  const cols=[{label:"RECEITA",val:totalRevenue,color:[22,163,74]},{label:"CUSTO DE PEÇAS",val:fs.partsCost+fs.salesCost,color:[220,38,38]},{label:"DESPESAS",val:totalExpenses,color:[220,38,38]},{label:"LUCRO",val:fs.profit,color:fs.profit>=0?[22,163,74]:[220,38,38]}];
   cols.forEach((c,i)=>{
-    const cx=marginX+5+i*(contentW/3);
+    const cx=marginX+4+i*(contentW/4);
     doc.setTextColor(...gray); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.text(c.label,cx,y+7);
     doc.setTextColor(...c.color); doc.setFont("helvetica","bold"); doc.setFontSize(13);
     doc.text(fmtBRL(c.val),cx,y+20);
@@ -13093,18 +13158,23 @@ async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTran
   // Expenses
   sectionHeader(`DESPESAS (${filteredExpenses.length})`);
   if(filteredExpenses.length===0){doc.setFont("helvetica","italic");doc.setFontSize(8);doc.setTextColor(...gray);doc.text("Nenhuma despesa no período",marginX+2,y);y+=8;}
-  else filteredExpenses.forEach(e=>row(e.description||"Despesa",Number(e.amount),e.date?new Date(e.date+"T12:00").toLocaleDateString("pt-BR"):"",[ 220,38,38]));
-  // Sales section
-  // filteredSales already computed above
-  if(filteredSales.length>0||salePays.length>0){
+  else filteredExpenses.forEach(x=>row(x.e.name||"Despesa",x.amount,x.recurrentMonth?`recorrente ${x.recurrentMonth.slice(5,7)}/${x.recurrentMonth.slice(0,4)}`:(x.d?new Date(x.d+"T12:00").toLocaleDateString("pt-BR"):""),[220,38,38]));
+  // Vendas, aportes e entradas avulsas (pagamentos sem OS)
+  if(salePays.length>0){
     y+=4;
-    sectionHeader(`VENDAS DIRETAS (${filteredSales.length+salePays.length})`);
+    sectionHeader(`VENDAS E OUTRAS ENTRADAS (${salePays.length})`);
     salePays.forEach(p=>row(p.note||"Venda",Number(p.amount),`${payMethodLabel(p.method)}${p.paidAt?` · ${payDate(p.paidAt).toLocaleDateString("pt-BR")}`:""}`,[22,163,74]));
-    filteredSales.forEach(s=>{
-      const label=(s.client_name?`${s.client_name} — `:"")+(s.description||s.note||"Venda");
-      const dateStr=s.soldAt||s.sold_at?new Date(s.soldAt||s.sold_at).toLocaleDateString("pt-BR"):"";
-      row(label,Number(s.total),`${payMethodLabel(s.method)}${dateStr?` · ${dateStr}`:""}`.trim(),[22,163,74]);
+  }
+  // Custo de peças (custo de compra)
+  if(fs.partsCost+fs.salesCost>0){
+    y+=4;
+    sectionHeader(`CUSTO DE PEÇAS (${fs.partRows.length})`);
+    [...fs.partRows].sort((a,b)=>a.d.localeCompare(b.d)).forEach(x=>{
+      const v=vehicles.find(z=>z.id===x.vehicleId);
+      const lbl=[x.name||"Peça",v?`${vehTitle(v)}${v.plate?` ${v.plate}`:""}`:""].filter(Boolean).join(" · ");
+      row(lbl.length>80?lbl.slice(0,79)+"…":lbl,x.cost,new Date(x.d+"T12:00").toLocaleDateString("pt-BR"),[220,38,38]);
     });
+    if(fs.salesCost>0) row("Custo dos itens vendidos",fs.salesCost,"",[220,38,38]);
   }
   y+=4;
 
@@ -13180,33 +13250,25 @@ function FinanceEntriesCard({payments=[],vehicles=[],clients=[]}){
   </div>);
 }
 
-function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expenses=[],onAddExpense,onUpdateExpense,onDeleteExpense,osHistory=[],internalTransfers=[],onAddTransfer,onDeleteTransfer,adminRole="",sales=[]}) {
+function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expenses=[],onAddExpense,onUpdateExpense,onDeleteExpense,osHistory=[],internalTransfers=[],onAddTransfer,onDeleteTransfer,adminRole="",sales=[],stock=[]}) {
   const [finDiv,setFinDiv]=useState("performance"); // "performance" | "finishing"
-  const [from,setFrom]=useState("");
-  const [to,setTo]=useState("");
+  // Abre no mês atual
+  const [from,setFrom]=useState(()=>finMonthRange().from);
+  const [to,setTo]=useState(()=>finMonthRange().to);
+  const isMonth=(()=>{const m=finMonthRange();return from===m.from&&to===m.to;})();
 
-  // Filter by division
-  const divTasks = tasks.filter(t=>(t.division||"performance")===finDiv);
-  const inRange=(dateStr)=>{
-    if(!dateStr) return true;
-    const d=dateStr.slice(0,10);
-    if(from&&d<from) return false;
-    if(to&&d>to) return false;
-    return true;
-  };
-  const divPayments = payments.filter(p=>(p.division||"performance")===finDiv&&!p.osHistoryId&&inRange(p.paidAt));
-  const divPaymentsHistory = payments.filter(p=>(p.division||"performance")===finDiv&&!!p.osHistoryId&&inRange(p.paidAt));
-  const allDivPayments = payments.filter(p=>(p.division||"performance")===finDiv&&inRange(p.paidAt));
-  const filteredExpenses = expenses.filter(e=>(e.division===finDiv||e.division==="ambos")&&(e.recurrent||inRange(e.date)));
+  // Conta única (mesma do PDF): receita, custo de peças, despesas e lucro do período
+  const fs=useMemo(()=>finResult({finDiv,from,to,payments,expenses,tasks,vehicles,osHistory,sales,stock}),[finDiv,from,to,payments,expenses,tasks,vehicles,osHistory,sales,stock]);
+  // Custo de peças de todo o histórico, por veículo (para o detalhamento, que também é de todo o histórico)
+  const costByVehicle=useMemo(()=>{const m={};finResult({finDiv,from:"",to:"",tasks,vehicles,osHistory,stock}).partRows.forEach(x=>{m[x.vehicleId]=(m[x.vehicleId]||0)+x.cost;});return m;},[finDiv,tasks,vehicles,osHistory,stock]);
+  const allDivPayments=fs.pays;
+  const filteredExpenses=useMemo(()=>{const seen=new Set();return fs.expRows.filter(x=>!seen.has(x.e.id)&&seen.add(x.e.id)).map(x=>x.e);},[fs]);
 
   // ALL payments (no date filter) — for balance/receivable calculations
   const allDivPaymentsGlobal = payments.filter(p=>(p.division||"performance")===finDiv);
 
   // Per-vehicle breakdown — uses global payments for correct balance
   const vehicleRows=vehicles.map(v=>{
-    // All tasks (done AND pending) for the OS value
-    const vtsAll=divTasks.filter(t=>t.vehicleId===v.id);
-    const vtsDone=vtsAll.filter(t=>t.done);
     // All payments ever for this vehicle/division (no date filter)
     const paidGlobal=Math.round(allDivPaymentsGlobal.filter(p=>p.vehicleId===v.id).reduce((s,p)=>s+Number(p.amount),0)*100)/100;
     // Value from historical OS (delivered — tasks deleted)
@@ -13218,23 +13280,20 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
     const activeTotal=finDiv==="finishing"?accO.finTotal:accO.perfTotal;
     const total=Math.round((activeTotal+historyTotal)*100)/100;
     if(total===0&&paidGlobal===0) return null;
-    const cost=vtsDone.reduce((s,t)=>s+taskCost(t,defaultRate).mat,0);
+    const cost=Math.round((costByVehicle[v.id]||0)*100)/100;
     const cli=clients.find(c=>c.id===v.clientId);
     const mech=employees.find(e=>e.id===v.employeeId);
     const balance=Math.round((total-paidGlobal)*100)/100;
     return {v,cli,mech,revenue:paidGlobal,cost,profit:paidGlobal-cost,total,paid:paidGlobal,balance};
   }).filter(Boolean);
 
-  // Summary totals — revenue uses date filter, receivable is always global
-  const totalRevenue=allDivPayments.reduce((s,p)=>s+Number(p.amount),0); // date-filtered
-  // Vendas de balcão: custo das peças vendidas (itens com custo gravado) entra no custo; venda a prazo entra no a receber
+  // Resumo do período; o a receber é sempre global
+  const totalRevenue=fs.revenue;
   const divSales=sales.filter(s=>(s.division||"performance")===finDiv);
-  const salesCost=divSales.filter(s=>s.status!=="pending"&&inRange(s.paid_at||s.sold_at)).reduce((a,s)=>a+(s.sale_items||[]).reduce((b,i)=>b+(i.cost!=null?Number(i.cost)*(Number(i.qty)||0):0),0),0);
   const salesPending=divSales.filter(s=>s.status==="pending").reduce((a,s)=>a+Math.max(0,Number(s.total||0)-payments.filter(p=>p.saleId===s.id).reduce((b,p)=>b+Number(p.amount),0)),0);
-  const totalCost=divTasks.filter(t=>t.done).reduce((s,t)=>s+taskCost(t,defaultRate).mat,0)+salesCost;
-  const totalProfit=totalRevenue-totalCost;
+  const totalCost=fs.partsCost+fs.salesCost;
+  const totalProfit=fs.profit;
   const totalReceivable=vehicleRows.reduce((s,r)=>s+Math.max(0,r.balance),0)+salesPending; // always global
-  const totalPaidAll=vehicleRows.reduce((s,r)=>s+r.paid,0);
 
   return (<div>
     {/* ── Acertos Internos — owner only, always visible ── */}
@@ -13260,7 +13319,7 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
     <div style={{marginBottom:18}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
         <div style={{fontSize:11,fontWeight:700,color:B.gray500,textTransform:"uppercase",letterSpacing:.8}}>Período</div>
-        <button onClick={()=>generateFinancePDF({finDiv,from,to,payments,expenses,internalTransfers,vehicles,clients,tasks,defaultRate,osHistory,adminRole,sales})}
+        <button onClick={()=>generateFinancePDF({finDiv,from,to,payments,expenses,internalTransfers,vehicles,clients,tasks,defaultRate,osHistory,adminRole,sales,stock})}
           style={{padding:"5px 10px",borderRadius:7,background:`${B.purple}22`,border:`1px solid ${B.purple}44`,color:B.purple,cursor:"pointer",fontSize:11,display:"flex",alignItems:"center",gap:4,fontWeight:700}}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Gerar PDF
@@ -13270,7 +13329,11 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
         <input type="date" value={from} onChange={e=>setFrom(e.target.value)} style={{flex:1,padding:"7px 10px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none",minWidth:0}}/>
         <span style={{color:B.gray500,fontSize:12,flexShrink:0}}>→</span>
         <input type="date" value={to} onChange={e=>setTo(e.target.value)} style={{flex:1,padding:"7px 10px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none",minWidth:0}}/>
-        {(from||to)&&<button onClick={()=>{setFrom("");setTo("");}} style={{padding:"7px 10px",borderRadius:8,background:B.gray700,border:`1px solid ${B.gray600}`,color:B.gray300,cursor:"pointer",fontSize:12,flexShrink:0}}><Ic n="x"/></button>}
+        {(from||to)&&<button onClick={()=>{setFrom("");setTo("");}} title="Todo o período" style={{padding:"7px 10px",borderRadius:8,background:B.gray700,border:`1px solid ${B.gray600}`,color:B.gray300,cursor:"pointer",fontSize:12,flexShrink:0}}><Ic n="x"/></button>}
+      </div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:6}}>
+        <span style={{fontSize:10.5,color:B.gray500}}>{isMonth?`Mês atual · ${monthLabel(from.slice(0,7))}`:(from||to)?"Período escolhido":"Todo o período"}</span>
+        {!isMonth&&<button onClick={()=>{const m=finMonthRange();setFrom(m.from);setTo(m.to);}} style={{padding:"3px 9px",borderRadius:7,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,cursor:"pointer",fontSize:10.5,fontFamily:"inherit"}}>Mês atual</button>}
       </div>
     </div>
 
@@ -13278,8 +13341,9 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:24}}>
       {[
         {label:"Receita (pagamentos)",value:totalRevenue,color:B.blue,bg:B.blueBg,icon:<IChart s={16} c={B.blue}/>},
-        {label:salesCost>0?"Custo (material e vendas)":"Custo (material)",value:totalCost,color:B.red,bg:`${B.red}18`,icon:<IBox s={16} c={B.red}/>},
-        {label:"Lucro",value:totalProfit,color:B.green,bg:B.greenBg,icon:<ITrendUp s={16} c={B.green}/>},
+        {label:"Custo de peças",value:totalCost,color:B.red,bg:`${B.red}18`,icon:<IBox s={16} c={B.red}/>},
+        {label:"Despesas",value:fs.expensesTotal,color:B.red,bg:`${B.red}18`,icon:<IBank s={16} c={B.red}/>},
+        {label:"Lucro",value:totalProfit,color:totalProfit>=0?B.green:B.red,bg:totalProfit>=0?B.greenBg:`${B.red}18`,icon:<ITrendUp s={16} c={totalProfit>=0?B.green:B.red}/>},
         {label:"A receber (saldo aberto)",value:totalReceivable,color:B.amber,bg:B.amberBg,icon:<IBank s={16} c={B.amber}/>},
       ].map(c=>(<div key={c.label} style={{background:c.bg,border:`1px solid ${c.color}44`,borderRadius:12,padding:"14px 16px"}}>
         <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:8}}>{c.icon}<span style={{fontSize:11,color:c.color,fontWeight:700}}>{c.label}</span></div>
@@ -13287,6 +13351,7 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
       </div>))}
     </div>
 
+    <div style={{fontSize:10.5,color:B.gray500,lineHeight:1.5,margin:"-14px 0 22px"}}>Lucro = receita − custo de compra das peças (OS abertas e fechadas) − despesas do período. Despesas de "ambos" entram na Performance. Ferramentas e acertos internos não entram. Reboque, combustível, frete avulso e importados ainda não entram no custo.</div>
     <FinanceEntriesCard payments={allDivPayments} vehicles={vehicles} clients={clients}/>
 
     {/* Per-vehicle table */}
@@ -14756,7 +14821,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.322";
+const APP_VERSION = "2026.12.02.323";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -22018,8 +22083,8 @@ function MainApp() {
           onDeleteClientCredit={async(id)=>{try{await db.deleteClientCredit(id);setClientCredits(p=>p.filter(c=>c.id!==id));toast_("Crédito removido");}catch(e){errToast(e);}}}
         />      </>}
       {tab==="finance"&&allowedTabs.includes("finance")&&<>
-        <TabHeader color={B.green} title="Financeiro" subtitle="Receita e lucro · Atualizado conforme OSs concluídas"/>
-        <FinanceTab tasks={tasks} vehicles={vehicles} clients={clients} employees={employees} payments={payments} defaultRate={defaultRate} expenses={expenses} osHistory={osHistory} internalTransfers={internalTransfers} adminRole={adminRole} sales={sales}
+        <TabHeader color={B.green} title="Financeiro" subtitle="Receita, custos e lucro do período"/>
+        <FinanceTab stock={stock} tasks={tasks} vehicles={vehicles} clients={clients} employees={employees} payments={payments} defaultRate={defaultRate} expenses={expenses} osHistory={osHistory} internalTransfers={internalTransfers} adminRole={adminRole} sales={sales}
           onAddTransfer={async t=>{try{const r=await db.addInternalTransfer(t);setInternalTransfers(p=>[r,...p]);toast_("Acerto registrado");}catch(e){errToast(e);}}}
           onDeleteTransfer={async id=>{try{await db.deleteInternalTransfer(id);setInternalTransfers(p=>p.filter(t=>t.id!==id));toast_("Acerto removido");}catch(e){errToast(e);}}}
           onAddExpense={async e=>{try{const r=await db.addExpense(e);setExpenses(p=>[...p,r]);toast_("Despesa adicionada");}catch(err){errToast(err);}}}

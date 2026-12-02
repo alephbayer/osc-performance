@@ -14958,7 +14958,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.336";
+const APP_VERSION = "2026.12.02.337";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21317,17 +21317,17 @@ function MainApp() {
     };
     // Prontos e conferidos, ainda não entregues (só gestor): lembrar de chamar o cliente e de marcar entregue
     const DashReady=()=>{
-      const rows=[]; let pendCheck=0;
+      const rows=[]; const pend=[];
       vehicles.forEach(v=>{
         [[false,v.enteredAt&&v.status==="ready"],[true,v.enteredAtFinishing&&v.statusFinishing==="ready"]].forEach(([fd,isReady])=>{
           if(!isReady) return;
-          if(!deliveryReady(v,tasks,fd)){pendCheck++;return;}
+          if(!deliveryReady(v,tasks,fd)){pend.push({v,fd});return;}
           const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
           const checkedAt=Object.values(dc).map(x=>x&&x.at).filter(Boolean).sort().pop()||null;
           rows.push({v,fd,checkedAt});
         });
       });
-      if(!rows.length&&!pendCheck) return null;
+      if(!rows.length&&!pend.length) return null;
       rows.sort((a,b)=>String(a.checkedAt||"").localeCompare(String(b.checkedAt||"")));
       const btn=(c)=>({padding:"6px 12px",borderRadius:8,background:"none",border:`1px solid ${c}66`,color:c,fontSize:11,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:5,whiteSpace:"nowrap"});
       return(<>
@@ -21364,7 +21364,21 @@ function MainApp() {
             </div>);
           })}
           {rows.length===0&&<div style={{padding:"12px 16px",fontSize:12,color:B.gray500,textAlign:"center"}}>Nenhum carro conferido esperando entrega</div>}
-          {pendCheck>0&&<div onClick={()=>goSection("oficina","clients")} style={{padding:"9px 16px",borderTop:`1px solid ${B.gray700}`,fontSize:11,color:B.amber,cursor:"pointer"}}>{pendCheck} pronto{pendCheck!==1?"s":""} ainda sem conferência de entrega</div>}
+          {pend.length>0&&<div style={{padding:"9px 16px 6px",borderTop:`1px solid ${B.gray700}`}}>
+            <div style={{fontSize:10,fontWeight:600,letterSpacing:".12em",textTransform:"uppercase",color:B.amber,marginBottom:4}}>Aguardando conferência · {pend.length}</div>
+            {pend.map(({v,fd})=>{
+              const l=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty&&(fd?t.division==="finishing":(t.division||"performance")==="performance"));
+              const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
+              const n=l.filter(t=>t.done&&dc[t.id]).length;
+              const os=fd?v.osNumberFinishing:v.osNumber;
+              return <div key={v.id+(fd?"f":"p")} onClick={()=>{try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} goSection("oficina",fd?"finishing":"clients");}}
+                style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",cursor:"pointer",fontSize:12}}>
+                <span style={{fontSize:9.5,fontWeight:600,letterSpacing:".12em",textTransform:"uppercase",color:fd?FD.primary:B.orange,whiteSpace:"nowrap"}}>{fd?"Finishing":"Performance"}{os?` · ${fd?fmtOSFD(os):fmtOS(os)}`:""}</span>
+                <span style={{flex:1,minWidth:0,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/></span>
+                <span style={{fontSize:11,color:B.amber,whiteSpace:"nowrap"}}>{n} de {l.length} conferido{l.length!==1?"s":""}</span>
+              </div>;
+            })}
+          </div>}
         </div>
       </>);
     };
@@ -22167,8 +22181,8 @@ function MainApp() {
           if(filtered.length===0&&finSearch) return (<div style={{textAlign:"center",padding:"32px 0",color:B.gray400,fontSize:13}}>Nenhum resultado para "<b style={{color:B.white}}>{finSearch}</b>"</div>);
           const finEmployees=employees.filter(e=>e.division==="finishing");
           const sortedFin=[...filtered].sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
-          return <div style={{display:"flex",flexDirection:"column",gap:8}}>
-            {sortedFin.map(v=><VehicleCard key={v.id} openPageOnMount={(adminRole==="owner"||adminRole==="admin")&&new URLSearchParams(window.location.search).get("carro")===v.id} defaultOpen={dashFocus===v.id} vehicle={v} tasks={tasks} employees={finEmployees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={adminRole==="owner"||adminRole==="admin"}
+          // Painel de conferência (igual à Performance): prontos sem conferência ficam no topo; conferidos vão para "Prontos para entrega"
+            const mkFin=v=><VehicleCard key={v.id} openPageOnMount={(adminRole==="owner"||adminRole==="admin")&&new URLSearchParams(window.location.search).get("carro")===v.id} defaultOpen={dashFocus===v.id} vehicle={v} tasks={tasks} employees={finEmployees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={adminRole==="owner"||adminRole==="admin"}
               onAddTask={addTask} onToggleTask={toggleT} onDeleteTask={delTask} onUpdateTask={updTask} onUpdateVehicle={updVeh} onDeleteVehicle={delVeh}
               onTransferMechanic={xferMech} onTransferOwner={xferOwn}
               onConsumeStock={consumeStock} onReturnStock={returnStock}
@@ -22183,7 +22197,31 @@ function MainApp() {
               onAddMechanic={addVehicleMechanic} onRemoveMechanic={removeVehicleMechanic} onSetStatus={setVehicleStatusFinishing}
               onDeliver={deliverVehicleFinishing} onDeliverFinishing={deliverVehicleFinishing}
               isOwner={adminRole==="owner"} division="finishing" canMarkReady={adminRole==="painter"}
-              onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder(p);setPurchaseOrders(prev=>[r,...prev]);db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vehTitle(vehicles.find(x=>x.id===p.vehicleId))||"Veículo"}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(err){errToast(err);}}} purchaseOrders={purchaseOrders} onPostTimeline={postTimeline}/>)}
+              onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder(p);setPurchaseOrders(prev=>[r,...prev]);db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vehTitle(vehicles.find(x=>x.id===p.vehicleId))||"Veículo"}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(err){errToast(err);}}} purchaseOrders={purchaseOrders} onPostTimeline={postTimeline}/>;
+          const readyF=v=>v.statusFinishing==="ready";
+          const waitF=sortedFin.filter(v=>readyF(v)&&!deliveryReady(v,tasks,true));
+          const doneF=sortedFin.filter(v=>readyF(v)&&deliveryReady(v,tasks,true));
+          const restF=sortedFin.filter(v=>!readyF(v));
+          const carroF=new URLSearchParams(window.location.search).get("carro");
+          const confF=v=>{
+            const l=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty&&t.division==="finishing");
+            const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
+            const n=l.filter(t=>t.done&&dc[t.id]).length;
+            const mechs=employees.filter(e=>(v.mechanicIds||[]).includes(e.id)&&e.division==="finishing").map(e=>e.name).join(", ");
+            return <div style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:B.gray400,margin:"0 4px 4px"}}>
+              <IWrench s={11} c={B.gray500}/><span style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{mechs||"Sem responsável"}</span>
+              <span style={{color:n===l.length?B.green:B.amber,fontWeight:600,whiteSpace:"nowrap"}}>{n} de {l.length} conferido{l.length!==1?"s":""}</span>
+            </div>;
+          };
+          return <div style={{display:"flex",flexDirection:"column",gap:8}}>
+            <FoldSection label="Aguardando conferência" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>} color={B.amber} count={waitF.length} defaultOpen={true} forceOpen={!!finSearch||waitF.some(v=>v.id===carroF)} style={{marginBottom:8}}>
+              <div style={{display:"flex",flexDirection:"column",gap:4}}>{waitF.map(v=><div key={v.id}>{confF(v)}{mkFin(v)}</div>)}</div>
+            </FoldSection>
+            <FoldSection label="Prontos para entrega" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22V4"/><path d="M4 4h13l-2.5 4L17 12H4"/></svg>} color={B.green} count={doneF.length} forceOpen={!!finSearch||doneF.some(v=>v.id===carroF)} style={{marginBottom:8}}>
+              <div style={{display:"flex",flexDirection:"column",gap:4}}>{doneF.map(v=><div key={v.id}>{confF(v)}{mkFin(v)}</div>)}</div>
+            </FoldSection>
+            {(waitF.length>0||doneF.length>0)&&restF.length>0&&<div style={{height:1,background:B.gray700,margin:"4px 0 6px"}}/>}
+            {restF.map(v=>mkFin(v))}
           </div>;
         })()}
       </>}

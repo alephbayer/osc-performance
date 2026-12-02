@@ -3,6 +3,14 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Finishing: seções \"Aguardando conferência\" (aberta, com responsável e quantos serviços já foram conferidos) e \"Prontos para entrega\" no topo da lista"
+      },
+      {
+        "type": "feat",
+        "text": "Início: os prontos ainda sem conferência aparecem um a um (divisão, OS, carro e quantos já foram conferidos); tocar abre o carro"
+      },
+      {
         "type": "fix",
         "text": "Seções \"Aguardando conferência\" e \"Prontos para entrega\" com o mesmo visual das demais seções da OS"
       },

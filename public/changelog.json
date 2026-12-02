@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "OS Performance: painel no topo com os carros aguardando conferência de todos os mecânicos (mecânico e quantos serviços já foram conferidos) e os prontos para entrega; carros já conferidos saem do card do mecânico"
+      },
+      {
+        "type": "feat",
         "text": "Início do gestor: \"Prontos para entrega\" lista os carros prontos e conferidos, com saldo, botão para chamar o cliente no WhatsApp e botão Entregar"
       },
       {

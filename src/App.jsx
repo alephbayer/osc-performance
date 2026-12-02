@@ -6384,6 +6384,20 @@ function PausedFold({count,children,style,forceOpen=false}){
     {open&&children}
   </>;
 }
+// Seção recolhível genérica (mesmo visual da de pausados)
+function FoldSection({label,icon,color,count,defaultOpen=false,forceOpen=false,children,style}){
+  const [open0,setOpen]=useState(defaultOpen);
+  const open=open0||forceOpen;
+  if(!count) return null;
+  return <>
+    <div onClick={e=>{e.stopPropagation();setOpen(o=>!o);}} style={{display:"flex",alignItems:"center",gap:8,margin:"18px 2px 10px",color,cursor:"pointer",userSelect:"none",...style}}>
+      <span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase",display:"flex",alignItems:"center",gap:5}}>{icon}{label} · {count}</span>
+      <div style={{flex:1,height:1,background:`${color}33`}}/>
+      {open?<IChevU s={13} c={color}/>:<IChevD s={13} c={color}/>}
+    </div>
+    {open&&children}
+  </>;
+}
 // Faixa do carro em trabalho no cabeçalho do mecânico quando o card dele está fechado
 function WorkBanner({v,tasks=[],division="performance",onClick}){
   if(!v) return null;
@@ -9007,7 +9021,7 @@ function PurchaseForm({stockId,onConfirm,onCancel,suppliers=[]}) {
 function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaultRate,company,
   addTask,toggleT,delTask,updTask,updVeh,delVeh,xferMech,xferOwn,consumeStock,returnStock,
   payments,addPayment,deletePayment,updatePayment,addVehicleMechanic,removeVehicleMechanic,setVehicleStatus,deliverVehicle,deliverVehicleFinishing,adminRole,searching=false,division="performance",
-  purchaseOrders=[],onAddPurchaseOrder,onOpenOS=null,onCreateAppointment=null,onPostTimeline=null}) {
+  purchaseOrders=[],onAddPurchaseOrder,onOpenOS=null,onCreateAppointment=null,onPostTimeline=null,header=null}) {
   const [collapsed,setCollapsed]=useState(()=>{
     const init={};
     const carro=new URLSearchParams(window.location.search).get("carro");
@@ -9017,8 +9031,47 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
   const [collapsedDone,setCollapsedDone]=useState({});
   const toggle=key=>setCollapsed(p=>({...p,[key]:!p[key]}));
   const toggleDone=key=>setCollapsedDone(p=>({...p,[key]:!p[key]}));
+  const carroQ=new URLSearchParams(window.location.search).get("carro");
+  const fdv=(division||"performance")==="finishing";
+  const mkCard=(v,emp,openOk=true)=><VehicleCard key={v.id} openPageOnMount={openOk&&carroQ===v.id} vehicle={v} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={true}
+    onAddTask={addTask} onToggleTask={toggleT} onDeleteTask={delTask} onUpdateTask={updTask} onUpdateVehicle={updVeh} onDeleteVehicle={delVeh}
+    onTransferMechanic={xferMech} onTransferOwner={xferOwn} onConsumeStock={consumeStock} onReturnStock={returnStock}
+    payments={payments} onAddPayment={addPayment} onDeletePayment={deletePayment} onUpdatePayment={updatePayment} company={company}
+    onCreateAppointment={onCreateAppointment} onPostTimeline={onPostTimeline}
+    onAddMechanic={addVehicleMechanic} onRemoveMechanic={removeVehicleMechanic} onSetStatus={setVehicleStatus}
+    onDeliver={deliverVehicle} onDeliverFinishing={deliverVehicleFinishing} isOwner={adminRole==="owner"}
+    division={division||"performance"} onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} onOpenOS={onOpenOS} workEmp={emp||null}/>;
+  // Painel de conferência: carros prontos de todos os mecânicos num lugar só
+  const allVs=[]; groups.forEach(({vehicles:gv})=>(gv||[]).forEach(v=>{ if(!allVs.some(x=>x.id===v.id)) allVs.push(v); }));
+  const isReadyV=v=>(fdv?v.statusFinishing:v.status)==="ready";
+  const isConfV=v=>isReadyV(v)&&deliveryReady(v,tasks,fdv);
+  const waitConf=allVs.filter(v=>isReadyV(v)&&!deliveryReady(v,tasks,fdv));
+  const readyDeliver=allVs.filter(isConfV);
+  const confLine=v=>{
+    const l=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty&&(fdv?t.division==="finishing":(t.division||"performance")==="performance"));
+    const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
+    const n=l.filter(t=>t.done&&dc[t.id]).length;
+    const mechs=employees.filter(e=>(v.mechanicIds||[]).includes(e.id)&&(fdv?e.division==="finishing":e.division!=="finishing")).map(e=>e.name).join(", ");
+    return <div style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:B.gray400,margin:"0 4px 4px"}}>
+      <IWrench s={11} c={B.gray500}/><span style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{mechs||"Sem mecânico"}</span>
+      <span style={{color:n===l.length?B.green:B.amber,fontWeight:600,whiteSpace:"nowrap"}}>{n} de {l.length} conferido{l.length!==1?"s":""}</span>
+    </div>;
+  };
+  const inConf=(vs)=>!!carroQ&&vs.some(v=>v.id===carroQ);
   return (<div style={{display:"flex",flexDirection:"column",gap:16}}>
-    {groups.map(({emp,vehicles:gVs})=>{
+    {(waitConf.length>0||readyDeliver.length>0)&&<div>
+      <FoldSection label="Aguardando conferência" icon={<Ic n="list"/>} color={B.amber} count={waitConf.length} defaultOpen={true} forceOpen={searching||inConf(waitConf)} style={{marginTop:4}}>
+        <div style={{display:"flex",flexDirection:"column",gap:4}}>{waitConf.map(v=><div key={v.id}>{confLine(v)}{mkCard(v,null)}</div>)}</div>
+      </FoldSection>
+      <FoldSection label="Prontos para entrega" icon={<Ic n="done"/>} color={B.green} count={readyDeliver.length} forceOpen={searching||inConf(readyDeliver)}>
+        <div style={{display:"flex",flexDirection:"column",gap:4}}>{readyDeliver.map(v=><div key={v.id}>{confLine(v)}{mkCard(v,null)}</div>)}</div>
+      </FoldSection>
+    </div>}
+    {header}
+    {groups.map(({emp,vehicles:gVs0})=>{
+      // Prontos e já conferidos saem do card do mecânico (ficam em "Prontos para entrega")
+      const gVs=(gVs0||[]).filter(v=>!isConfV(v));
+      if(!gVs.length) return null;
       const key=emp?.id||"__none__";
       const carroParam0=new URLSearchParams(window.location.search).get("carro");
       const sorted=sortVehicles(gVs);
@@ -9037,14 +9090,7 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
       const doneTasks=tasks.filter(t=>gVs.find(v=>v.id===t.vehicleId)&&t.done).length;
       const totalTasks=tasks.filter(t=>gVs.find(v=>v.id===t.vehicleId)).length;
       const carroParam=new URLSearchParams(window.location.search).get("carro");
-      const mkVC=(v)=><VehicleCard key={v.id} openPageOnMount={carroParam===v.id} vehicle={v} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={true}
-        onAddTask={addTask} onToggleTask={toggleT} onDeleteTask={delTask} onUpdateTask={updTask} onUpdateVehicle={updVeh} onDeleteVehicle={delVeh}
-        onTransferMechanic={xferMech} onTransferOwner={xferOwn} onConsumeStock={consumeStock} onReturnStock={returnStock}
-        payments={payments} onAddPayment={addPayment} onDeletePayment={deletePayment} onUpdatePayment={updatePayment} company={company}
-        onCreateAppointment={onCreateAppointment} onPostTimeline={onPostTimeline}
-        onAddMechanic={addVehicleMechanic} onRemoveMechanic={removeVehicleMechanic} onSetStatus={setVehicleStatus}
-        onDeliver={deliverVehicle} onDeliverFinishing={deliverVehicleFinishing} isOwner={adminRole==="owner"}
-        division={division||"performance"} onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} onOpenOS={onOpenOS} workEmp={emp||null}/>;
+      const mkVC=(v)=>mkCard(v,emp,!isReadyV(v)); // prontos abrem pelo painel de conferência
       return (<div key={key} style={{background:B.gray800,borderRadius:14,border:`1px solid ${B.gray700}`,overflow:"hidden"}}>
         <div onClick={()=>toggle(key)} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",cursor:"pointer",background:B.gray900,borderRadius:`14px 14px 0 0`,userSelect:"none"}}>
           <div style={{width:36,height:36,borderRadius:9,background:emp?`${B.orange}22`:B.gray700,border:`1px solid ${emp?B.orange+"44":B.gray600}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
@@ -14905,7 +14951,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.334";
+const APP_VERSION = "2026.12.02.335";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -22042,14 +22088,14 @@ function MainApp() {
             </div>);
           })()}
 
-          {/* ── Veículos em Serviço ── */}
-          {(()=>{
+          {/* ── Veículos em Serviço (cabeçalho vai para dentro do OsGroupedView, abaixo do painel de conferência) ── */}
+          {activeVehicles.length>0&&<OsGroupedView header={(()=>{
             const inService=activeVehicles.filter(v=>{
               const vts=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance"&&!t.warranty);
               return vts.length===0||!vts.every(t=>t.done);
             });
             if(!inService.length) return null;
-            return(<div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+            return(<div style={{display:"flex",alignItems:"center",gap:10,marginBottom:0}}>
               <div style={{flex:1,height:1,background:`linear-gradient(90deg,${B.orange}44,transparent)`}}/>
               <div style={{display:"flex",alignItems:"center",gap:8,padding:"6px 16px",borderRadius:99,background:`linear-gradient(135deg,${B.orange}18,${B.amber}12)`,border:`1px solid ${B.orange}44`}}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={B.orange} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
@@ -22058,9 +22104,7 @@ function MainApp() {
               </div>
               <div style={{flex:1,height:1,background:`linear-gradient(270deg,${B.orange}44,transparent)`}}/>
             </div>);
-          })()}
-
-          {activeVehicles.length>0&&<OsGroupedView groups={groups} sortVehicles={sortVehicles}
+          })()} groups={groups} sortVehicles={sortVehicles}
             tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} company={company}
             addTask={addTask} toggleT={toggleT} delTask={delTask} updTask={updTask} updVeh={updVeh} delVeh={delVeh}
             xferMech={xferMech} xferOwn={xferOwn} consumeStock={consumeStock} returnStock={returnStock}

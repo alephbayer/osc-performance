@@ -14905,7 +14905,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.332";
+const APP_VERSION = "2026.12.02.333";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21425,6 +21425,7 @@ function MainApp() {
     if(adminRole==="admin"){
       return(<div>
         <DashHeader role={adminRole}/>
+        <DashWorking div="all"/>
         <SL2 label="Atenção necessária"/>
         {AlertsBlock()}
         <SL2 label="Operação atual"/>
@@ -21434,7 +21435,6 @@ function MainApp() {
           <DashCard color={B.blue} icon={iconPeople} label="Clientes ativos" value={clients.length} onClick={()=>goSection("oficina","clientsMonitor")}/>
           <DashCard color={B.purple} icon={iconBox} label="Itens estoque" value={stock.length} onClick={()=>goSection("gestao","stock")}/>
         </div>
-        <DashWorking div="all"/>
       </div>);
     }
 
@@ -21474,6 +21474,7 @@ function MainApp() {
         </div>
       </div>
 
+      <DashWorking div="all"/>
       <SL2 label="Atenção necessária"/>
       {AlertsBlock()}
 
@@ -21483,7 +21484,6 @@ function MainApp() {
         <DashCard color={FD.primary} icon={iconWrench} label="OSs ativas" value={finishingVehicleCount} sub="Finishing Div." onClick={()=>goSection("oficina","finishing")}/>
       </div>
 
-      <DashWorking div="all"/>
       <SL2 label="A receber"/>
       <ReceivablesPanel vehicles={vehicles} tasks={tasks} payments={payments} osHistory={osHistory} clients={clients} clientCredits={clientCredits} defaultRate={defaultRate} hide={hideRevenue} sales={sales}/>
 

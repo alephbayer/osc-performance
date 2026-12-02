@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Início: \"Em trabalho\" aparece acima de \"Atenção necessária\""
+      },
+      {
+        "type": "feat",
         "text": "Tocar num mecânico do \"Em trabalho\" no Início abre o carro: página do carro para gestor e administrativo; card aberto na aba da divisão para os chefes"
       },
       {

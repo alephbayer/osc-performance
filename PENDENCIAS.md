@@ -293,9 +293,9 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 
 ## Financeiro (2026-12-02)
 - Mapa em `side-session-notes/.../financeiro-mapa.md` (fora do repo)
-- [x] v2026.12.02.323: conta única `finResult` (aba e PDF). Lucro = receita (pagamentos do período) − custo de COMPRA das peças (OS abertas e retrato das fechadas; antes usava o preço cobrado e só tarefas concluídas que ainda existiam) − custo das vendas − despesas (antes a tela não descontava). Data da peça: compra (`orderedAt`) > conclusão da tarefa > entrega da OS > entrada do carro. Peça do estoque pelo custo do estoque; `bought:false` fora. Recorrente conta 1x por mês. Despesa "ambos" entra só na Performance (decisão minha, confirmar). Abre no mês atual. PDF com 4 totais e lista de peças; nome da despesa corrigido. Testado: casos de borda (função isolada) e PDF de teste (`financeiro`). Não testado no app ao vivo
+- [x] v2026.12.02.323: conta única `finResult` (aba e PDF). Lucro = receita (pagamentos do período) − custo de COMPRA das peças (OS abertas e retrato das fechadas; antes usava o preço cobrado e só tarefas concluídas que ainda existiam) − custo das vendas − despesas (antes a tela não descontava). Data da peça: compra (`orderedAt`) > conclusão da tarefa > entrega da OS > entrada do carro. Peça do estoque pelo custo do estoque; `bought:false` fora. Recorrente conta 1x por mês. Despesa "ambos" entra só na Performance (confirmado pelo Aleph em 2026-12-02). Abre no mês atual. PDF com 4 totais e lista de peças; nome da despesa corrigido. Testado: casos de borda (função isolada) e PDF de teste (`financeiro`). Não testado no app ao vivo
 - Referência pela regra nova (SQL, nov/2026, Performance): custo de peças R$ 61.597,80 (o preço cobrado dava R$ 116.464)
-- [ ] **Aleph:** abrir o Financeiro e conferir novembro/dezembro; dizer se "ambos" fica na Performance ou divide
+- [ ] **Aleph:** abrir o Financeiro e conferir novembro/dezembro
 - [ ] Ainda fora do custo: reboque, combustível, frete avulso e importados (repassados ao cliente, entram na receita)
 - [ ] Sem salário, aluguel ou serviços lançados: o lucro fica acima do real até lançar
 - [ ] Menores: categoria "materiais" (Mat. Sortido) fora de `EXPENSE_CATS`; investimento comprado vira despesa "outros" (ferramenta deveria ir para Patrimônio)

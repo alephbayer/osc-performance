@@ -15002,7 +15002,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.342";
+const APP_VERSION = "2026.12.02.343";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19995,7 +19995,13 @@ function MainApp() {
         if(eventType==="DELETE") setTsk(p=>p.filter(t=>t.id!==id));
       }
       if(table==="vehicles"){
-        if(eventType==="INSERT") setVeh(p=>[...p.filter(v=>v.id!==rec.id), db._mapVehicle(rec)]);
+        // INSERT chega pelo realtime às vezes depois de a OS já ter sido aberta na tela: mantém os mecânicos locais
+        // (o registro do carro não traz vehicle_mechanics; sem isso o mecânico escolhido "sumia" do carro novo)
+        if(eventType==="INSERT") setVeh(p=>{
+          const cur=p.find(v=>v.id===rec.id); const mapped=db._mapVehicle(rec);
+          if(cur) return p.map(v=>v.id===rec.id?{...cur,...mapped,mechanicIds:cur.mechanicIds||[]}:v);
+          return [...p,{...mapped,mechanicIds:rec.employee_id?[rec.employee_id]:[]}];
+        });
         if(eventType==="UPDATE") setVeh(p=>p.map(v=>{
           if(v.id!==id) return v;
           const mapped=db._mapVehicle(rec);

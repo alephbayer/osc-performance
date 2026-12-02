@@ -616,7 +616,8 @@ export const db = {
 
   // Vehicle mechanics (multi-mechanic)
   async addVehicleMechanic(vehicleId, employeeId) {
-    const { error } = await supabase.from("vehicle_mechanics").insert({ vehicle_id: vehicleId, employee_id: employeeId });
+    // Já vinculado (ex.: a abertura da OS gravou) não é erro
+    const { error } = await supabase.from("vehicle_mechanics").upsert({ vehicle_id: vehicleId, employee_id: employeeId }, { onConflict: "vehicle_id,employee_id", ignoreDuplicates: true });
     if (error) throw error;
   },
   async removeVehicleMechanic(vehicleId, employeeId) {

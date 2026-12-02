@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "Nova OS com carro novo: o mecânico escolhido não some mais do carro; incluir um mecânico que já está no carro não dá mais erro"
+      },
+      {
+        "type": "fix",
         "text": "Página do carro: Voltar, OS completa e Copiar link numa linha acima do cabeçalho; situação do carro (Pronto, Pausado, Em trabalho...) em destaque, com conferência e urgente ao lado"
       },
       {

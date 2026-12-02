@@ -169,7 +169,7 @@ async function entrega(){
  const emps=[{id:"e1",name:"Pedro Vitoriano"},{id:"e2",name:"Bruno Teixeira"}];
  const vehicle={id:"v",model:"Dodge Challenger SRT8",plate:"EDU2J19",year:2010,color:"Amarelo",osNumber:174,osNumberFinishing:31,enteredAt:"2026-11-01",enteredAtFinishing:"2026-11-05",mechanicIds:["e1","e2"]};
  const tasks=[{id:"t1",label:"Pintura de capô",category:"Pintura",done:true},{id:"t2",label:"Polimento técnico",category:"Acabamento / Finalização",done:true}];
- const dc={t1:{by:"Gestor",at:"2026-12-02T10:00:00Z"},t2:{by:"Gestor",at:"2026-12-02T10:05:00Z"}};
+ const dc={t1:{by:"Gestor",at:"2026-12-02T10:00:00Z"},t2:{by:"Pedro Vitoriano",at:"2026-12-02T10:05:00Z"}};
  for(const [isFD,suf] of [[false,"perf"],[true,"fin"]]){
   const info=globalThis.buildDeliveryInfo({vehicle,tasks,deliveryCheck:dc,client:{name:"Cliente Teste"},employees:emps,company:{name:"OSC Group"},isFD,deliveredAt:"2026-12-02T12:00:00Z"});
   const r=await globalThis.generateDeliveryCheckPDF(info);

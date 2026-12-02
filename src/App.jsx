@@ -1807,7 +1807,9 @@ async function generateDeliveryCheckPDF(info, opts={}) {
   y+=40;
 
   // Summary
-  const checkers={}; list.forEach(t=>{const c=dc[t.id]; if(c) checkers[c.by||"—"]=(checkers[c.by||"—"]||0)+1;});
+  // Finishing: operação de equipe — quem conferiu pelo portal aparece como "Equipe" (Gestor/Admin ficam)
+  const byOf=c=>{const b=c.by||"—"; return info.isFD&&b!=="—"&&b!=="Gestor"&&b!=="Admin"?"Equipe":b;};
+  const checkers={}; list.forEach(t=>{const c=dc[t.id]; if(c) checkers[byOf(c)]=(checkers[byOf(c)]||0)+1;});
   const ats=Object.values(dc).map(c=>c&&c.at).filter(Boolean).sort();
   const stCol=complete?green:amber;
   doc.setDrawColor(...stCol); doc.setLineWidth(0.6); doc.roundedRect(mx,y,pageW-mx*2,30,2,2,"S");
@@ -1859,7 +1861,7 @@ async function generateDeliveryCheckPDF(info, opts={}) {
       if(ml.length){ doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(...gray); doc.text(ml,xLbl,yy+3.6); yy+=ml.length*3.4+0.2; }
       if(!t.done){ doc.setFont("helvetica","bold"); doc.setFontSize(7.5); doc.setTextColor(...amber); doc.text("AINDA EM ABERTO NA OS",xLbl,yy+3.8); }
       doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...black);
-      if(c){ doc.text(doc.splitTextToSize(String(c.by||"—"),32)[0],xBy,y+3.8); doc.setTextColor(...gray); doc.setFontSize(8); doc.text(fmtDT(c.at),xAt,y+3.8); }
+      if(c){ doc.text(doc.splitTextToSize(String(byOf(c)),32)[0],xBy,y+3.8); doc.setTextColor(...gray); doc.setFontSize(8); doc.text(fmtDT(c.at),xAt,y+3.8); }
       else { doc.setTextColor(...gray); doc.text("não conferido",xBy,y+3.8); }
       y+=h;
       doc.setDrawColor(225,225,225); doc.setLineWidth(0.2); doc.line(mx,y-1.2,pageW-mx,y-1.2);
@@ -14736,7 +14738,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.318";
+const APP_VERSION = "2026.12.02.319";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

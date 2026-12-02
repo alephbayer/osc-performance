@@ -4,6 +4,26 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Página do carro: barra de ações fixa embaixo (Pronto/Reabrir, Entregar, Conferir, Fotos, Pausar/Retomar e, para gestor e administrativo, Conta e PDF)"
+      },
+      {
+        "type": "feat",
+        "text": "Página do carro: situação no topo (em serviço, em trabalho com o mecânico, pausado, em teste, pronto e conferência), mecânicos, cliente e há quantos dias a OS está aberta"
+      },
+      {
+        "type": "feat",
+        "text": "Página do carro: concluir ou reabrir a tarefa tocando no círculo, sem abrir a tarefa"
+      },
+      {
+        "type": "feat",
+        "text": "Página do carro também para os chefes, sem valores"
+      },
+      {
+        "type": "fix",
+        "text": "Página do carro com três modos (Tarefas, Categorias e Linha do tempo); \"OS completa\" virou um link discreto"
+      },
+      {
+        "type": "feat",
         "text": "Finishing: seções \"Aguardando conferência\" (aberta, com responsável e quantos serviços já foram conferidos) e \"Prontos para entrega\" no topo da lista"
       },
       {

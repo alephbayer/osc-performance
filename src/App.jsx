@@ -6560,16 +6560,85 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
     ?<TaskItemManager key={t.id} task={t} defaultRate={defaultRate} stock={stock} employees={employees} onToggle={onToggleTask} onDelete={onDeleteTask} onUpdate={onUpdateTask} onConsumeStock={onConsumeStock} onReturnStock={onReturnStock} isFD={isFD} purchaseOrders={purchaseOrders} onOrderPart={orderPart} allTasks={tasks} reservedParts={(vehicle.partsList||[]).map((p,i)=>({...p,_idx:i}))} currentEmployee={employees.find(e=>e.id===vehicle.mechanicIds?.[0])||null}/>
     :<TaskItemMechanic key={t.id} task={t} employees={employees} onToggle={onToggleTask} onDelete={onDeleteTask} onUpdate={onUpdateTask} currentEmployee={currentMechanic}/>;
   const isWork=!!workEmp&&workEmp.working_vehicle_id===vehicle.id;
+  // Página do carro: situação no topo e barra de ações (mesmas regras dos botões do card)
+  const curSt=isFD?(vehicle.statusFinishing||"active"):(vehicle.status||"active");
+  const osOpenV=isFD?!!vehicle.enteredAtFinishing:!!vehicle.enteredAt;
+  const delivDoneV=isFD?!!vehicle.deliveredAtFinishing:!!vehicle.deliveredAt;
+  const hasEstimV=vts.some(t=>(t.materials||[]).some(m=>m.estimated));
+  const dcMapV=(vehicle.deliveryCheck&&typeof vehicle.deliveryCheck==="object")?vehicle.deliveryCheck:{};
+  const dcDoneV=vts.filter(x=>!x.warranty&&x.done), dcOkV=dcDoneV.filter(x=>dcMapV[x.id]).length;
+  const workByV=employees.find(e=>e.working_vehicle_id===vehicle.id&&(isFD?e.division==="finishing":e.division!=="finishing"));
+  const billV=vts.filter(t=>!t.warranty);
+  const enteredV=isFD?vehicle.enteredAtFinishing:vehicle.enteredAt;
+  const daysV=enteredV?Math.max(0,Math.floor((Date.now()-new Date(enteredV).getTime())/86400000)):null;
+  const pageInfo={
+    status:curSt==="ready"?{label:delivDoneV?"Entregue":"Pronto",c:B.blue}
+      :curSt==="paused"?{label:"Pausado",c:B.amber}
+      :workByV?{label:`Em trabalho · ${workByV.name}`,c:B.orange}
+      :billV.length>0&&billV.every(t=>t.done)?{label:isFD?"Serviços concluídos":"Em teste",c:B.green}
+      :{label:"Em serviço",c:B.gray300},
+    check:curSt==="ready"&&dcDoneV.length?`Conferência ${dcOkV} de ${dcDoneV.length}`:null,
+    mechs:isFD?"":mechs.filter(e=>e.division!=="finishing"&&e.id!==workByV?.id).map(e=>e.name).join(", "),
+    client:cli?.name||"",
+    days:daysV==null?null:daysV===0?"aberta hoje":`aberta há ${daysV} dia${daysV!==1?"s":""}`,
+    urgent:!!vehicle.urgent,
+  };
+  const pageActions=[
+    (managerMode||canMarkReady)&&onSetStatus&&osOpenV&&(curSt==="ready"
+      ?(!delivDoneV&&{k:"reopen",label:"Reabrir",icon:<IUndo s={17}/>,c:B.orange,onClick:()=>onSetStatus(vehicle.id,"active")})
+      :{k:"ready",label:hasEstimV?"Estimados":"Pronto",icon:hasEstimV?<IWarning s={17}/>:<ICheck s={17} c="currentColor"/>,c:hasEstimV?B.amber:B.blue,onClick:()=>{
+        if(hasEstimV){alert(managerMode?"Há materiais estimados. Confirme antes de marcar como pronto.":"Há materiais estimados. Peça ao administrativo para confirmar antes de marcar como pronto.");return;}
+        if(window.confirm("Marcar o carro como pronto?")) onSetStatus(vehicle.id,"ready");}}),
+    isOwner&&curSt==="ready"&&!delivDoneV&&(isFD?onDeliverFinishing:onDeliver)&&{k:"deliver",label:isFD?"Encerrar":"Entregar",icon:<ICar2 s={17}/>,c:B.green,disabled:!delivReady,title:delivReady?"":"Conclua a conferência de entrega",onClick:()=>setConfirmDeliver(true)},
+    {k:"check",label:"Conferir",badge:dcDoneV.length?`${dcOkV}/${dcDoneV.length}`:null,icon:<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>,c:B.green,onClick:()=>setShowDelivCheck(true)},
+    onUpdateVehicle&&{k:"photos",label:"Fotos",badge:photos.length||null,icon:<IPhoto s={17}/>,c:B.purple,photos:true},
+    onSetStatus&&osOpenV&&curSt!=="ready"&&curSt!=="delivered"&&(curSt==="paused"
+      ?{k:"resume",label:"Retomar",icon:<IPlay s={17}/>,c:B.green,onClick:()=>onSetStatus(vehicle.id,"active")}
+      :{k:"pause",label:"Pausar",icon:<IPause s={17}/>,c:B.gray300,onClick:()=>onSetStatus(vehicle.id,"paused")}),
+    managerMode&&{k:"account",label:"Conta",icon:<IBank s={17}/>,c:B.green,onClick:()=>setSA(true)},
+    managerMode&&{k:"pdf",label:pdfLoading?"Gerando":"PDF",icon:<IFileText s={17}/>,c:B.amber,disabled:pdfLoading,onClick:doPDF},
+  ].filter(Boolean);
+  // Com a página aberta (z-index 9000), modais do card precisam ficar por cima dela
+  const onTop=n=>showPage&&n?createPortal(<div style={{position:"relative",zIndex:9600}}>{n}</div>,document.body):n;
+  const photosBody=(<>
+        <div style={{fontSize:11,color:isFD?FD.primary:B.purple,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:.5}}>Fotos da OS — visíveis ao cliente</div>
+        <PhotoGallery
+          photos={photos}
+          tasks={vts}
+          onAdd={url=>{
+            const norm=photos.map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
+            onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:[...norm,{url,taskId:null,caption:""}]});
+          }}
+          onAddMany={urls=>{
+            const norm=photos.map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
+            const newPhotos=[...norm,...urls.map(url=>({url,taskId:null,caption:""}))];
+            onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:newPhotos});
+          }}
+          onRemove={i=>{
+            const norm=photos.map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
+            onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:norm.filter((_,j)=>j!==i)});
+          }}
+          onUpdate={updated=>onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:updated})}/>
+        <div style={{marginTop:10,borderTop:`1px solid ${B.gray700}`,paddingTop:10}}>
+          <div style={{fontSize:11,color:B.orange,fontWeight:600,marginBottom:4,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Foto de identificação</div>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            {vehicle.photo?<img src={vehicle.photo} alt="" style={{width:80,height:60,objectFit:"cover",borderRadius:8,border:`1px solid ${B.gray600}`}}/>:null}
+            <UploadBtn onFile={src=>onUpdateVehicle(vehicle.id,{photo:src})} folder="vehicles" label={vehicle.photo?"Trocar foto":"+ Adicionar foto do carro"}/>
+            {vehicle.photo&&<button onClick={()=>onUpdateVehicle(vehicle.id,{photo:null})} style={{background:"none",border:"none",cursor:"pointer",color:B.gray500,fontSize:12}}><IX s={13}/></button>}
+          </div>
+        </div>
+  </>);
   return (<>
     {orderTarget&&<OrderPartModal target={orderTarget} vehicleId={vehicle.id}
       onClose={()=>setOrderTarget(null)}
       onSubmit={async(po)=>{ await onAddPurchaseOrder(po); }}/>}
     {showPA&&paCan&&<PartsApprovalModal vehicle={vehicle} vts={vts} isFD={isFD} client={cli} list={paList} canValues={managerMode} onClose={()=>setShowPA(false)}/>}
     {showPartial&&managerMode&&<PartialChargeModal vehicle={vehicle} tasks={tasks} isFD={isFD} defaultRate={defaultRate} client={cli} employee={mech} company={company} onClose={()=>setShowPartial(false)}/>}
-    {showDelivCheck&&<DeliveryCheckModal vehicle={vehicle} tasks={vts} isFD={isFD} managerMode={managerMode} actor={managerMode?(isOwner?"Gestor":"Admin"):(currentMechanic?.name||"Mecânico")} onUpdateVehicle={onUpdateVehicle} onClose={()=>setShowDelivCheck(false)}
+    {showDelivCheck&&<DeliveryCheckModal z={showPage?9600:300} vehicle={vehicle} tasks={vts} isFD={isFD} managerMode={managerMode} actor={managerMode?(isOwner?"Gestor":"Admin"):(currentMechanic?.name||"Mecânico")} onUpdateVehicle={onUpdateVehicle} onClose={()=>setShowDelivCheck(false)}
       onPdf={()=>generateDeliveryCheckPDF(buildDeliveryInfo({vehicle,tasks:vts.filter(x=>!x.warranty),deliveryCheck:vehicle.deliveryCheck||{},client:clients.find(c=>c.id===vehicle.clientId),employees,company,isFD}),{save:true})}/>}
     {showPage&&createPortal(<VehicleStagesPage vehicle={vehicle} tasks={tasks} defaultRate={defaultRate} isFD={isFD} managerMode={managerMode}
       renderTask={renderTaskEditor} onAddTask={onAddTask} payments={payments}
+      info={pageInfo} actions={pageActions} photosBody={photosBody} onToggleTask={onToggleTask}
       renderFull={()=><VehicleCard {...props} defaultOpen hidePageBtn openPageOnMount={false}/>}
       onClose={()=>{setShowPage(false);try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body)}
     <div data-veh={vehicle.id} style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
@@ -6832,37 +6901,12 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
         ))}
       </div>}
       {showPhotos&&<div style={{padding:"12px 14px",background:B.black,borderBottom:`1px solid ${B.gray700}`}}>
-        <div style={{fontSize:11,color:isFD?FD.primary:B.purple,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:.5}}>Fotos da OS — visíveis ao cliente</div>
-        <PhotoGallery
-          photos={photos}
-          tasks={vts}
-          onAdd={url=>{
-            const norm=photos.map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
-            onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:[...norm,{url,taskId:null,caption:""}]});
-          }}
-          onAddMany={urls=>{
-            const norm=photos.map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
-            const newPhotos=[...norm,...urls.map(url=>({url,taskId:null,caption:""}))];
-            onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:newPhotos});
-          }}
-          onRemove={i=>{
-            const norm=photos.map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
-            onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:norm.filter((_,j)=>j!==i)});
-          }}
-          onUpdate={updated=>onUpdateVehicle(vehicle.id,{[isFD?"photosFinishing":"photos"]:updated})}/>
-        <div style={{marginTop:10,borderTop:`1px solid ${B.gray700}`,paddingTop:10}}>
-          <div style={{fontSize:11,color:B.orange,fontWeight:600,marginBottom:4,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Foto de identificação</div>
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
-            {vehicle.photo?<img src={vehicle.photo} alt="" style={{width:80,height:60,objectFit:"cover",borderRadius:8,border:`1px solid ${B.gray600}`}}/>:null}
-            <UploadBtn onFile={src=>onUpdateVehicle(vehicle.id,{photo:src})} folder="vehicles" label={vehicle.photo?"Trocar foto":"+ Adicionar foto do carro"}/>
-            {vehicle.photo&&<button onClick={()=>onUpdateVehicle(vehicle.id,{photo:null})} style={{background:"none",border:"none",cursor:"pointer",color:B.gray500,fontSize:12}}><IX s={13}/></button>}
-          </div>
-        </div>
+        {photosBody}
       </div>}
 
       {/* body */}
       {open&&<div style={{padding:"12px 14px"}}>
-        {!hidePageBtn&&managerMode&&<button onClick={()=>{setShowPage(true);try{const u=new URL(window.location.href);u.searchParams.set("carro",vehicle.id);window.history.replaceState({},"",u.toString());}catch(e){}}}
+        {!hidePageBtn&&(managerMode||isChief(_curRole))&&<button onClick={()=>{setShowPage(true);try{const u=new URL(window.location.href);u.searchParams.set("carro",vehicle.id);window.history.replaceState({},"",u.toString());}catch(e){}}}
           style={{display:"flex",width:"fit-content",alignItems:"center",gap:4,marginLeft:"auto",marginBottom:8,padding:"2px 0",background:"none",border:"none",color:B.blue,fontWeight:400,fontSize:12,cursor:"pointer"}}>
           Abrir página do carro <span style={{display:"flex",transform:"rotate(-90deg)"}}><IChevD s={12} c={B.blue}/></span>
         </button>}
@@ -7279,7 +7323,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
       else await onUpdateVehicle(vehicle.id,{enteredAt:null,mechanicIds:[]}).catch(()=>{});
       setConfirmDelV(false);
     }} onCancel={()=>setConfirmDelV(false)}/>}
-    {confirmDeliver&&<ConfirmModal title={isFD?"Encerrar OS Finishing?":"Confirmar entrega?"} danger={false} message={isFD?<>Encerrar a OS da <b style={{color:FD.primary}}>Finishing Division</b> para <b style={{color:B.white}}><VehName v={vehicle}/></b>?</>:<>Registrar a entrega de <b style={{color:B.white}}><VehName v={vehicle}/> — {vehicle.plate}</b> ao cliente? O timer será encerrado.</>} confirmLabel={isFD?"Encerrar Finishing":"Confirmar entrega"} onConfirm={()=>{isFD?onDeliverFinishing&&onDeliverFinishing(vehicle.id):onDeliver&&onDeliver(vehicle.id);setConfirmDeliver(false);}} onCancel={()=>setConfirmDeliver(false)}/>}
+    {onTop(confirmDeliver&&<ConfirmModal title={isFD?"Encerrar OS Finishing?":"Confirmar entrega?"} danger={false} message={isFD?<>Encerrar a OS da <b style={{color:FD.primary}}>Finishing Division</b> para <b style={{color:B.white}}><VehName v={vehicle}/></b>?</>:<>Registrar a entrega de <b style={{color:B.white}}><VehName v={vehicle}/> — {vehicle.plate}</b> ao cliente? O timer será encerrado.</>} confirmLabel={isFD?"Encerrar Finishing":"Confirmar entrega"} onConfirm={()=>{isFD?onDeliverFinishing&&onDeliverFinishing(vehicle.id):onDeliver&&onDeliver(vehicle.id);setConfirmDeliver(false);}} onCancel={()=>setConfirmDeliver(false)}/>)}
     {showNextVisit&&<NextVisitModal vehicle={vehicle} tasks={tasks} clients={clients} defaultRate={defaultRate} onClose={()=>setShowNextVisit(false)} onCreateAppointment={onCreateAppointment} onDeleteTask={onDeleteTask}/>}
     {showTLNote&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
       <div style={{background:B.gray900,borderRadius:14,padding:20,maxWidth:380,width:"100%",border:`1px solid ${B.blue}44`}}>
@@ -14958,7 +15002,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.337";
+const APP_VERSION = "2026.12.02.338";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -15971,8 +16015,10 @@ function NewTaskModal({isFD,defaultRate,onSave,onClose}) {
 }
 
 // ─── Página do carro: vista das etapas (quadro / categorias) + OS completa ───
-function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=true,payments=[],renderTask,renderFull,onAddTask,onClose}) {
+function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=true,payments=[],renderTask,renderFull,onAddTask,onClose,info=null,actions=[],photosBody=null,onToggleTask=null}) {
   const [view,setView]=useState("board");
+  const [photosOpen,setPhotosOpen]=useState(false);
+  const photosOpenRef=useRef(false); photosOpenRef.current=photosOpen;
   const [newTaskOpen,setNewTaskOpen]=useState(false);
   const [q,setQ]=useState("");
   const [onlyNoLabor,setOnlyNoLabor]=useState(false);
@@ -15985,7 +16031,7 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
   const [tlReview,setTlReview]=useState(false);
   useEffect(()=>{
     const prev=document.body.style.overflow; document.body.style.overflow="hidden";
-    const onKey=e=>{if(e.key==="Escape")onClose();};
+    const onKey=e=>{if(e.key!=="Escape")return; if(photosOpenRef.current){setPhotosOpen(false);return;} onClose();};
     window.addEventListener("keydown",onKey);
     return()=>{document.body.style.overflow=prev;window.removeEventListener("keydown",onKey);};
   },[]);
@@ -16015,6 +16061,19 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
   const accent=isFD?FD.primary:B.orange;
   const catColors=isFD?CAT_MAP_FINISHING:CAT_MAP;
   const fmtD=d=>d?new Date(d).toLocaleDateString("pt-BR"):"";
+  // Concluir / reabrir direto da lista (mesmas regras do editor: terceirizada não se marca pelo gestor)
+  const canTog=t=>!!onToggleTask&&!(managerMode&&t.outsourced);
+  const togDone=(t,e)=>{
+    e.stopPropagation(); if(!canTog(t)) return;
+    if(!window.confirm(t.done?`Reabrir a tarefa?\n\n"${t.label}"`:`Confirmar conclusão?\n\n"${t.label}"`)) return;
+    onToggleTask(t.id);
+  };
+  const doneDot=(t,sz=18)=><span role="button" aria-label={t.done?"Reabrir tarefa":"Concluir tarefa"} title={canTog(t)?(t.done?"Reabrir":"Concluir"):(t.outsourced?"Terceirizada: conclua pela tarefa":"")} onClick={e=>togDone(t,e)}
+    style={{width:sz+14,height:sz+14,margin:-7,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,cursor:canTog(t)?"pointer":"default"}}>
+    {t.done
+      ?<span style={{width:sz,height:sz,borderRadius:99,background:B.green,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width={sz*.6} height={sz*.6} viewBox="0 0 24 24" fill="none" stroke={B.black} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+      :<span style={{width:sz-4,height:sz-4,borderRadius:99,border:`2px solid ${canTog(t)?B.gray400:B.gray600}`,boxSizing:"content-box"}}/>}
+  </span>;
   const renderCard=(t)=>{
     const c=taskCost(t,defaultRate), isOpen=openId===t.id;
     const col=t.category?(catColors[t.category]||B.gray500):B.gray500;
@@ -16022,7 +16081,8 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
     const warn=noLabor(t);
     return (<div key={t.id} style={{background:t.done?`${B.green}08`:B.gray900,border:`1px solid ${isOpen?accent:warn?B.amber+"88":t.done?B.green+"33":B.gray700}`,borderLeft:`3px solid ${col}`,borderRadius:10,padding:"9px 11px"}}>
       <div onClick={()=>setOpenId(isOpen?null:t.id)} style={{cursor:"pointer"}}>
-        <div style={{display:"flex",alignItems:"flex-start",gap:8}}>
+        <div style={{display:"flex",alignItems:"flex-start",gap:10}}>
+          {doneDot(t)}
           <span style={{fontSize:13,fontWeight:700,color:t.done?B.gray400:B.white,textDecoration:t.done?"line-through":"none",flex:1,lineHeight:1.3}}>{t.label}</span>
           {managerMode&&c.total>0&&<span style={{fontSize:12,fontWeight:800,color:t.done?B.green:B.gray200,flexShrink:0}}>{fmtBRL(c.total)}</span>}
         </div>
@@ -16047,9 +16107,7 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
     const mats=t.materials||[];
     return (<div key={t.id} style={{borderBottom:`1px solid ${B.gray800}`,background:isOpen?`${accent}08`:"none"}}>
       <div onClick={()=>setOpenId(isOpen?null:t.id)} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 14px",cursor:"pointer",opacity:t.done&&!isOpen?.72:1}}>
-        {t.done
-          ?<span style={{width:18,height:18,borderRadius:99,background:B.green,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.black} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
-          :<span style={{width:14,height:14,borderRadius:99,border:`2px solid ${B.gray500}`,flexShrink:0,boxSizing:"content-box"}}/>}
+        {doneDot(t)}
         <span style={{flex:1,minWidth:0,fontSize:13,fontWeight:t.done?600:700,color:t.done?B.gray300:B.white,textDecoration:t.done?"line-through":"none"}}>{t.label}</span>
         <span style={{display:"flex",gap:5,flexWrap:"wrap",justifyContent:"flex-end",alignItems:"center"}}>
           {t.outsourced&&<span style={{fontSize:9,fontWeight:800,color:"#a78bfa",background:"#a78bfa18",borderRadius:4,padding:"1px 6px"}}>3º</span>}
@@ -16071,13 +16129,21 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
   return (<div style={{position:"fixed",inset:0,zIndex:9000,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto"}}>
     {/* faixa da status bar do iPhone: o conteúdo não passa por baixo dela */}
     <div style={{position:"sticky",top:0,height:"calc(env(safe-area-inset-top) + 30px)",background:B.black,zIndex:30}}/>
-    <div style={{maxWidth:1180,margin:"0 auto",padding:"14px 16px calc(60px + env(safe-area-inset-bottom))"}}>
+    <div style={{maxWidth:1180,margin:"0 auto",padding:`14px 16px calc(${actions.length?120:60}px + env(safe-area-inset-bottom))`}}>
       <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
         <button onClick={onClose} style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:B.gray200,fontWeight:700,fontSize:12,cursor:"pointer"}}>← Voltar</button>
         {vehicle.photo&&<img src={vehicle.photo} alt="" style={{width:42,height:42,borderRadius:8,objectFit:"cover"}}/>}
         <div style={{flex:1,minWidth:160}}>
           <div style={{fontSize:18,fontWeight:900,color:B.white,lineHeight:1.15}}><VehName v={vehicle} stack/></div>
           <div style={{fontSize:12,color:B.gray400,display:"flex",alignItems:"center",gap:6,marginTop:3}}><Plate plate={vehicle.plate} black={vehicle.blackPlate} fs={11.5}/>{(isFD?vehicle.osNumberFinishing:vehicle.osNumber)?<span>{isFD?fmtOSFD(vehicle.osNumberFinishing):fmtOS(vehicle.osNumber)}</span>:null}</div>
+          {info&&<div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"4px 10px",marginTop:6,fontSize:11,color:B.gray400,fontWeight:400}}>
+            <span style={{display:"inline-flex",alignItems:"center",gap:5,color:info.status.c,fontWeight:600}}><span style={{width:6,height:6,borderRadius:99,background:info.status.c}}/>{info.status.label}</span>
+            {info.urgent&&<span style={{color:B.red,fontWeight:600}}>Urgente</span>}
+            {info.check&&<span style={{color:B.amber}}>{info.check}</span>}
+            {info.mechs&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><IWrench s={11} c={B.gray500}/>{info.mechs}</span>}
+            {info.client&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.gray500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>{info.client}</span>}
+            {info.days&&<span>OS {info.days}</span>}
+          </div>}
         </div>
         <button onClick={()=>{try{navigator.clipboard.writeText(`${window.location.origin}/?carro=${vehicle.id}`);setCopied(true);setTimeout(()=>setCopied(false),1800);}catch(e){}}}
           style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:copied?B.green:B.gray300,fontWeight:700,fontSize:12,cursor:"pointer"}}>{copied?<><Ic n="done"/> Link copiado</>:<><Ic n="link"/> Copiar link</>}</button>
@@ -16109,7 +16175,8 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
         {qn&&<div style={{fontSize:11,color:B.gray400,marginTop:5}}>{vts.length} resultado{vts.length!==1?"s":""} de {allVts.length} tarefa{allVts.length!==1?"s":""}</div>}
       </div>}
       <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
-        {tabBtn("board","Quadro")}{tabBtn("lanes","Categorias")}{tabBtn("cats","Blocos")}{tabBtn("chrono","Linha do tempo")}{tabBtn("full","OS completa")}
+        {tabBtn("board","Tarefas")}{tabBtn("lanes","Categorias")}{tabBtn("chrono","Linha do tempo")}
+        <button onClick={()=>setView(view==="full"?"board":"full")} style={{padding:"7px 4px",border:"none",background:"none",color:view==="full"?accent:B.blue,fontWeight:400,fontSize:12,cursor:"pointer"}}>{view==="full"?"Voltar às tarefas":"OS completa"}</button>
         {managerMode&&onAddTask&&view!=="full"&&<button onClick={()=>setNewTaskOpen(true)} style={{marginLeft:"auto",padding:"7px 14px",borderRadius:8,border:"none",background:accent,color:B.white,fontWeight:800,fontSize:12,cursor:"pointer"}}>+ Nova tarefa</button>}
       </div>
       {newTaskOpen&&<NewTaskModal isFD={isFD} defaultRate={defaultRate} onClose={()=>setNewTaskOpen(false)} onSave={(label,cat,extra)=>onAddTask(vehicle.id,label,cat,div,extra)}/>}
@@ -16232,25 +16299,23 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
         })}
         {cats.length===0&&<div style={{fontSize:12,color:B.gray500}}>Nenhum serviço nesta OS.</div>}
       </div>}
-      {view==="cats"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:14,alignItems:"start"}}>
-        {cats.map(cat=>{
-          const ct=vts.filter(t=>(t.category||null)===cat), cd=ct.filter(t=>t.done).length;
-          const col=cat?(catColors[cat]||B.gray500):B.gray500;
-          return (<div key={cat||"__none__"} style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderTop:`3px solid ${col}`,borderRadius:12,padding:"12px"}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:6}}>
-              <span style={{fontSize:12,fontWeight:900,color:col,textTransform:"uppercase",letterSpacing:.5}}>{cat||"Sem categoria"}</span>
-              <span style={{fontSize:11,color:B.gray400}}>{cd}/{ct.length}{managerMode&&<b style={{color:B.gray200,marginLeft:8}}>{fmtBRL(sumT(ct))}</b>}</span>
-            </div>
-            <div style={{height:4,borderRadius:99,background:B.gray700,overflow:"hidden",marginBottom:10}}><div style={{width:`${ct.length?cd/ct.length*100:0}%`,height:"100%",background:col}}/></div>
-            <div style={{display:"flex",flexDirection:"column",gap:8}}>
-              {[...ct.filter(t=>!t.done),...ct.filter(t=>t.done)].map(renderCard)}
-            </div>
-          </div>);
-        })}
-        {cats.length===0&&<div style={{fontSize:12,color:B.gray500}}>Nenhum serviço nesta OS.</div>}
-      </div>}
       {view==="full"&&<div style={{maxWidth:900,margin:"0 auto"}}>{renderFull()}</div>}
     </div>
+    {/* Barra de ações do carro (fixa embaixo) */}
+    {actions.length>0&&view!=="full"&&<div style={{position:"fixed",left:0,right:0,bottom:0,zIndex:40,background:`${B.gray900}f2`,backdropFilter:"blur(10px)",WebkitBackdropFilter:"blur(10px)",borderTop:`1px solid ${B.gray700}`,padding:"6px 6px calc(6px + env(safe-area-inset-bottom))"}}>
+      <div style={{maxWidth:720,margin:"0 auto",display:"flex",justifyContent:"space-around",gap:2}}>
+        {actions.map(a=><button key={a.k} disabled={!!a.disabled} title={a.title||a.label} onClick={()=>a.photos?setPhotosOpen(true):a.onClick&&a.onClick()}
+          style={{flex:"1 1 0",minWidth:0,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"6px 2px",border:"none",borderRadius:8,background:"none",color:a.disabled?B.gray600:a.c,cursor:a.disabled?"not-allowed":"pointer"}}>
+          <span style={{position:"relative",display:"inline-flex"}}>{a.icon}{a.badge!=null&&<span style={{position:"absolute",top:-6,left:"calc(100% - 4px)",fontSize:9,fontWeight:600,lineHeight:"13px",padding:"0 4px",borderRadius:99,background:B.gray700,color:B.gray200,whiteSpace:"nowrap"}}>{a.badge}</span>}</span><span style={{fontSize:10,fontWeight:500,color:a.disabled?B.gray600:B.gray300,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%"}}>{a.label}</span>
+        </button>)}
+      </div>
+    </div>}
+    {photosOpen&&photosBody&&<div onClick={()=>setPhotosOpen(false)} style={{position:"fixed",inset:0,zIndex:60,background:"rgba(0,0,0,.6)",display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
+      <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:720,maxHeight:"85vh",overflowY:"auto",background:B.gray900,borderTop:`1px solid ${B.gray700}`,borderRadius:"14px 14px 0 0",padding:"12px 14px calc(16px + env(safe-area-inset-bottom))",boxSizing:"border-box"}}>
+        <div style={{display:"flex",justifyContent:"flex-end",marginBottom:4}}><button onClick={()=>setPhotosOpen(false)} aria-label="Fechar" style={{background:"none",border:"none",color:B.gray400,cursor:"pointer",padding:4}}><Ic n="x"/></button></div>
+        {photosBody}
+      </div>
+    </div>}
   </div>);
 }
 
@@ -16829,7 +16894,7 @@ function PartialChargeModal({vehicle,tasks,isFD,defaultRate,client,employee,comp
     </div>
   </div>,document.body);
 }
-function DeliveryCheckModal({vehicle,tasks,isFD,actor,onUpdateVehicle,onClose,managerMode,onPdf}) {
+function DeliveryCheckModal({vehicle,tasks,isFD,actor,onUpdateVehicle,onClose,managerMode,onPdf,z=300}) {
   const [confirmReset,setConfirmReset]=useState(false);
   const [pdfBusy,setPdfBusy]=useState(false);
   const dc=(vehicle.deliveryCheck&&typeof vehicle.deliveryCheck==="object")?vehicle.deliveryCheck:{};
@@ -16849,7 +16914,7 @@ function DeliveryCheckModal({vehicle,tasks,isFD,actor,onUpdateVehicle,onClose,ma
   useEffect(()=>{const k=e=>{if(e.key==="Escape")onClose();};window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);},[]);
   const cats=buildCatOrder(list);
   const lastAt=Object.values(dc).map(x=>x&&x.at).filter(Boolean).sort().slice(-1)[0];
-  return createPortal(<div style={{position:"fixed",inset:0,zIndex:300,background:B.black,display:"flex",flexDirection:"column",fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
+  return createPortal(<div style={{position:"fixed",inset:0,zIndex:z,background:B.black,display:"flex",flexDirection:"column",fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
     <div style={{padding:"calc(36px + env(safe-area-inset-top)) 16px 14px",borderBottom:`1px solid ${B.gray700}`,background:B.gray900}}>
       <div style={{display:"flex",alignItems:"center",gap:10}}>
         <div style={{flex:1,minWidth:0}}>

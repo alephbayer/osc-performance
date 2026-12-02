@@ -26,6 +26,11 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 
 - [x] Materiais de cada serviço recolhíveis, começam fechados (`MatToggle` em `TaskItemManager` e `TaskItemMechanic`); total em R$ só no do gestor (v2026.12.02.326; botão em destaque na v2026.12.02.327; Aleph confirmou fechados no app)
 
+## Página do carro (`VehicleStagesPage`)
+- [x] Pacote 1 a 5 (v2026.12.02.338): situação no topo (status, em trabalho, conferência, mecânicos, cliente, dias de OS aberta); barra fixa embaixo com Pronto/Reabrir, Entregar (gestor), Conferir, Fotos (folha com a galeria), Pausar/Retomar, Conta e PDF (gestor/administrativo); círculo para concluir/reabrir a tarefa com confirmação (terceirizada não, para o gestor); botão "Abrir página do carro" também para os chefes (sem valores); modos Tarefas, Categorias e Linha do tempo ("Blocos" saiu, "OS completa" virou link). Modais do card (conferência, entrega) passam por cima da página. Conferido no preview local (celular): gestor e chefe de oficina, abrir fotos e conferência. **Não conferido:** clicar ações que gravam (Pronto, Pausar, Entregar, concluir tarefa), Finishing, chefe de pintura, Conta e PDF pela barra
+- [ ] Ainda da proposta (Aleph não pediu): 6 quadros de valores (só Total em destaque; "Investido" confunde), 7 títulos sem caixa-alta/▲▼, 8 botões de modo numa linha no celular, 9 aviso de M.O. menor, 10 concluídas sem risco
+- [ ] Limite: Esc fecha a página mesmo com a conferência aberta por cima (só no PC)
+
 ## Mecânicos na nova OS
 - [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)
 - [ ] **Aleph:** 24 dos 52 carros com OS aberta têm 2+ mecânicos da Performance; parte pode ser herança antiga. Conferir e remover à mão no card, ou pedir limpeza (só com OK, mexe em produção)

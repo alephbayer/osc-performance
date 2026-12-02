@@ -14905,7 +14905,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.333";
+const APP_VERSION = "2026.12.02.334";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19711,7 +19711,8 @@ function MainApp() {
   const [showQuickPecasVeiculo,setShowQuickPecasVeiculo]=useState(false);
   const [showQuickMatSortidos,setShowQuickMatSortidos]=useState(false);
   const [showNovaOS,setShowNovaOS]=useState(false);
-  const [dashFocus,setDashFocus]=useState(null); // carro tocado no "Em trabalho" do Início (chefes: abre e rola até o card)
+  const [dashFocus,setDashFocus]=useState(null);
+  const [confirmDeliver,setConfirmDeliver]=useState(null); // {vid,fd,label} do bloco "Prontos para entrega" do Início // carro tocado no "Em trabalho" do Início (chefes: abre e rola até o card)
   const mainScrollRef=useRef(null);
   const matDebounce=useRef({});
   const [theme,setTheme]=useState(getTheme);
@@ -21261,6 +21262,59 @@ function MainApp() {
         </div>
       </>);
     };
+    // Prontos e conferidos, ainda não entregues (só gestor): lembrar de chamar o cliente e de marcar entregue
+    const DashReady=()=>{
+      const rows=[]; let pendCheck=0;
+      vehicles.forEach(v=>{
+        [[false,v.enteredAt&&v.status==="ready"],[true,v.enteredAtFinishing&&v.statusFinishing==="ready"]].forEach(([fd,isReady])=>{
+          if(!isReady) return;
+          if(!deliveryReady(v,tasks,fd)){pendCheck++;return;}
+          const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
+          const checkedAt=Object.values(dc).map(x=>x&&x.at).filter(Boolean).sort().pop()||null;
+          rows.push({v,fd,checkedAt});
+        });
+      });
+      if(!rows.length&&!pendCheck) return null;
+      rows.sort((a,b)=>String(a.checkedAt||"").localeCompare(String(b.checkedAt||"")));
+      const btn=(c)=>({padding:"6px 12px",borderRadius:8,background:"none",border:`1px solid ${c}66`,color:c,fontSize:11,fontWeight:600,cursor:"pointer",display:"flex",alignItems:"center",gap:5,whiteSpace:"nowrap"});
+      return(<>
+        <SL2 label="Prontos para entrega"/>
+        {confirmDeliver&&<ConfirmModal title="Marcar como entregue?" message={`${confirmDeliver.label}: fecha a OS ${confirmDeliver.fd?"da Finishing":"da Performance"} e registra a entrega agora.`} confirmLabel="Sim, entregue" danger={false}
+          onConfirm={()=>{const c=confirmDeliver;setConfirmDeliver(null);(c.fd?deliverVehicleFinishing:deliverVehicle)(c.vid);}} onCancel={()=>setConfirmDeliver(null)}/>}
+        <div style={{background:B.gray800,borderRadius:14,border:`1px solid ${rows.length?B.green+"55":B.gray700}`,overflow:"hidden"}}>
+          {rows.map(({v,fd,checkedAt},i)=>{
+            const cli=clients.find(c=>c.id===v.clientId);
+            const d=cleanPhone(cli?.phone||"");
+            const first=String(cli?.name||"").trim().split(/\s+/)[0]||"";
+            const label=`${vehTitle(v)||"Veículo"}${v.plate?` · ${v.plate}`:""}`;
+            const msg=`Olá${first?`, ${first}`:""}! Seu ${vehTitle(v)||"veículo"}${v.plate?` (${v.plate})`:""} está pronto para retirada na OSC ${fd?"Finishing Division":"Performance"}. Quando podemos te esperar?`;
+            const acc=openOsAccount(v,tasks,payments,defaultRate);
+            const due=Math.max(0,Math.round((acc.total-acc.paid)*100)/100);
+            const os=fd?v.osNumberFinishing:v.osNumber;
+            return(<div key={v.id+(fd?"f":"p")} style={{padding:"11px 16px",borderTop:i?`1px solid ${B.gray700}`:"none"}}>
+              <div onClick={()=>{try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} goSection("oficina",fd?"finishing":"clients");}} style={{cursor:"pointer"}}>
+                <div style={{display:"flex",alignItems:"center",gap:8}}>
+                  <span style={{fontSize:9.5,fontWeight:600,letterSpacing:".12em",textTransform:"uppercase",color:fd?FD.primary:B.orange}}>{fd?"Finishing":"Performance"}{os?` · ${fd?fmtOSFD(os):fmtOS(os)}`:""}</span>
+                  {checkedAt&&<span style={{fontSize:10,color:B.gray500,marginLeft:"auto"}}>conferido {new Date(checkedAt).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}</span>}
+                </div>
+                <div style={{fontSize:13,color:B.white,marginTop:3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/>{v.plate?<span style={{color:B.gray500}}> · {v.plate}</span>:null}</div>
+                <div style={{fontSize:11,color:B.gray400,marginTop:2}}>{cli?.name||"Sem cliente"}{due>=0.01?<span style={{color:B.amber}}> · saldo {hideRevenue?"••••":fmtBRL(due)}</span>:null}</div>
+              </div>
+              <div style={{display:"flex",gap:8,marginTop:9}}>
+                <button disabled={!d} onClick={()=>window.open(`https://wa.me/${d.length<=11?"55"+d:d}?text=${encodeURIComponent(msg)}`,"_blank")} style={{...btn(d?B.green:B.gray500),cursor:d?"pointer":"default"}} title={d?"Chamar o cliente no WhatsApp":"Cliente sem telefone"}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Chamar cliente
+                </button>
+                <button onClick={()=>setConfirmDeliver({vid:v.id,fd,label})} style={btn(B.blue)}>
+                  <ICar2 s={12} c={B.blue}/>Entregar
+                </button>
+              </div>
+            </div>);
+          })}
+          {rows.length===0&&<div style={{padding:"12px 16px",fontSize:12,color:B.gray500,textAlign:"center"}}>Nenhum carro conferido esperando entrega</div>}
+          {pendCheck>0&&<div onClick={()=>goSection("oficina","clients")} style={{padding:"9px 16px",borderTop:`1px solid ${B.gray700}`,fontSize:11,color:B.amber,cursor:"pointer"}}>{pendCheck} pronto{pendCheck!==1?"s":""} ainda sem conferência de entrega</div>}
+        </div>
+      </>);
+    };
     const AlertsBlock=()=>(<><MLArrivalsAlert show={adminRole==="owner"||adminRole==="admin"} onOpen={()=>goSection("cadastros","suppliers")}/><AlertsBlockInner/></>);
     const AlertsBlockInner=()=>{
       const hasPurchases=pendingPurchaseCount>0;
@@ -21474,6 +21528,7 @@ function MainApp() {
         </div>
       </div>
 
+      <DashReady/>
       <DashWorking div="all"/>
       <SL2 label="Atenção necessária"/>
       {AlertsBlock()}

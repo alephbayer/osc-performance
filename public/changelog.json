@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Início do gestor: \"Prontos para entrega\" lista os carros prontos e conferidos, com saldo, botão para chamar o cliente no WhatsApp e botão Entregar"
+      },
+      {
+        "type": "feat",
         "text": "Início: \"Em trabalho\" aparece acima de \"Atenção necessária\""
       },
       {

@@ -277,5 +277,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Chefe de Pintura marca Pronto/Reabrir na Finishing (v2026.12.02.309, prop `canMarkReady` no `VehicleCard`); Entregar/encerrar segue só com o gestor. Ao marcar Pronto na Finishing: push para gestor/admin ("Pronto (Finishing)") e para o cliente ("Acabamento concluído"); antes o cliente recebia "retomado". Conferido no preview local como Chefe de Pintura (botão aparece, sem valores); **não cliquei** (dados de produção)
 - [ ] **Aleph:** testar ao vivo como Chefe de Pintura: Pronto, Reabrir, e conferir o aviso no celular do gestor
 - [x] Botão "+ Nova OS" da Finishing escondido para os chefes (`isChief`), decisão do Aleph (v2026.12.02.310). Não conferido ao vivo
-- [ ] Sugestões ainda não decididas: serviços da Finishing no catálogo; Linha do tempo com resumo M.O./materiais na Finishing
+- [x] Catálogo da Finishing (2026-12-02, OK do Aleph): 29 serviços novos (`source_key` `fd-hist:*`), preço fechado por unidade = mediana das 95 tarefas FD do histórico e abertas; pintura completa, desmontagem/remontagem e podres com nota "orçar caso a caso". Só dados, sem mudança de código
+- [ ] **Aleph:** passar preços de PPF, vitrificação e envelopamento (sem histórico) para entrar no catálogo; conferir a lista em Mais > Catálogo de serviços
+- [ ] Sugestão ainda não decidida: Linha do tempo com resumo M.O./materiais na Finishing
 

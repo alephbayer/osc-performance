@@ -15002,7 +15002,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.341";
+const APP_VERSION = "2026.12.02.342";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16128,25 +16128,33 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
   const tabBtn=(id,label)=><button onClick={()=>setView(id)} style={{padding:"7px 14px",borderRadius:8,border:`1px solid ${view===id?accent:B.gray600}`,background:view===id?`${accent}22`:"none",color:view===id?accent:B.gray300,fontWeight:500,fontSize:12,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap"}}>{label}</button>;
   return (<div style={{position:"fixed",inset:0,zIndex:9000,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto"}}>
     <div style={{maxWidth:1180,margin:"0 auto",padding:`calc(env(safe-area-inset-top) + 36px) 16px calc(${actions.length?120:60}px + env(safe-area-inset-bottom))`}}>
-      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:12}}>
-        <button onClick={onClose} style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:B.gray200,fontWeight:700,fontSize:12,cursor:"pointer"}}>← Voltar</button>
-        {vehicle.photo&&<img src={vehicle.photo} alt="" style={{width:42,height:42,borderRadius:8,objectFit:"cover"}}/>}
-        <div style={{flex:1,minWidth:160}}>
-          <div style={{fontSize:18,fontWeight:600,color:B.white,lineHeight:1.15}}><VehName v={vehicle} stack/></div>
-          <div style={{fontSize:12,color:B.gray400,display:"flex",alignItems:"center",gap:6,marginTop:3}}><Plate plate={vehicle.plate} black={vehicle.blackPlate} fs={11.5}/>{(isFD?vehicle.osNumberFinishing:vehicle.osNumber)?<span>{isFD?fmtOSFD(vehicle.osNumberFinishing):fmtOS(vehicle.osNumber)}</span>:null}</div>
-          {info&&<div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"4px 10px",marginTop:6,fontSize:11,color:B.gray400,fontWeight:400}}>
-            <span style={{display:"inline-flex",alignItems:"center",gap:5,color:info.status.c,fontWeight:600}}><span style={{width:6,height:6,borderRadius:99,background:info.status.c}}/>{info.status.label}</span>
-            {info.urgent&&<span style={{color:B.red,fontWeight:600}}>Urgente</span>}
-            {info.check&&<span style={{color:B.amber}}>{info.check}</span>}
-            {info.mechs&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><IWrench s={11} c={B.gray500}/>{info.mechs}</span>}
-            {info.client&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.gray500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>{info.client}</span>}
-            {info.days&&<span>OS {info.days}</span>}
-          </div>}
-        </div>
+      {/* Navegação: Voltar à esquerda; OS completa e Copiar link à direita */}
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+        <button onClick={onClose} style={{display:"inline-flex",alignItems:"center",gap:4,padding:"6px 10px 6px 6px",borderRadius:8,border:"none",background:"none",color:B.gray200,fontWeight:500,fontSize:13,cursor:"pointer"}}><span style={{display:"flex",transform:"rotate(90deg)"}}><IChevD s={16}/></span>Voltar</button>
+        <span style={{flex:1}}/>
+        <button onClick={()=>setView(view==="full"?"board":"full")} style={{padding:"6px 4px",border:"none",background:"none",color:view==="full"?accent:B.blue,fontWeight:400,fontSize:12,cursor:"pointer",whiteSpace:"nowrap"}}>{view==="full"?"Voltar às tarefas":"OS completa"}</button>
         <button onClick={()=>{try{navigator.clipboard.writeText(`${window.location.origin}/?carro=${vehicle.id}`);setCopied(true);setTimeout(()=>setCopied(false),1800);}catch(e){}}}
-          style={{padding:"7px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:copied?B.green:B.gray300,fontWeight:500,fontSize:12,cursor:"pointer"}}>{copied?<><Ic n="done"/> Link copiado</>:<><Ic n="link"/> Copiar link</>}</button>
-        <button onClick={()=>setView(view==="full"?"board":"full")} style={{padding:"7px 2px",border:"none",background:"none",color:view==="full"?accent:B.blue,fontWeight:400,fontSize:12,cursor:"pointer",whiteSpace:"nowrap"}}>{view==="full"?"Voltar às tarefas":"OS completa"}</button>
+          style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 10px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:copied?B.green:B.gray300,fontWeight:500,fontSize:12,cursor:"pointer",whiteSpace:"nowrap"}}>{copied?<><Ic n="done"/> Copiado</>:<><Ic n="link"/> Copiar link</>}</button>
       </div>
+      {/* Cabeçalho do carro */}
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:10}}>
+        {vehicle.photo&&<img src={vehicle.photo} alt="" style={{width:64,height:48,borderRadius:8,objectFit:"cover",flexShrink:0}}/>}
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:20,fontWeight:600,color:B.white,lineHeight:1.15}}><VehName v={vehicle} stack/></div>
+          <div style={{fontSize:12,color:B.gray400,display:"flex",alignItems:"center",gap:6,marginTop:4}}><Plate plate={vehicle.plate} black={vehicle.blackPlate} fs={11.5}/>{(isFD?vehicle.osNumberFinishing:vehicle.osNumber)?<span>{isFD?fmtOSFD(vehicle.osNumberFinishing):fmtOS(vehicle.osNumber)}</span>:null}</div>
+        </div>
+      </div>
+      {info&&<div style={{marginBottom:14}}>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6}}>
+          {[[info.status.label,info.status.c,true],info.urgent&&["Urgente",B.red],info.check&&[info.check,B.amber]].filter(Boolean).map(([l,c,dot])=>
+            <span key={l} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"5px 11px",borderRadius:99,background:`${c}1c`,border:`1px solid ${c}55`,color:c,fontSize:12,fontWeight:600,whiteSpace:"nowrap"}}>{dot&&<span style={{width:7,height:7,borderRadius:99,background:c}}/>}{l}</span>)}
+        </div>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"4px 12px",marginTop:8,fontSize:11,color:B.gray400}}>
+          {info.mechs&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><IWrench s={11} c={B.gray500}/>{info.mechs}</span>}
+          {info.client&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.gray500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>{info.client}</span>}
+          {info.days&&<span>OS {info.days}</span>}
+        </div>
+      </div>}
       {managerMode&&<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
         <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
           <div>

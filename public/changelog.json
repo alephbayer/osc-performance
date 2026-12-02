@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Chefe de Pintura não vê mais o botão Nova OS na Finishing (abrir OS fica com o gestor e o administrativo)"
+      },
+      {
         "type": "feat",
         "text": "Chefe de Pintura pode marcar o carro da Finishing como Pronto (e reabrir), sem ver valores; o gestor recebe o aviso e continua encerrando a OS"
       },

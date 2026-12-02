@@ -14718,7 +14718,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.309";
+const APP_VERSION = "2026.12.02.310";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21776,10 +21776,10 @@ function MainApp() {
           {finSearch&&<button onClick={()=>setFinSearch("")} style={{position:"absolute",right:10,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",color:B.gray400,fontSize:13}}><Ic n="x"/></button>}
           </div>
           <PartsToggle on={finParts} setOn={setFinParts} color={FD.primary}/>
-          <button onClick={()=>setShowNewOSModal("finishing")} style={{padding:"8px 14px",borderRadius:8,background:`${FD.primary}22`,border:`1px solid ${FD.primary}44`,color:FD.primary,fontWeight:700,fontSize:12,cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:5,flexShrink:0}}>
+          {!isChief(adminRole)&&<button onClick={()=>setShowNewOSModal("finishing")} style={{padding:"8px 14px",borderRadius:8,background:`${FD.primary}22`,border:`1px solid ${FD.primary}44`,color:FD.primary,fontWeight:700,fontSize:12,cursor:"pointer",whiteSpace:"nowrap",display:"flex",alignItems:"center",gap:5,flexShrink:0}}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nova OS
-          </button>
+          </button>}
         </div>
         {(()=>{
           const activeFin=vehicles.filter(v=>v.status!=="delivered"&&v.enteredAtFinishing);

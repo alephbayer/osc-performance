@@ -290,3 +290,14 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] PDF de cobrança parcial da Finishing: já sai sem mecânico desde a v2026.12.02.314 (usa `renderElegantQuote`, que só imprime "Mecânico" na Performance). Conferido no PDF de teste (`parcial`)
 - [x] PDF da OS fechada pelo histórico do carro (`generateQuotePDF` com `hEmployee`, v2026.12.02.321): Finishing sem mecânico. O extrato da OS fechada e a conferência do histórico já não mostravam
 - [x] PDF da OS fechada da Finishing pelo histórico com visual da Finishing (`generateFinishingClosedPDF`, v2026.12.02.322): roxo, "OSC Finishing Division", FD-xxx, sem mecânico, sem observações/checklist da OS atual, total e pagamentos daquela OS. Teste: `node scripts/pdf-test.cjs saida.pdf fechadafd`. Não testado no app ao vivo Teste: `node scripts/pdf-test.cjs saida.pdf entrega`
+
+## Financeiro (2026-12-02)
+- Mapa em `side-session-notes/.../financeiro-mapa.md` (fora do repo)
+- [x] v2026.12.02.323: conta única `finResult` (aba e PDF). Lucro = receita (pagamentos do período) − custo de COMPRA das peças (OS abertas e retrato das fechadas; antes usava o preço cobrado e só tarefas concluídas que ainda existiam) − custo das vendas − despesas (antes a tela não descontava). Data da peça: compra (`orderedAt`) > conclusão da tarefa > entrega da OS > entrada do carro. Peça do estoque pelo custo do estoque; `bought:false` fora. Recorrente conta 1x por mês. Despesa "ambos" entra só na Performance (decisão minha, confirmar). Abre no mês atual. PDF com 4 totais e lista de peças; nome da despesa corrigido. Testado: casos de borda (função isolada) e PDF de teste (`financeiro`). Não testado no app ao vivo
+- Referência pela regra nova (SQL, nov/2026, Performance): custo de peças R$ 61.597,80 (o preço cobrado dava R$ 116.464)
+- [ ] **Aleph:** abrir o Financeiro e conferir novembro/dezembro; dizer se "ambos" fica na Performance ou divide
+- [ ] Ainda fora do custo: reboque, combustível, frete avulso e importados (repassados ao cliente, entram na receita)
+- [ ] Sem salário, aluguel ou serviços lançados: o lucro fica acima do real até lançar
+- [ ] Menores: categoria "materiais" (Mat. Sortido) fora de `EXPENSE_CATS`; investimento comprado vira despesa "outros" (ferramenta deveria ir para Patrimônio)
+- [ ] **Aleph conferir:** venda 4 (R$ 1.214, 03/08) com 2 pagamentos de R$ 1.214 (Pix e Transferência); pagamento avulso de R$ 3.500 (13/10) sem venda
+- Função antiga `financeSummary` (linha ~1517) segue em outro uso; não mexi

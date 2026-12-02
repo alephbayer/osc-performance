@@ -15,7 +15,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 ## Mecânicos na nova OS
 - [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)
 - [ ] **Aleph:** 24 dos 52 carros com OS aberta têm 2+ mecânicos da Performance; parte pode ser herança antiga. Conferir e remover à mão no card, ou pedir limpeza (só com OK, mexe em produção)
-- [ ] OS Finishing: `open_vehicle_os_finishing` não grava o mecânico em `vehicle_mechanics` (só o estado local); conferir se o mecânico da Finishing persiste após recarregar
+- [x] OS Finishing: `open_vehicle_os_finishing` agora grava o mecânico em `vehicle_mechanics` e usa a data informada (migration 080, v2026.12.02.307)
+- [ ] **Aleph:** 13 das 19 OSs Finishing abertas estão sem responsável da Finishing (abertas antes da correção); adicionar à mão no card
 
 ## Catálogo de serviços (menu padrão)
 - [x] Análise (2026-11-26): não havia catálogo; serviço era texto livre na OS, orçamento e agendamento. 670 tarefas da Performance com 650 nomes diferentes, preços muito variados para o mesmo serviço, 165 tarefas a R$ 380/h (padrão hoje R$ 420), 185 sem valor, 18 sem categoria
@@ -265,3 +266,12 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Emoji ℹ️ (tarefa terceirizada) e setas ▲▼ (updates) do `TaskItemMechanic` trocados por `<Ic n="info"/>` (ícone novo) e `IChevU`/`IChevD` (v2026.11.30.303)
 - [ ] O `PartnersTab` dentro do portal ainda lê as tabelas de parceiros direto pela chave pública
 - [ ] Sugestões ainda não feitas: excluir tarefa pelo portal manda push "Serviço removido" ao cliente
+
+## Aba Finishing (2026-12-02)
+- Mapa em `side-session-notes/.../finishing-mapa.md` (fora do repo). Resumo: 19 OSs abertas, catálogo com 2 serviços FD, Chefe de Pintura sem botão "Pronto"
+- [x] v2026.12.02.307 (migration 080): mecânico da Finishing salvo ao abrir a OS; data de entrada informada passa a valer; versão antiga de 1 argumento da RPC removida; acerto automático de peças por OS FD (`auto-parts-fd:<veículo>:<nº FD>`, `os_number` = nº FD, exibido como FD-xxx). Ao encerrar a OS FD o acerto fica (antes era apagado se o carro ainda tinha tarefas da Performance, ou sobrescrito na OS FD seguinte). Os 3 acertos antigos (`auto-parts:<veículo>`) são convertidos pelo app (gestor/admin) na primeira abertura da versão nova
+- [ ] Conferir no app ao vivo: abrir OS FD com responsável e data -> recarregar; acertos em Financeiro > Acertos Internos com FD-017, FD-016, FD-044 e sem duplicata. Enquanto algum aparelho estiver com a versão antiga aberta, ele pode recriar o acerto antigo; a versão nova apaga a duplicata. Só build verificado
+- [ ] Achado: OS FD fechada antes da correção com peças pode ter perdido o acerto automático (1 OS FD do histórico tem peças); conferir se precisa lançar à mão
+- [ ] Achado: PDF do Financeiro (`generateFinancePDF`, seção Acertos Internos) usa campos `createdAt`/`fromDivision`/`toDivision`/`vehicleId`/`description`, mas a tabela vem com `date`/`division_from`/`division_to`/`vehicle_id`/`reason`: a seção provavelmente nunca aparece
+- [ ] Sugestões ainda não decididas: serviços da Finishing no catálogo; Chefe de Pintura poder marcar "Pronto" (sem valores); Linha do tempo com resumo M.O./materiais na Finishing
+

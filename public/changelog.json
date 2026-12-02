@@ -1,5 +1,22 @@
 [
   {
+    "date": "2026-12-02",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "OS da Finishing: o responsável escolhido ao abrir a OS fica salvo (antes sumia ao recarregar o app)"
+      },
+      {
+        "type": "fix",
+        "text": "OS da Finishing: a data de entrada informada ao abrir a OS passa a valer"
+      },
+      {
+        "type": "fix",
+        "text": "Acerto interno das peças da Finishing passa a ser um por OS FD, com o número FD; ao encerrar a OS o acerto fica registrado"
+      }
+    ]
+  },
+  {
     "date": "2026-11-30",
     "changes": [
       {

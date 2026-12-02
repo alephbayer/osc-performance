@@ -550,8 +550,8 @@ export const db = {
     return data; // returns the new os_number
   },
 
-  async openNewOSFinishing(vehicleId, employeeId) {
-    const enteredAt = new Date().toISOString();
+  async openNewOSFinishing(vehicleId, employeeId, enteredAtIso = null) {
+    const enteredAt = enteredAtIso || new Date().toISOString();
     const { data, error } = await supabase.rpc("open_vehicle_os_finishing", {
       p_vehicle_id: vehicleId,
       p_employee_id: employeeId,
@@ -1560,20 +1560,29 @@ export const db = {
     return data;
   },
   // Acerto automático por veículo: peças (preço de venda + frete) das tarefas da Finishing, pagas pela Performance
-  async syncAutoPartsTransfer(vehicleId, amount, osNumber, cur) {
-    const key = "auto-parts:" + vehicleId;
+  // Acerto automático por OS da Finishing: key = auto-parts-fd:<veículo>:<nº FD>. `cur` pode ser um acerto antigo
+  // (key auto-parts:<veículo>, um por carro); nesse caso ele é convertido para a key da OS atual.
+  async syncAutoPartsTransfer(vehicleId, amount, osNumberFD, cur) {
+    const key = "auto-parts-fd:" + vehicleId + ":" + osNumberFD;
     if (!(amount > 0)) {
-      if (cur) { const { error } = await supabase.from("internal_transfers").delete().eq("source_key", key); if (error) throw error; }
+      if (cur) { const { error } = await supabase.from("internal_transfers").delete().eq("id", cur.id); if (error) throw error; }
       return null;
     }
     const row = {
-      vehicle_id: vehicleId, os_number: osNumber || null, division_from: "finishing", division_to: "performance",
+      vehicle_id: vehicleId, os_number: osNumberFD, division_from: "finishing", division_to: "performance",
       amount, reason: "Peças da Finishing pagas pela Performance (automático)",
       date: cur?.date || new Date().toLocaleDateString("sv-SE"), auto: true, source_key: key,
     };
-    const { data, error } = await supabase.from("internal_transfers").upsert(row, { onConflict: "source_key" }).select().single();
+    const q = cur
+      ? supabase.from("internal_transfers").update(row).eq("id", cur.id)
+      : supabase.from("internal_transfers").upsert(row, { onConflict: "source_key" });
+    const { data, error } = await q.select().single();
     if (error) throw error;
     return data;
+  },
+  async deleteInternalTransferBySourceKey(key) {
+    const { error } = await supabase.from("internal_transfers").delete().eq("source_key", key);
+    if (error) throw error;
   },
   async deleteInternalTransfer(id) {
     const { error } = await supabase.from("internal_transfers").delete().eq("id", id);

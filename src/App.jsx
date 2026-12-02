@@ -12918,7 +12918,7 @@ function InternalTransfersPanel({transfers=[],vehicles=[],clients=[],osHistory=[
     {transfers.length>0&&<div style={{padding:"10px 16px",display:"flex",flexDirection:"column",gap:6}}>
       {transfers.map(t=>{
         const v=vehicles.find(x=>x.id===t.vehicle_id);
-        const osNum=t.os_number?`OS-${String(t.os_number).padStart(3,"0")}`:null;
+        const osNum=t.os_number?(t.auto&&t.division_from==="finishing"&&String(t.source_key||"").startsWith("auto-parts-fd:")?fmtOSFD(t.os_number):`OS-${String(t.os_number).padStart(3,"0")}`):null;
         return(<div key={t.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:B.gray800,borderRadius:10,border:`1px solid ${B.gray700}`}}>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginBottom:3}}>
@@ -14699,7 +14699,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.11.30.306";
+const APP_VERSION = "2026.12.02.307";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19560,18 +19560,22 @@ function MainApp() {
   };
 
   // ── Acerto interno automático: peças das tarefas da Finishing são pagas pela Performance (preço de venda + frete) ──
+  // Um acerto por OS da Finishing (auto-parts-fd:<veículo>:<nº FD>). Só mexe no acerto da OS FD aberta: ao encerrar, o acerto fica.
+  // Acerto antigo (auto-parts:<veículo>, um por carro) é convertido para a OS FD aberta, ou apagado se ela já tem o seu.
   useEffect(()=>{
     if(loading||!transfersLoaded||(adminRole!=="owner"&&adminRole!=="admin")) return;
     const tm=setTimeout(async()=>{
       for(const v of vehicles){
-        if(v.status==="delivered") continue;
-        const vts=tasks.filter(x=>x.vehicleId===v.id);
-        if(!vts.length) continue;
-        const amt=Math.round(vts.filter(x=>(x.division||"performance")==="finishing").reduce((a,x)=>{const c=taskCost(x,defaultRate);return a+c.mat+c.freight;},0)*100)/100;
-        const cur=internalTransfers.find(x=>x.source_key==="auto-parts:"+v.id);
+        if(!v.enteredAtFinishing||v.osNumberFinishing==null) continue; // sem OS FD aberta: acertos de OSs fechadas não mudam
+        const legacy=internalTransfers.find(x=>x.source_key==="auto-parts:"+v.id);
+        const key=`auto-parts-fd:${v.id}:${v.osNumberFinishing}`;
+        const own=internalTransfers.find(x=>x.source_key===key);
+        if(own&&legacy){ try{ await db.deleteInternalTransferBySourceKey(legacy.source_key); setInternalTransfers(p=>p.filter(x=>x.id!==legacy.id)); }catch(e){ console.error("acerto automático:",e); } }
+        const cur=own||legacy||null;
+        const amt=Math.round(tasks.filter(x=>x.vehicleId===v.id&&x.division==="finishing").reduce((a,x)=>{const c=taskCost(x,defaultRate);return a+c.mat+c.freight;},0)*100)/100;
         if(!cur&&amt<=0) continue;
-        if(cur&&Math.abs(Number(cur.amount)-amt)<0.005) continue;
-        try{ const r=await db.syncAutoPartsTransfer(v.id,amt,v.osNumber||null,cur); if(r) setInternalTransfers(p=>[r,...p.filter(x=>x.id!==r.id)]); else if(cur) setInternalTransfers(p=>p.filter(x=>x.id!==cur.id)); }catch(e){ console.error("acerto automático:",e); }
+        if(cur&&cur.source_key===key&&Number(cur.os_number)===Number(v.osNumberFinishing)&&Math.abs(Number(cur.amount)-amt)<0.005) continue;
+        try{ const r=await db.syncAutoPartsTransfer(v.id,amt,v.osNumberFinishing,cur); if(r) setInternalTransfers(p=>[r,...p.filter(x=>x.id!==r.id)]); else if(cur) setInternalTransfers(p=>p.filter(x=>x.id!==cur.id)); }catch(e){ console.error("acerto automático:",e); }
       }
     },2500);
     return()=>clearTimeout(tm);
@@ -20058,8 +20062,8 @@ function MainApp() {
   };
   const openNewOSFinishing=async(vid,employeeId,enteredAtStr)=>{
     try{
-      const osNumber=await db.openNewOSFinishing(vid,employeeId);
       const enteredAt=enteredAtStr?new Date(enteredAtStr).toISOString():new Date().toISOString();
+      const osNumber=await db.openNewOSFinishing(vid,employeeId,enteredAt);
       setVeh(p=>p.map(x=>x.id===vid?{
         ...x,
         osNumberFinishing:osNumber, enteredAtFinishing:enteredAt,

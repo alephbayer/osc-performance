@@ -2092,8 +2092,8 @@ async function renderElegantQuote(o) {
   }
   // Cliente / veículo
   cap("Cliente",mx,y+6,6.5,gray); cap("Veículo",colR,y+6,6.5,gray);
-  txt(doc.splitTextToSize(client?.name||"Não informado",cw/2-6)[0],mx,y+12,{b:true,s:10.5,c:ink});
-  txt(doc.splitTextToSize(vehTitle(vehicle)||"",cw/2-6)[0],colR,y+12,{b:true,s:10.5,c:ink});
+  { const fitB=(t,x)=>{ let sz=10.5; doc.setFont("helvetica","bold"); while(sz>8.5){ doc.setFontSize(sz); if(doc.getTextWidth(t)<=cw/2-6) break; sz-=0.5; } doc.setFontSize(sz); txt(doc.splitTextToSize(t,cw/2-6)[0],x,y+12,{b:true,s:sz,c:ink}); };
+    fitB(String(client?.name||"Não informado"),mx); fitB(String(vehTitle(vehicle)||""),colR); }
   txt(client?.phone?`Tel: ${fmtPh(client.phone)}`:"",mx,y+17.5,{s:9});
   txt(`Placa ${vehicle.plate||""}${vehicle.year?`  ·  ${vehicle.year}`:""}${vehicle.color?`  ·  ${vehicle.color}`:""}`,colR,y+17.5,{s:9});
   if(employee?.name) txt(`${perf?"Mecânico":"Responsável"}: ${employee.name}`,colR,y+22.5,{s:9});
@@ -2364,6 +2364,12 @@ async function renderElegantQuote(o) {
   const tl=(l,v,neg)=>{ txt(l,bx,y,{s:9,c:neg?red:body}); txt((neg?"– ":"")+R(v),cT,y,{s:9,c:neg?red:body,al:"right"}); y+=6; };
   const fm=featList.length>0; const extras=freightTotal>0||fuelTotal>0||towTotal>0||freightTotal2>0||importTot>0||osDiscountAmt>0||Math.abs(closingDisc)>=0.01;
   const showSub=!fm||extras||(partsTotal>0.004&&laborTotal>0.004);
+  if(!o.statement){
+    const nSub=(showSub?((!fm&&!o.partial)?2:(partsTotal>0.004?1:0)+(laborTotal>0.004?1:0)):0)+[freightTotal>0,fuelTotal>0,towTotal>0,freightTotal2>0,importTot>0,osDiscountAmt>0,closingDisc>=0.01].filter(Boolean).length;
+    const nPaid=(payments||[]).filter(p=>Math.abs(Number(p.amount))>=0.005).length;
+    const est=(showSub?17:6)+nSub*6+(oneLine?32:24)+(nPaid?42+nPaid*6:0)+(featList.length?110:80);
+    if(y>60&&y+est>H-24&&40+est<=H-24){ doc.addPage(); inTable=false; doc.setFillColor(...accent); doc.rect(mx,20,10,0.9,"F"); cap(divisionName,mx,30,7.5,ink); cap([vehicle.model,vehicle.plate].filter(Boolean).join("  ·  "),W-mx,30,7,gray,{align:"right"}); y=34; }
+  }
   need(70); y+=showSub?10:6; if(showSub){ hair(y,line,0.2,bx,W-mx); y+=7; }
   if(showSub){ const z=!fm&&!o.partial; if(z||partsTotal>0.004) tl("Peças e materiais",partsTotal); if(z||laborTotal>0.004) tl("Mão de obra",laborTotal); }
   if(freightTotal>0) tl("Frete das peças",freightTotal);
@@ -2438,7 +2444,7 @@ async function renderElegantQuote(o) {
 
   // Capa (propostas com serviços em destaque): logo, veículo e cliente; desenhada por último e movida para a 1ª página
   let closePg=0;
-  if(featList.length){
+  if(featList.length||(perf===false&&!o.partial&&!o.statement)){
     doc.addPage(); closePg=doc.getNumberOfPages();
     const cx=W/2, cy=H/2-18;
     const cc=(t,yy,sz,c,cs)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);doc.setTextColor(...c);const tx=String(t).toUpperCase();const wd=doc.getTextWidth(tx)+cs*(tx.length-1); doc.text(tx,cx-wd/2,yy,{charSpace:cs});};
@@ -14726,7 +14732,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.312";
+const APP_VERSION = "2026.12.02.313";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

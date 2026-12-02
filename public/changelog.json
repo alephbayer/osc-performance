@@ -4,6 +4,18 @@
     "changes": [
       {
         "type": "feat",
+        "text": "PDF da Finishing: mesma capa do orçamento, com o logo, o carro e o nome do cliente"
+      },
+      {
+        "type": "fix",
+        "text": "PDF de orçamento: formas de pagamento não vão mais sozinhas para outra página; o total vai junto"
+      },
+      {
+        "type": "fix",
+        "text": "PDF: nome do cliente longo não passa mais por cima do veículo no cabeçalho"
+      },
+      {
+        "type": "feat",
         "text": "Linha do tempo do carro: na Finishing o resumo mostra o valor do serviço (preço fechado) em vez de \"M.O. 1 un\"; o Chefe de Pintura passa a ver os materiais usados em cada tarefa, sem valores"
       },
       {

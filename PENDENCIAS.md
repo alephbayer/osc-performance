@@ -273,5 +273,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] Conferir no app ao vivo: abrir OS FD com responsável e data -> recarregar; acertos em Financeiro > Acertos Internos com FD-017, FD-016, FD-044 e sem duplicata. Enquanto algum aparelho estiver com a versão antiga aberta, ele pode recriar o acerto antigo; a versão nova apaga a duplicata. Só build verificado
 - [ ] Achado: OS FD fechada antes da correção com peças pode ter perdido o acerto automático (1 OS FD do histórico tem peças); conferir se precisa lançar à mão
 - [x] PDF do Financeiro (v2026.12.02.308): seção Acertos Internos usava campos que não existem e nunca aparecia; agora lê `date`/`division_from`/`division_to`/`vehicle_id`/`reason`, mostra OS (FD-xxx nos automáticos), veículo e data; vermelho quando a divisão do relatório paga, verde quando recebe; não entra no resultado (como antes). Período do cabeçalho com "a" no lugar da seta quebrada. Teste: `node scripts/pdf-test.cjs saida.pdf financeiro`. Não testado no app ao vivo
-- [ ] Sugestões ainda não decididas: serviços da Finishing no catálogo; Chefe de Pintura poder marcar "Pronto" (sem valores); Linha do tempo com resumo M.O./materiais na Finishing
+- [x] Chefe de Pintura marca Pronto/Reabrir na Finishing (v2026.12.02.309, prop `canMarkReady` no `VehicleCard`); Entregar/encerrar segue só com o gestor. Ao marcar Pronto na Finishing: push para gestor/admin ("Pronto (Finishing)") e para o cliente ("Acabamento concluído"); antes o cliente recebia "retomado". Conferido no preview local como Chefe de Pintura (botão aparece, sem valores); **não cliquei** (dados de produção)
+- [ ] **Aleph:** testar ao vivo como Chefe de Pintura: Pronto, Reabrir, e conferir o aviso no celular do gestor
+- [ ] Achado: o Chefe de Pintura vê o botão "+ Nova OS" na Finishing; decidir se pode abrir OS
+- [ ] Sugestões ainda não decididas: serviços da Finishing no catálogo; Linha do tempo com resumo M.O./materiais na Finishing
 

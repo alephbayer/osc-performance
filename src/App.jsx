@@ -6302,7 +6302,7 @@ function StockImportModal({ stock, onClose, onImport }) {
   </div>);
 }
 
-function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageOnMount=false,vehicle,tasks,employees,clients,stock,defaultRate,managerMode,onAddTask,onToggleTask:_onToggleTask,onDeleteTask,onUpdateTask:_onUpdateTask,onDeleteVehicle,onTransferMechanic,onTransferOwner,onUpdateVehicle,onConsumeStock,onReturnStock,hideManagerButtons=false,payments=[],onAddPayment,onDeletePayment,onUpdatePayment,company,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,onDeliverFinishing,isOwner=false,division="performance",onAddPurchaseOrder,purchaseOrders=[],onOpenOS=null,currentMechanic=null,onCreateAppointment=null,onPostTimeline=null}=props;
+function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageOnMount=false,vehicle,tasks,employees,clients,stock,defaultRate,managerMode,onAddTask,onToggleTask:_onToggleTask,onDeleteTask,onUpdateTask:_onUpdateTask,onDeleteVehicle,onTransferMechanic,onTransferOwner,onUpdateVehicle,onConsumeStock,onReturnStock,hideManagerButtons=false,payments=[],onAddPayment,onDeletePayment,onUpdatePayment,company,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,onDeliverFinishing,isOwner=false,division="performance",onAddPurchaseOrder,purchaseOrders=[],onOpenOS=null,currentMechanic=null,onCreateAppointment=null,onPostTimeline=null,canMarkReady=false}=props;
   const [clientNotes,setClientNotes]=useState([]);
   const [showClientNotes,setShowClientNotes]=useState(false);
   const [openNotes,setOpenNotes]=useState({});
@@ -6533,6 +6533,21 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
         {/* Divider */}
         {managerMode&&<div style={{height:1,background:`${B.gray600}55`,margin:"6px 0"}}/>}
 
+        {/* Chefe de Pintura (sem valores): só marcar Pronto / Reabrir; Entregar continua com o gestor */}
+        {!managerMode&&canMarkReady&&(()=>{
+          const curStatus=isFD?(vehicle.statusFinishing||"active"):vehicle.status;
+          const deliveredField=isFD?vehicle.deliveredAtFinishing:vehicle.deliveredAt;
+          const hasEstimated=vts.some(t=>(t.materials||[]).some(m=>m.estimated));
+          const bs={flex:1,border:"none",borderRadius:8,padding:"7px 0",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:4,fontSize:11,fontWeight:800};
+          return <div style={{display:"flex",gap:4,marginBottom:7}}>
+            {curStatus==="ready"&&!deliveredField
+              ?<button onClick={()=>onSetStatus&&onSetStatus(vehicle.id,"active")} style={{...bs,background:`${B.orange}33`,color:B.orange}}><IUndo s={12} c={B.orange}/>Reabrir</button>
+              :<button onClick={()=>{ if(hasEstimated){alert("Há materiais estimados. Peça ao administrativo para confirmar antes de marcar como pronto.");return;} onSetStatus&&onSetStatus(vehicle.id,"ready"); }}
+                style={{...bs,background:hasEstimated?`${B.amber}33`:`${B.blue}33`,color:hasEstimated?B.amber:B.blue}}>
+                {hasEstimated?<><IWarning s={12} c={B.amber}/>Estimados</>:<><ICheck s={12} c={B.blue}/>Pronto</>}
+              </button>}
+          </div>;
+        })()}
         {/* Tier 2 — Primários, permite wrap em múltiplas linhas */}
         <div style={{display:"flex",gap:4,flexWrap:"wrap",alignItems:"center"}}>
           {/* Urgente */}
@@ -14703,7 +14718,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.308";
+const APP_VERSION = "2026.12.02.309";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19909,7 +19924,12 @@ function MainApp() {
     try{
       await db.updateVehicle(vid,patch);
       const vModel=vehTitle(v)||v?.plate||"Veículo";
-      const statusLabel=newStatus==="paused"?"pausado (Finishing)":newStatus==="active"?"▶ retomado (Finishing)":"atualizado";
+      if(newStatus==="ready"){
+        db.sendPushToAdmins(`Pronto (Finishing) — ${vModel}`,`Serviços da Finishing concluídos${adminRole==="painter"?" (marcado pelo Chefe de Pintura)":""}. Falta conferir e encerrar a OS.`,"/?").catch(()=>{});
+        if(v?.clientId) db.sendPushToClient(v.clientId,`${vModel} — Acabamento concluído`,"O serviço de acabamento (Finishing) foi concluído.",`/?v=${vid}`).catch(()=>{});
+        return;
+      }
+      const statusLabel=newStatus==="paused"?"pausado (Finishing)":"retomado (Finishing)";
       pushToVehicleMechs(vid,`${vModel} — ${statusLabel}`,newStatus==="paused"?"O serviço de Finishing foi pausado.":"O serviço de Finishing foi retomado.");
       if(v?.clientId) db.sendPushToClient(v.clientId,`${vModel} — ${statusLabel}`,newStatus==="paused"?"O serviço de acabamento (Finishing) foi pausado momentaneamente.":"O serviço de acabamento (Finishing) foi retomado!",`/?portal=cliente`).catch(()=>{});
     }catch(e){errToast(e);}
@@ -21791,7 +21811,7 @@ function MainApp() {
               }}
               onAddMechanic={addVehicleMechanic} onRemoveMechanic={removeVehicleMechanic} onSetStatus={setVehicleStatusFinishing}
               onDeliver={deliverVehicleFinishing} onDeliverFinishing={deliverVehicleFinishing}
-              isOwner={adminRole==="owner"} division="finishing"
+              isOwner={adminRole==="owner"} division="finishing" canMarkReady={adminRole==="painter"}
               onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder(p);setPurchaseOrders(prev=>[r,...prev]);db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vehTitle(vehicles.find(x=>x.id===p.vehicleId))||"Veículo"}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(err){errToast(err);}}} purchaseOrders={purchaseOrders} onPostTimeline={postTimeline}/>)}
           </div>;
         })()}

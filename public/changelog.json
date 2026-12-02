@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Chefe de Pintura pode marcar o carro da Finishing como Pronto (e reabrir), sem ver valores; o gestor recebe o aviso e continua encerrando a OS"
+      },
+      {
         "type": "fix",
         "text": "Relatório financeiro em PDF: a seção de acertos internos volta a aparecer (com divisões, OS, veículo e data) e o período do cabeçalho sai legível"
       },

@@ -8,6 +8,7 @@
 // Orçamento (Agendamentos > Orçamentos): node scripts/pdf-test.cjs saida.pdf orcamento  (gera saida-perf.pdf e saida-fin.pdf)
 // Financeiro (acertos internos): node scripts/pdf-test.cjs saida.pdf financeiro  (gera saida-perf.pdf e saida-fin.pdf)
 // Conferência de entrega: node scripts/pdf-test.cjs saida.pdf entrega  (gera saida-perf.pdf e saida-fin.pdf)
+// OS fechada da Finishing pelo histórico: node scripts/pdf-test.cjs saida.pdf fechadafd
 // Depois: pdftoppm -r 70 -png saida.pdf pag   (e olhe cada página)
 const {jsPDF}=require('jspdf');
 const isInternalTask=t=>false;
@@ -177,4 +178,14 @@ async function entrega(){
  }
  console.log("ok",out+"-perf.pdf",out+"-fin.pdf");
 }
-(process.argv[3]==="entrega"?entrega():process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});
+async function fechadafd(){
+ const out=(process.argv[2]||"fechadafd.pdf").replace(/\.pdf$/,"");
+ __ext('async function generateFinishingClosedPDF(','generateFinishingClosedPDF');
+ const company={name:"OSC Group",address:"Estrada da Ilha, 2706 - Galpão 04, Guaratiba",phone:"21966816241",document:"23783927000140"};
+ const h={id:"h9",division:"finishing",os_number:31,delivered_at:"2026-11-28T15:00:00Z",total_value:3700,discount_note:"Cortesia no polimento",os_discount_pct:0};
+ const snap=[{id:"a",label:"Pintura de capô",hours:1,ratePerHour:2200,category:"Pintura",done:true,materials:[]},{id:"b",label:"Polimento técnico completo",hours:1,ratePerHour:1500,category:"Acabamento / Finalização",done:true,materials:[]},{id:"c",label:"Conferir carroceria",hours:0,category:"Acabamento / Finalização",done:true,materials:[]}];
+ await globalThis.generateFinishingClosedPDF({h,vehicle:{id:"v",model:"Dodge Challenger SRT8",plate:"EDU2J19",year:2010,color:"Amarelo",osNumber:174,notes:"nota da OS atual (não deve aparecer)"},client:{name:"Cliente Teste",phone:"21999999999"},company,defaultRate:420,tasks:snap,payments:[{osHistoryId:"h9",amount:3700,method:"pix",paidAt:"2026-11-28"}]});
+ require("fs").renameSync("fd-031-EDU2J19.pdf",out+".pdf");
+ console.log("ok",out+".pdf");
+}
+(process.argv[3]==="fechadafd"?fechadafd():process.argv[3]==="entrega"?entrega():process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

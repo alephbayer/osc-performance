@@ -2541,6 +2541,23 @@ async function generateFinishingPDF(vehicle, tasks, client, employee, defaultRat
   });
 }
 
+// OS fechada da Finishing (histórico do carro): mesmo motor e visual da Finishing, sem mecânico (operação de equipe),
+// com total e observação de fechamento e só os pagamentos daquela OS.
+async function generateFinishingClosedPDF({h, vehicle, client, company, defaultRate, tasks, payments=[]}) {
+  const all=(tasks||[]).filter(t=>!isInternalTask(t));
+  const osLabel=histOsLabel(h);
+  return renderElegantQuote({
+    vehicle:{...vehicle,osNumber:null,osNumberFinishing:h.os_number,fuelCost:0,fuels:[],tows:[],freights:[],importParts:[],osDiscountPctFinishing:Number(h.os_discount_pct||0)},
+    ts:all.filter(t=>!t.warranty), warrantyTs:all.filter(t=>t.warranty), client, employee:null, company, defaultRate,
+    accent:[168,85,247], accentText:[130,60,200], divisionName:"OSC Finishing Division", osLabel,
+    notes:"", checklist:[], perf:false,
+    payments:(payments||[]), osDiscountPct:Number(h.os_discount_pct||0),
+    closingTotal:h.total_value!=null?Number(h.total_value):undefined, closingNote:h.discount_note||"",
+    tagline:"OSC Finishing Division — Excelência em cada detalhe",
+    fileName:`${String(osLabel||"finishing").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}-${(vehicle.plate||"").replace(/\s/g,"")}.pdf`,
+  });
+}
+
 // Orçamento (Agendamentos > Orçamentos): converte os itens em "tarefas" e usa o mesmo motor dos PDFs da OS.
 // Valor de cada item = quoteItemTotal (M.O./valor + peças com markup). Item sem valor nenhum não aparece (só serviços cobrados).
 // Item do orçamento -> campos de tarefa: por hora (h × R$/h) ou valor fechado ("1x"); peças entram como "apenas orçamento"
@@ -11740,8 +11757,8 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
                     const rawFuels=Array.isArray(h.fuels)?h.fuels:(h.fuels?JSON.parse(JSON.stringify(h.fuels)):[]);
                     const rawTows=Array.isArray(h.tows)?h.tows:(h.tows?JSON.parse(JSON.stringify(h.tows)):[]);
                     const histVehicle={...vehicle,osNumber:h.os_number,plate:vehicle.plate,model:vehTitle(vehicle),fuelCost:Number(h.fuel_cost||0),fuels:rawFuels,tows:rawTows,freights:Array.isArray(h.freights)?h.freights:[],importParts:Array.isArray(h.import_parts)?h.import_parts:[],osDiscountPct:Number(h.os_discount_pct||0)};
-                    // Finishing: operação de equipe, sem mecânico no PDF
-                    const hEmployee=(h.division||"performance")==="finishing"?null:(employees.find(e=>(h.mechanic_ids||[]).includes(e.id))||null);
+                    if((h.division||"performance")==="finishing"){ await generateFinishingClosedPDF({h,vehicle:{...vehicle,model:vehTitle(vehicle)},client:hClient,company,defaultRate,tasks:hTasks,payments:payments.filter(p=>p.osHistoryId===h.id)}); setPdfLoading(null); return; }
+                    const hEmployee=employees.find(e=>(h.mechanic_ids||[]).includes(e.id))||null;
                     await generateQuotePDF(histVehicle,[],hClient,hEmployee,company,defaultRate,hTasks,payments.filter(p=>p.osHistoryId===h.id),{total:h.total_value!=null?Number(h.total_value):undefined,note:h.discount_note||"",osLabel:histOsLabel(h)});
                   }catch(err){alert("Erro ao gerar PDF: "+err.message);}
                   setPdfLoading(null);
@@ -14739,7 +14756,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.321";
+const APP_VERSION = "2026.12.02.322";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

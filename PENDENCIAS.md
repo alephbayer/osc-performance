@@ -317,6 +317,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 ## Dashboard / Início (2026-12-02)
 - Mapa: `DashHome` dentro do `MainApp`. Gestor: receita do mês (todos os pagamentos, duas divisões), alertas, OSs ativas, A receber (`ReceivablesPanel`), resumo do mês. Admin: alertas (com devedores em R$) + 4 cards, sem "+". Chefes: OSs ativas, tarefas, progresso da equipe, sem valores
 - [x] v2026.12.02.330: card "clientes com saldo em aberto" usa `computeReceivables` (mesma conta do A receber; crédito do cliente abatido, mostrado no cliente). Nos dados reais de hoje nada muda (10 OSs, 5 clientes, R$ 21.210,12; nenhum deles com crédito). Testado: build. Não testado no app ao vivo
+- [x] v2026.12.02.331: bloco "Em trabalho" no Início (`DashWorking`): mecânico, carro, placa, tarefas feitas e "desde HH:MM"; quem está sem carro numa linha. Gestor/admin veem todos; Chefe de Oficina só Performance; Chefe de Pintura só Finishing. Mesma regra do `workStale` (carro pausado/pronto/entregue não conta). Sem valores. Tocar leva à aba da divisão (não abre o card do carro). Testado: build. Não testado no app ao vivo
 - [ ] Receita do mês do Início soma as duas divisões e usa `paidAt||createdAt`; o Financeiro (`finResult`) separa por divisão e usa só `paidAt`. Decidir com o Aleph
 - [ ] "Clientes ativos" conta todos os clientes do cadastro (nome enganoso)
 - [ ] Admin sem atalho "Nova OS" no Início (o "+" do cabeçalho é só do gestor)

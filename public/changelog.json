@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Início mostra em qual carro cada mecânico está trabalhando, com tarefas feitas e horário; chefes veem só a própria divisão"
+      },
+      {
         "type": "fix",
         "text": "Início: clientes com saldo em aberto agora usam a mesma conta do painel A receber, com o crédito do cliente abatido"
       },

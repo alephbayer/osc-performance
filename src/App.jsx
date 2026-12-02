@@ -14905,7 +14905,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.330";
+const APP_VERSION = "2026.12.02.331";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21216,6 +21216,38 @@ function MainApp() {
     const today=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"});
     const todayCapital=today.charAt(0).toUpperCase()+today.slice(1);
 
+    // Quem está em qual carro (carro "em trabalho" de cada mecânico). div: all | performance | finishing
+    const DashWorking=({div})=>{
+      const emps=employees.filter(e=>e.active!==false&&(div==="all"||(div==="finishing"?e.division==="finishing":e.division!=="finishing")));
+      if(!emps.length) return null;
+      const rows=emps.map(e=>({e,v:e.working_vehicle_id&&!workStale(e,vehicles)?vehicles.find(x=>x.id===e.working_vehicle_id)||null:null}));
+      const on=rows.filter(r=>r.v).sort((a,b)=>(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
+      const off=rows.filter(r=>!r.v).map(r=>r.e.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt-BR"));
+      const since=iso=>{ if(!iso) return ""; const d=new Date(iso); const t=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); return d.toDateString()===new Date().toDateString()?`desde ${t}`:`desde ${d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}`; };
+      return(<>
+        <SL2 label="Em trabalho"/>
+        <div style={{background:B.gray800,borderRadius:14,border:`1px solid ${B.gray700}`,overflow:"hidden"}}>
+          {on.length===0&&<div style={{padding:"12px 16px",fontSize:12,color:B.gray500,textAlign:"center"}}>Nenhum carro marcado em trabalho</div>}
+          {on.map(({e,v},i)=>{
+            const fd=e.division==="finishing";
+            const vt=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===(fd?"finishing":"performance"));
+            const dn=vt.filter(t=>t.done).length;
+            return(<div key={e.id} onClick={()=>goSection("oficina",fd?"finishing":"clients")} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
+              <IWrench s={13} c={fd?FD.primary:B.orange}/>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:10,fontWeight:600,letterSpacing:".12em",textTransform:"uppercase",color:B.gray400}}>{e.name}</div>
+                <div style={{fontSize:13,color:B.white,marginTop:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/>{v.plate?<span style={{color:B.gray500}}> · {v.plate}</span>:null}</div>
+              </div>
+              <div style={{textAlign:"right",flexShrink:0}}>
+                {vt.length>0&&<div style={{fontSize:11,color:B.gray300}}>{dn}/{vt.length} tarefas</div>}
+                {e.working_since&&<div style={{fontSize:10,color:B.gray500,marginTop:1}}>{since(e.working_since)}</div>}
+              </div>
+            </div>);
+          })}
+          {off.length>0&&<div style={{padding:"9px 16px",borderTop:`1px solid ${B.gray700}`,fontSize:11,color:B.gray500}}>Sem carro marcado: {off.join(", ")}</div>}
+        </div>
+      </>);
+    };
     const AlertsBlock=()=>(<><MLArrivalsAlert show={adminRole==="owner"||adminRole==="admin"} onOpen={()=>goSection("cadastros","suppliers")}/><AlertsBlockInner/></>);
     const AlertsBlockInner=()=>{
       const hasPurchases=pendingPurchaseCount>0;
@@ -21324,6 +21356,7 @@ function MainApp() {
           <DashCard color={B.blue} icon={iconChart} label="Tarefas abertas" value={tasks.filter(t=>!t.done).length}/>
           <DashCard color={B.green} icon={iconChart} label="Concluídas hoje" value={tasks.filter(t=>t.done&&t.completedAt&&new Date(t.completedAt).toDateString()===new Date().toDateString()).length}/>
         </div>
+        <DashWorking div="performance"/>
         {mechProgress.length>0&&<>
           <SL2 label="Progresso da equipe"/>
           {mechProgress.map(({emp,tDone,tTotal})=>{
@@ -21358,6 +21391,7 @@ function MainApp() {
           <DashCard color={B.blue} icon={iconChart} label="Tarefas abertas" value={tasks.filter(t=>!t.done&&finVehIds.has(t.vehicleId)).length}/>
           <DashCard color={B.green} icon={iconChart} label="Concluídas hoje" value={tasks.filter(t=>finVehIds.has(t.vehicleId)&&t.done&&t.completedAt&&new Date(t.completedAt).toDateString()===new Date().toDateString()).length}/>
         </div>
+        <DashWorking div="finishing"/>
         {mechProgress.length>0&&<>
           <SL2 label="Progresso da equipe"/>
           {mechProgress.map(({emp,tDone,tTotal})=>{
@@ -21387,6 +21421,7 @@ function MainApp() {
           <DashCard color={B.blue} icon={iconPeople} label="Clientes ativos" value={clients.length} onClick={()=>goSection("oficina","clientsMonitor")}/>
           <DashCard color={B.purple} icon={iconBox} label="Itens estoque" value={stock.length} onClick={()=>goSection("gestao","stock")}/>
         </div>
+        <DashWorking div="all"/>
       </div>);
     }
 
@@ -21435,6 +21470,7 @@ function MainApp() {
         <DashCard color={FD.primary} icon={iconWrench} label="OSs ativas" value={finishingVehicleCount} sub="Finishing Div." onClick={()=>goSection("oficina","finishing")}/>
       </div>
 
+      <DashWorking div="all"/>
       <SL2 label="A receber"/>
       <ReceivablesPanel vehicles={vehicles} tasks={tasks} payments={payments} osHistory={osHistory} clients={clients} clientCredits={clientCredits} defaultRate={defaultRate} hide={hideRevenue} sales={sales}/>
 

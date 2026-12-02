@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "PDF de orçamento: nova capa com o logo, ano, marca e modelo do carro e o nome do cliente (a página do logo saiu do final)"
+      },
+      {
         "type": "fix",
         "text": "Chefe de Pintura não vê mais o botão Nova OS na Finishing (abrir OS fica com o gestor e o administrativo)"
       },

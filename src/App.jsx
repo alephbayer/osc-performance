@@ -2436,23 +2436,31 @@ async function renderElegantQuote(o) {
   }
   }
 
-  // Página de fechamento (propostas com serviços em destaque): assinatura da marca centralizada
+  // Capa (propostas com serviços em destaque): logo, veículo e cliente; desenhada por último e movida para a 1ª página
   let closePg=0;
   if(featList.length){
     doc.addPage(); closePg=doc.getNumberOfPages();
-    const cx=W/2, cy=H/2-8;
+    const cx=W/2, cy=H/2-18;
     const cc=(t,yy,sz,c,cs)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);doc.setTextColor(...c);const tx=String(t).toUpperCase();const wd=doc.getTextWidth(tx)+cs*(tx.length-1); doc.text(tx,cx-wd/2,yy,{charSpace:cs});};
     let ly=cy+10;
     try{
       const lg=await pdfImg("/osc-group-full-light.png"); const lw=96, lh=lw*lg.h/lg.w;
       doc.addImage(lg.d,lg.fmt,cx-lw/2,cy-lh/2,lw,lh); ly=cy+lh/2+4;
     }catch(e){ doc.setFont("helvetica","bold"); doc.setFontSize(26); doc.setTextColor(...ink); doc.text("OSC GROUP",cx,cy,{align:"center",charSpace:3}); cc("Performance  &  Finishing Division",cy+10,7.5,ink,2.4); }
-    if(company?.address) cc(company.address,ly+7,6.5,gray,1.2);
-    const ph=company?.phone?fmtPh(company.phone):""; if(ph) cc(ph,ly+13,6.5,gray,1.2);
+    // Capa: veículo (ano, marca e modelo) e, abaixo, o nome completo do cliente, em tom mais leve
+    const carTx=[vehicle?.year,vehTitle(vehicle)].filter(Boolean).join("  ");
+    const cliTx=String(client?.name||"").trim();
+    let cy2=ly+13;
+    if(carTx||cliTx){ doc.setFillColor(...accent); doc.rect(cx-5,cy2-6,10,0.6,"F"); cy2+=4; }
+    const wrapCS=(t,sz,cs)=>{ doc.setFont("helvetica","normal"); doc.setFontSize(sz); const maxW=W-2*mx-20, wd=v=>doc.getTextWidth(v)+cs*(v.length-1); const out=[]; let cur=""; String(t).toUpperCase().split(/\s+/).filter(Boolean).forEach(w=>{ const nx=cur?cur+" "+w:w; if(cur&&wd(nx)>maxW){ out.push(cur); cur=w; } else cur=nx; }); if(cur) out.push(cur); return out.slice(0,2); };
+    if(carTx){ wrapCS(carTx,9.5,2.6).forEach(l=>{ cc(l,cy2,9.5,ink,2.6); cy2+=6; }); cy2+=3; }
+    if(cliTx){ wrapCS(cliTx,7,1.8).forEach(l=>{ cc(l,cy2,7,gray,1.8); cy2+=5; }); }
   }
   // Rodapé de cada página
   const total=doc.getNumberOfPages()-(closePg?1:0);
   for(let pg=1;pg<=total;pg++){ doc.setPage(pg); hair(H-16); cap(divisionName,mx,H-10,6.5,gray); cap(`Página ${pg} / ${total}`,W-mx,H-10,6.5,gray,{align:"right"}); }
+  // A página da marca vira a capa (sem número; a numeração começa na página seguinte)
+  if(closePg) doc.movePage(closePg,1);
   // Nome da aba ao abrir o PDF: título do documento + número da OS + veículo (sem isso o leitor mostra "Sem título" ou o nome do arquivo)
   try{
     const tabTitle=[docTitle,String(osLabel||"").trim(),[vehTitle(vehicle),vehicle.plate].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
@@ -14718,7 +14726,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.310";
+const APP_VERSION = "2026.12.02.311";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

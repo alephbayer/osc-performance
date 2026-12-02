@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "PDF simples da Performance (OS e orçamento): mesma capa com o logo, o carro e o nome do cliente"
+      },
+      {
+        "type": "feat",
         "text": "Finishing sem mecânico atrelado: toda a equipe da Finishing vê todos os carros com OS aberta no portal e recebe os avisos; Nova OS, card do carro e PDF da Finishing não pedem nem mostram mais responsável"
       },
       {

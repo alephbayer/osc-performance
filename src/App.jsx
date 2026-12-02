@@ -5016,9 +5016,16 @@ function TaskLabel({task,onUpdate,readOnly=false}) {
 }
 
 // ─── TaskItem — Mechanic ──────────────────────────────────────────────────────
+// Botão que abre/fecha os materiais de um serviço (começa fechado)
+function MatToggle({count,open,onClick,extra}){
+  return <button onClick={onClick} style={{background:"none",border:`1px solid ${open?B.gray500:B.gray700}`,borderRadius:6,padding:"2px 8px",cursor:"pointer",color:count?B.gray300:B.gray500,fontSize:11,display:"inline-flex",alignItems:"center",gap:5,marginBottom:open?6:0}}>
+    <IBox s={11} c={count?B.gray300:B.gray500}/>{count?`Materiais · ${count}`:"Materiais"}{extra}{open?<IChevU s={10}/>:<IChevD s={10}/>}
+  </button>;
+}
 function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentEmployee=null}) {
   const mats = task.materials||[];
   const [newMat,setNewMat]=useState("");
+  const [matOpen,setMatOpen]=useState(false);
   const [newBrand,setNewBrand]=useState("");
   const [confirmDel,setConfirmDel]=useState(false);
   const [showUpdates,setShowUpdates]=useState(false);
@@ -5062,13 +5069,14 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
         onMouseEnter={e=>e.currentTarget.style.color=B.red} onMouseLeave={e=>e.currentTarget.style.color=B.gray600}><ITrash s={14}/></button>}
     </div>
     <div style={{marginLeft:30,marginTop:6}}>
-      {/* materials list */}
-      <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:mats.length?6:0}}>
+      {/* materials list (recolhível, começa fechada) */}
+      <MatToggle count={mats.length} open={matOpen} onClick={()=>setMatOpen(o=>!o)}/>
+      {matOpen&&<div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:mats.length?6:0}}>
         {mats.map((m,idx)=><MaterialChip key={idx} mat={m} idx={idx} onUpdate={updMat} onRemove={rmMat} readOnlyName editableQty/>)}
-      </div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      </div>}
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:matOpen?0:6}}>
         {/* add material */}
-        <div style={{display:"flex",flexDirection:"column",gap:4,flex:"1 1 160px"}}>
+        {matOpen&&<div style={{display:"flex",flexDirection:"column",gap:4,flex:"1 1 160px"}}>
           <div style={{display:"flex",alignItems:"center",gap:5,background:B.gray700,borderRadius:6,padding:"4px 9px"}}>
             <IBox s={12} c={B.gray400}/>
             <input value={newMat} onChange={e=>setNewMat(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addMat()} placeholder="+ Adicionar material"
@@ -5077,7 +5085,7 @@ function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentE
           </div>
           {newMat.trim()&&<input value={newBrand} onChange={e=>setNewBrand(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addMat()} placeholder="Marca (opcional)"
             style={{background:B.gray700,border:`1px solid ${B.gray600}`,borderRadius:6,padding:"3px 9px",outline:"none",color:B.gray300,fontSize:12,width:"100%",boxSizing:"border-box"}}/>}
-        </div>
+        </div>}
         {/* hours */}
         {own?<div style={{display:"flex",alignItems:"center",gap:5,background:B.gray700,borderRadius:6,padding:"4px 9px",flexShrink:0}}>
           <IClock s={12} c={B.gray400}/>
@@ -5133,6 +5141,7 @@ function TaskItemManager({task,defaultRate,stock,onToggle,onDelete,onUpdate,onCo
   const [showPOP,setShowPOP]=useState(false);
   const [confirmDel,setConfirmDel]=useState(false);
   const [newMat,setNewMat]=useState("");
+  const [matOpen,setMatOpen]=useState(false);
   const [newBrand,setNewBrand]=useState("");
   const [showUpdates,setShowUpdates]=useState(false);
   const [updateText,setUpdateText]=useState("");
@@ -5256,6 +5265,8 @@ function TaskItemManager({task,defaultRate,stock,onToggle,onDelete,onUpdate,onCo
 
       {/* ── Row 2: Materials ── */}
       <div style={{marginLeft:30,marginTop:7}}>
+        <MatToggle count={mats.length} open={matOpen} onClick={()=>setMatOpen(o=>!o)} extra={c.mat+c.freight>0?<span style={{color:B.gray500}}>· {fmtBRL(c.mat+c.freight)}</span>:null}/>
+        {matOpen&&<>
         <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:mats.length?6:0}}>
           {mats.map((m,idx)=><MaterialChip key={idx} mat={m} idx={idx} onUpdate={updMat} onRemove={rmMat} onCommit={commitQuote} showCost editableQty/>)}
         </div>
@@ -5297,6 +5308,7 @@ function TaskItemManager({task,defaultRate,stock,onToggle,onDelete,onUpdate,onCo
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg> Peças ({receivedOrders.length+availableReserved.length})
           </button>}
         </div>
+        </>}
       </div>
 
       {/* ── Row 3: Hours/Qty + Rate + Toggle — hidden for warranty ── */}
@@ -14869,7 +14881,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.325";
+const APP_VERSION = "2026.12.02.326";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

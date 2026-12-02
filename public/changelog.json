@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Materiais de cada serviço ficam recolhidos: o botão \"Materiais\" mostra a quantidade (e o total, para gestor e administrativo) e abre a lista e os botões de adicionar"
+      },
+      {
         "type": "fix",
         "text": "Carro em trabalho é limpo sozinho quando o carro é pausado, fica pronto, é entregue ou tem a OS fechada"
       },

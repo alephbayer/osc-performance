@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Card do carro em trabalho com borda laranja, destacado dos demais"
+      },
+      {
+        "type": "feat",
+        "text": "Marcar \"Trabalhar neste\" num carro pausado já o retoma automaticamente"
+      },
+      {
+        "type": "feat",
         "text": "Card do mecânico fechado mostra o carro em trabalho em destaque: foto, placa, marca e modelo, cor, ano, OS e progresso das tarefas; tocar abre o card"
       },
       {

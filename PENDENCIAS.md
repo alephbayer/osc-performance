@@ -17,6 +17,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Pausar/Retomar visível para todos (antes só gestor, no menu ···); no portal do mecânico grava status e tempo pausado da divisão dele e avisa os admins. Seção Pausados fechada por padrão (abre sozinha na busca ou com ?carro=)
 - [x] Aleph confirmou no app ao vivo (2026-12-02): "Em trabalho" aparece
 - [x] Card do mecânico fechado: faixa `WorkBanner` com o carro em trabalho (foto, placa, marca/modelo, cor, ano, OS, progresso) na OS agrupada e na aba Mecânicos; a linha pequena "Em trabalho: ..." saiu do cabeçalho (v2026.12.02.328). Teste: Aleph avalia se fica
+- [x] Card do carro em trabalho com borda laranja e brilho leve; "Trabalhar neste" num carro pausado retoma-o antes de marcar (v2026.12.02.329). Teste: conferir no app (principal e portal do mecânico).
 - [ ] Ainda conferir ao vivo: chefe e portal do mecânico (marcar em trabalho, pausar/retomar)
 - [x] Carro em trabalho limpo sozinho ao pausar, ficar pronto, entregar ou fechar a OS: gatilho `vehicles_clear_working` (migration 083, testado com rollback) + limpeza local na tela (v2026.12.02.325)
 - [x] v2026.12.02.324 tinha um hook (useMemo) depois dos `return` do MainApp, risco de travar a tela ao carregar; corrigido na v2026.12.02.325

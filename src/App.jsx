@@ -6352,11 +6352,12 @@ function StockImportModal({ stock, onClose, onImport }) {
 // ─── Carro em trabalho (um por mecânico) ──────────────────────────────────────
 // set(empId, vehicleId|null) vem de quem carrega os mecânicos (app principal ou portal do mecânico)
 const WorkCtx=React.createContext(null);
-function WorkChip({emp,vehicle}){
+function WorkChip({emp,vehicle,onResume=null}){
   const ctx=React.useContext(WorkCtx);
   if(!ctx||!emp) return null;
   const on=emp.working_vehicle_id===vehicle.id;
-  return <button onClick={e=>{e.stopPropagation();ctx.set(emp.id,on?null:vehicle.id);}} title={on?`Tirar de "em trabalho" de ${emp.name}`:`Marcar como o carro em trabalho de ${emp.name}`}
+  // Carro pausado marcado como "em trabalho" sai da pausa antes (senão a limpeza automática o tiraria em seguida)
+  return <button onClick={async e=>{e.stopPropagation();if(!on&&onResume) await onResume();ctx.set(emp.id,on?null:vehicle.id);}} title={on?`Tirar de "em trabalho" de ${emp.name}`:`Marcar como o carro em trabalho de ${emp.name}`}
     style={{background:on?`${B.orange}1f`:"none",border:`1px solid ${on?B.orange:B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:on?B.orange:B.gray400,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:600,flex:"0 0 auto"}}>
     <IWrench s={11} c={on?B.orange:B.gray400}/>{on?"Em trabalho":"Trabalhar neste"}
   </button>;
@@ -6537,6 +6538,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
   const renderTaskEditor=(t)=>managerMode
     ?<TaskItemManager key={t.id} task={t} defaultRate={defaultRate} stock={stock} employees={employees} onToggle={onToggleTask} onDelete={onDeleteTask} onUpdate={onUpdateTask} onConsumeStock={onConsumeStock} onReturnStock={onReturnStock} isFD={isFD} purchaseOrders={purchaseOrders} onOrderPart={orderPart} allTasks={tasks} reservedParts={(vehicle.partsList||[]).map((p,i)=>({...p,_idx:i}))} currentEmployee={employees.find(e=>e.id===vehicle.mechanicIds?.[0])||null}/>
     :<TaskItemMechanic key={t.id} task={t} employees={employees} onToggle={onToggleTask} onDelete={onDeleteTask} onUpdate={onUpdateTask} currentEmployee={currentMechanic}/>;
+  const isWork=!!workEmp&&workEmp.working_vehicle_id===vehicle.id;
   return (<>
     {orderTarget&&<OrderPartModal target={orderTarget} vehicleId={vehicle.id}
       onClose={()=>setOrderTarget(null)}
@@ -6549,7 +6551,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
       renderTask={renderTaskEditor} onAddTask={onAddTask} payments={payments}
       renderFull={()=><VehicleCard {...props} defaultOpen hidePageBtn openPageOnMount={false}/>}
       onClose={()=>{setShowPage(false);try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body)}
-    <div style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":B.gray700}`,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:"none"}}>
+    <div style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
       {/* header */}
       <div style={{display:"flex",alignItems:narrow?"flex-start":"center",flexWrap:narrow?"wrap":"nowrap",gap:10,background:B.gray700,padding:"10px 14px",cursor:"pointer"}} onClick={()=>setOpen(o=>!o)}>
         {/* Foto do carro + placa */}
@@ -6656,7 +6658,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
         {/* Tier 2 — Primários, permite wrap em múltiplas linhas */}
         <div style={{display:"flex",gap:4,flexWrap:"wrap",alignItems:"center"}}>
           {/* Em trabalho: marca este carro como o atual do mecânico desta lista */}
-          {workEmp&&<WorkChip emp={workEmp} vehicle={vehicle}/>}
+          {workEmp&&<WorkChip emp={workEmp} vehicle={vehicle} onResume={onSetStatus&&(division==="finishing"?(vehicle.statusFinishing||"active"):vehicle.status)==="paused"?()=>onSetStatus(vehicle.id,"active"):null}/>}
           {/* Pausar / Retomar: para todos; pausados vão para a seção Pausados */}
           {onSetStatus&&(()=>{
             const curStatus=division==="finishing"?(vehicle.statusFinishing||"active"):vehicle.status;
@@ -14903,7 +14905,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.328";
+const APP_VERSION = "2026.12.02.329";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

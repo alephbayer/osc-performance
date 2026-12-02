@@ -2444,7 +2444,7 @@ async function renderElegantQuote(o) {
 
   // Capa (propostas com serviços em destaque): logo, veículo e cliente; desenhada por último e movida para a 1ª página
   let closePg=0;
-  if(featList.length||(!o.partial&&!o.statement)){
+  if(featList.length||!o.statement){
     doc.addPage(); closePg=doc.getNumberOfPages();
     const cx=W/2, cy=H/2-18;
     const cc=(t,yy,sz,c,cs)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);doc.setTextColor(...c);const tx=String(t).toUpperCase();const wd=doc.getTextWidth(tx)+cs*(tx.length-1); doc.text(tx,cx-wd/2,yy,{charSpace:cs});};
@@ -14735,7 +14735,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.316";
+const APP_VERSION = "2026.12.02.317";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

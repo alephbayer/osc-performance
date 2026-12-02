@@ -14091,7 +14091,7 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
                 </button>
               {isOpen&&shownF.map(t=>{
                 const tPhotos=photosF.filter(p=>p.taskId===t.id);
-                const signer=t.completedByEmployeeId?employees.find(e=>e.id===t.completedByEmployeeId):null;
+                const signer=null; // Finishing: operação de equipe, o cliente não vê quem concluiu
                 return (<div key={t.id} style={{padding:"10px 12px",marginBottom:4,background:t.done?`${B.green}08`:B.gray900,borderRadius:10,border:`1px solid ${t.done?B.green+"22":B.gray700}`}}>
                   <div style={{display:"flex",alignItems:"flex-start",gap:8}}>
                     <PvIc n={t.done?"check":"box"} s={18} c={t.done?B.green:B.gray500} style={{marginTop:1}}/>
@@ -14735,7 +14735,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.315";
+const APP_VERSION = "2026.12.02.316";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -14986,7 +14986,8 @@ function PublicVehicleHistoryView({vehicleId,vehicles,tasks,employees,osHistory=
         const hTasks=(Array.isArray(h.tasks_snapshot)?h.tasks_snapshot:(h.tasksSnapshot||[])).filter(t=>!isInternalTask(t));
         const entryDate=h.entered_at?new Date(h.entered_at).toLocaleDateString("pt-BR"):null;
         const delivDate=h.delivered_at?new Date(h.delivered_at).toLocaleDateString("pt-BR"):null;
-        const mechs=(h.mechanic_ids||h.mechanicIds||[]).map(id=>employees.find(e=>e.id===id)?.name).filter(Boolean);
+        // Finishing: operação de equipe, sem nome de mecânico para o cliente
+        const mechs=(h.division||"performance")==="finishing"?[]:(h.mechanic_ids||h.mechanicIds||[]).map(id=>employees.find(e=>e.id===id)?.name).filter(Boolean);
         return (<div key={hi} style={S.card}>
           <div style={S.pad}>
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>

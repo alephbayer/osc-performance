@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Botão \"Materiais\" dos serviços mais visível: maior e em laranja quando o serviço tem materiais"
+      },
+      {
         "type": "feat",
         "text": "Materiais de cada serviço ficam recolhidos: o botão \"Materiais\" mostra a quantidade (e o total, para gestor e administrativo) e abre a lista e os botões de adicionar"
       },

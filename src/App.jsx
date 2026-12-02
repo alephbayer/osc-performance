@@ -5018,8 +5018,9 @@ function TaskLabel({task,onUpdate,readOnly=false}) {
 // ─── TaskItem — Mechanic ──────────────────────────────────────────────────────
 // Botão que abre/fecha os materiais de um serviço (começa fechado)
 function MatToggle({count,open,onClick,extra}){
-  return <button onClick={onClick} style={{background:"none",border:`1px solid ${open?B.gray500:B.gray700}`,borderRadius:6,padding:"2px 8px",cursor:"pointer",color:count?B.gray300:B.gray500,fontSize:11,display:"inline-flex",alignItems:"center",gap:5,marginBottom:open?6:0}}>
-    <IBox s={11} c={count?B.gray300:B.gray500}/>{count?`Materiais · ${count}`:"Materiais"}{extra}{open?<IChevU s={10}/>:<IChevD s={10}/>}
+  const col=count?B.orange:B.gray300;
+  return <button onClick={onClick} style={{background:count?`${B.orange}1a`:B.gray700,border:`1px solid ${count?B.orange+(open?"aa":"66"):(open?B.gray500:B.gray600)}`,borderRadius:7,padding:"5px 11px",cursor:"pointer",color:col,fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:6,marginBottom:open?6:0}}>
+    <IBox s={13} c={col}/>{count?`Materiais · ${count}`:"Materiais"}{extra}{open?<IChevU s={12} c={col}/>:<IChevD s={12} c={col}/>}
   </button>;
 }
 function TaskItemMechanic({task,onToggle,onDelete,onUpdate,employees=[],currentEmployee=null}) {
@@ -5265,7 +5266,7 @@ function TaskItemManager({task,defaultRate,stock,onToggle,onDelete,onUpdate,onCo
 
       {/* ── Row 2: Materials ── */}
       <div style={{marginLeft:30,marginTop:7}}>
-        <MatToggle count={mats.length} open={matOpen} onClick={()=>setMatOpen(o=>!o)} extra={c.mat+c.freight>0?<span style={{color:B.gray500}}>· {fmtBRL(c.mat+c.freight)}</span>:null}/>
+        <MatToggle count={mats.length} open={matOpen} onClick={()=>setMatOpen(o=>!o)} extra={c.mat+c.freight>0?<span style={{fontWeight:500,opacity:.8}}>· {fmtBRL(c.mat+c.freight)}</span>:null}/>
         {matOpen&&<>
         <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:mats.length?6:0}}>
           {mats.map((m,idx)=><MaterialChip key={idx} mat={m} idx={idx} onUpdate={updMat} onRemove={rmMat} onCommit={commitQuote} showCost editableQty/>)}
@@ -14881,7 +14882,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.326";
+const APP_VERSION = "2026.12.02.327";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

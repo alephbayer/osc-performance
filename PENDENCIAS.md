@@ -20,7 +20,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Carro em trabalho limpo sozinho ao pausar, ficar pronto, entregar ou fechar a OS: gatilho `vehicles_clear_working` (migration 083, testado com rollback) + limpeza local na tela (v2026.12.02.325)
 - [x] v2026.12.02.324 tinha um hook (useMemo) depois dos `return` do MainApp, risco de travar a tela ao carregar; corrigido na v2026.12.02.325
 
-- [x] Materiais de cada serviço recolhíveis, começam fechados (`MatToggle` em `TaskItemManager` e `TaskItemMechanic`); total em R$ só no do gestor (v2026.12.02.326)
+- [x] Materiais de cada serviço recolhíveis, começam fechados (`MatToggle` em `TaskItemManager` e `TaskItemMechanic`); total em R$ só no do gestor (v2026.12.02.326; botão em destaque na v2026.12.02.327; Aleph confirmou fechados no app)
 
 ## Mecânicos na nova OS
 - [x] Nova OS Performance herdava os mecânicos da OS anterior (o vínculo `vehicle_mechanics` ficava no carro e a abertura só somava). Agora `open_vehicle_os` (migration 074) remove os mecânicos que não são da Finishing e grava só o escolhido; estado local igual (v2026.11.30.293)

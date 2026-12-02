@@ -6717,7 +6717,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
             return(
               <button onClick={()=>{
                 if(hasEstimated){alert("Há materiais estimados. Confirme antes de marcar como pronto.");return;}
-                onSetStatus&&onSetStatus(vehicle.id,"ready");
+                if(onSetStatus&&window.confirm("Marcar o carro como pronto?")) onSetStatus(vehicle.id,"ready");
               }} style={{flex:1,background:hasEstimated?`${B.amber}33`:`${B.blue}33`,border:"none",borderRadius:8,padding:"7px 0",cursor:"pointer",color:hasEstimated?B.amber:B.blue,display:"flex",alignItems:"center",justifyContent:"center",gap:4,fontSize:11,fontWeight:800}}>
                 {hasEstimated?<><IWarning s={12} c={B.amber}/>Estimados</>:<><ICheck s={12} c={B.blue}/>Pronto</>}
               </button>);
@@ -6739,7 +6739,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
           return <div style={{display:"flex",gap:4,marginBottom:7}}>
             {curStatus==="ready"&&!deliveredField
               ?<button onClick={()=>onSetStatus&&onSetStatus(vehicle.id,"active")} style={{...bs,background:`${B.orange}33`,color:B.orange}}><IUndo s={12} c={B.orange}/>Reabrir</button>
-              :<button onClick={()=>{ if(hasEstimated){alert("Há materiais estimados. Peça ao administrativo para confirmar antes de marcar como pronto.");return;} onSetStatus&&onSetStatus(vehicle.id,"ready"); }}
+              :<button onClick={()=>{ if(hasEstimated){alert("Há materiais estimados. Peça ao administrativo para confirmar antes de marcar como pronto.");return;} if(onSetStatus&&window.confirm("Marcar o carro como pronto?")) onSetStatus(vehicle.id,"ready"); }}
                 style={{...bs,background:hasEstimated?`${B.amber}33`:`${B.blue}33`,color:hasEstimated?B.amber:B.blue}}>
                 {hasEstimated?<><IWarning s={12} c={B.amber}/>Estimados</>:<><ICheck s={12} c={B.blue}/>Pronto</>}
               </button>}
@@ -15002,7 +15002,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.339";
+const APP_VERSION = "2026.12.02.340";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

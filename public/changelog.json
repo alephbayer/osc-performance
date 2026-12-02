@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "feat",
+        "text": "Extrato da OS (portal e link de acompanhamento): mesma capa com o logo, o carro e o nome do cliente"
+      },
+      {
         "type": "fix",
         "text": "Termo de conferência de entrega da Finishing: quem conferiu pelo portal aparece como \"Equipe\" (Gestor e Admin continuam)"
       },

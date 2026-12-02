@@ -71,7 +71,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Revisão do orçamento QUW2C12: ponto duplo no escopo resumido, CNPJ formatado no cabeçalho, prazo só na tabela da capa quando há 1 serviço em Ficha, título da continuação cortado por palavra, página de investimento sem espaço vazio (v2026.11.24.206)
 - [x] Formas de pagamento não vão mais sozinhas para outra página: se o bloco final não cabe, subtotais e total vão junto, com o cabeçalho da marca (v2026.12.02.313)
 - [x] Capa também no PDF da Finishing fora do modo Ficha (OS e orçamento da Finishing); nome longo do cliente no cabeçalho diminui a fonte em vez de cobrir o veículo (v2026.12.02.313)
-- [x] Capa também no PDF simples da Performance e na cobrança parcial (v2026.12.02.317); só o extrato do portal fica sem capa (Performance simples desde a v2026.12.02.315)
+- [x] Capa também no PDF simples da Performance e na cobrança parcial (v2026.12.02.317) (Performance simples desde a v2026.12.02.315); extratos da OS (aberta e fechada) também têm capa desde a v2026.12.02.320
 - Sem poppler neste Mac: para ver PDFs, compilar um conversor PDFKit em Swift (ver nota da sessão) ou `brew install poppler`
 
 - [x] Capa do orçamento (modo Ficha): a página do logo saiu do final e virou a 1ª, com ano, marca e modelo do carro e o nome completo do cliente (cinza, menor). Capa sem número; numeração começa na página seguinte (v2026.12.02.311)

@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Linha do tempo do carro: na Finishing o resumo mostra o valor do serviço (preço fechado) em vez de \"M.O. 1 un\"; o Chefe de Pintura passa a ver os materiais usados em cada tarefa, sem valores"
+      },
+      {
+        "type": "feat",
         "text": "PDF de orçamento: nova capa com o logo, ano, marca e modelo do carro e o nome do cliente (a página do logo saiu do final)"
       },
       {

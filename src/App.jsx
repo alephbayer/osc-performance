@@ -14726,7 +14726,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.311";
+const APP_VERSION = "2026.12.02.312";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -15930,12 +15930,26 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
                 </div>
                 <div style={{flex:1,minWidth:0}}>
                   {renderRow(t,tlReview)}
+                  {!managerMode&&!tlReview&&openId!==t.id&&(()=>{
+                    // Chefe (sem valores): só os materiais usados, sem preço
+                    const mats=(t.materials||[]).filter(m=>m&&m.name);
+                    if(!mats.length) return null;
+                    const fmtN=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
+                    return (<div style={{padding:"0 14px 9px 14px",marginTop:-4,fontSize:11,color:B.gray500,lineHeight:1.5,borderBottom:`1px solid ${B.gray800}`}}>
+                      {mats.length} material{mats.length!==1?"is":""}: {mats.map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${fmtN(m.qty)}`:""}`).join(", ")}
+                    </div>);
+                  })()}
                   {managerMode&&!tlReview&&openId!==t.id&&(()=>{
                     const c=taskCost(t,defaultRate), mats=(t.materials||[]).filter(m=>m&&m.name);
                     const rate=t.ratePerHour!=null?Number(t.ratePerHour):Number(defaultRate||0), un=(t.rateType==="qty"||isFD)?"un":"h";
                     const fmtN=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
+                    // Finishing cobra por unidade (preço fechado): "Serviço R$ 1.700,00" ou "Serviço 2 × R$ 850,00 = R$ 1.700,00"
+                    const svc=isFD||t.rateType==="qty";
+                    const laborTxt=!(Number(t.hours)>0)?null:svc
+                      ?(Number(t.hours)===1?`Serviço ${fmtBRL(c.labor)}`:`Serviço ${fmtN(t.hours)} × ${fmtBRL(rate)} = ${fmtBRL(c.labor)}`)
+                      :`M.O. ${fmtN(t.hours)} ${un} × ${fmtBRL(rate)} = ${fmtBRL(c.labor)}`;
                     return (<div onClick={()=>setOpenId(t.id)} style={{padding:"0 14px 9px 14px",marginTop:-4,fontSize:11,color:B.gray400,cursor:"pointer",lineHeight:1.5,borderBottom:`1px solid ${B.gray800}`}}>
-                      <span>{Number(t.hours)>0?`M.O. ${fmtN(t.hours)} ${un} × ${fmtBRL(rate)} = ${fmtBRL(c.labor)}`:<span style={{color:B.amber}}>M.O. sem {un==="h"?"horas":"quantidade"}</span>}</span>
+                      <span>{laborTxt||<span style={{color:B.amber}}>{svc?"Serviço sem quantidade":"M.O. sem horas"}</span>}</span>
                       <span style={{color:B.gray600}}> · </span>
                       <span>{mats.length?`${mats.length} material${mats.length!==1?"is":""} ${fmtBRL(c.mat+c.freight)}`:"sem materiais"}</span>
                       {mats.length>0&&<div style={{color:B.gray500,marginTop:1}}>{mats.map(m=>`${m.name}${Number(m.qty||1)!==1?` ×${fmtN(m.qty)}`:""}`).join(", ")}</div>}

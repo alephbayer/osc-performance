@@ -279,5 +279,5 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Botão "+ Nova OS" da Finishing escondido para os chefes (`isChief`), decisão do Aleph (v2026.12.02.310). Não conferido ao vivo
 - [x] Catálogo da Finishing (2026-12-02, OK do Aleph): 29 serviços novos (`source_key` `fd-hist:*`), preço fechado por unidade = mediana das 95 tarefas FD do histórico e abertas; pintura completa, desmontagem/remontagem e podres com nota "orçar caso a caso". Só dados, sem mudança de código
 - [ ] **Aleph:** passar preços de PPF, vitrificação e envelopamento (sem histórico) para entrar no catálogo; conferir a lista em Mais > Catálogo de serviços
-- [ ] Sugestão ainda não decidida: Linha do tempo com resumo M.O./materiais na Finishing
+- [x] Linha do tempo (`VehicleStagesPage`, view "chrono") já existia na Finishing (mesma página). Ajustes v2026.12.02.312: tarefa por unidade (Finishing ou `rateType` qty) mostra "Serviço R$ X" (ou "Serviço 2 × R$ Y = R$ Z") no lugar de "M.O. 1 un ×"; chefes (sem `managerMode`) veem a linha de materiais sem valores. Só build verificado, não conferido na tela
 

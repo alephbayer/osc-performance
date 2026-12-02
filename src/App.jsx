@@ -6384,19 +6384,26 @@ function PausedFold({count,children,style,forceOpen=false}){
     {open&&children}
   </>;
 }
-// Seção recolhível genérica (mesmo visual da de pausados)
+// Seção recolhível com cabeçalho em pílula (mesmo visual de "Veículos em teste" / "Veículos em serviço")
 function FoldSection({label,icon,color,count,defaultOpen=false,forceOpen=false,children,style}){
   const [open0,setOpen]=useState(defaultOpen);
   const open=open0||forceOpen;
   if(!count) return null;
-  return <>
-    <div onClick={e=>{e.stopPropagation();setOpen(o=>!o);}} style={{display:"flex",alignItems:"center",gap:8,margin:"18px 2px 10px",color,cursor:"pointer",userSelect:"none",...style}}>
-      <span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase",display:"flex",alignItems:"center",gap:5}}>{icon}{label} · {count}</span>
-      <div style={{flex:1,height:1,background:`${color}33`}}/>
-      {open?<IChevU s={13} c={color}/>:<IChevD s={13} c={color}/>}
-    </div>
+  return <div style={style}>
+    <button onClick={e=>{e.stopPropagation();setOpen(o=>!o);}} style={{width:"100%",background:"none",border:"none",cursor:"pointer",padding:0,marginBottom:open?12:0}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <div style={{flex:1,height:1,background:`linear-gradient(90deg,${color}44,transparent)`}}/>
+        <div style={{display:"flex",alignItems:"center",gap:8,padding:"6px 16px",borderRadius:99,background:`linear-gradient(135deg,${color}18,${color}0c)`,border:`1px solid ${color}44`,color}}>
+          {icon}
+          <span style={{fontWeight:800,fontSize:12,color,letterSpacing:.5,textTransform:"uppercase"}}>{label}</span>
+          <span style={{fontWeight:700,fontSize:11,color,opacity:.7}}>{count}</span>
+          <span style={{fontSize:10,color,opacity:.6}}>{open?"▲":"▼"}</span>
+        </div>
+        <div style={{flex:1,height:1,background:`linear-gradient(270deg,${color}44,transparent)`}}/>
+      </div>
+    </button>
     {open&&children}
-  </>;
+  </div>;
 }
 // Faixa do carro em trabalho no cabeçalho do mecânico quando o card dele está fechado
 function WorkBanner({v,tasks=[],division="performance",onClick}){
@@ -9060,10 +9067,10 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
   const inConf=(vs)=>!!carroQ&&vs.some(v=>v.id===carroQ);
   return (<div style={{display:"flex",flexDirection:"column",gap:16}}>
     {(waitConf.length>0||readyDeliver.length>0)&&<div>
-      <FoldSection label="Aguardando conferência" icon={<Ic n="list"/>} color={B.amber} count={waitConf.length} defaultOpen={true} forceOpen={searching||inConf(waitConf)} style={{marginTop:4}}>
+      <FoldSection label="Aguardando conferência" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>} color={B.amber} count={waitConf.length} defaultOpen={true} forceOpen={searching||inConf(waitConf)} style={{marginBottom:16}}>
         <div style={{display:"flex",flexDirection:"column",gap:4}}>{waitConf.map(v=><div key={v.id}>{confLine(v)}{mkCard(v,null)}</div>)}</div>
       </FoldSection>
-      <FoldSection label="Prontos para entrega" icon={<Ic n="done"/>} color={B.green} count={readyDeliver.length} forceOpen={searching||inConf(readyDeliver)}>
+      <FoldSection label="Prontos para entrega" icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22V4"/><path d="M4 4h13l-2.5 4L17 12H4"/></svg>} color={B.green} count={readyDeliver.length} forceOpen={searching||inConf(readyDeliver)}>
         <div style={{display:"flex",flexDirection:"column",gap:4}}>{readyDeliver.map(v=><div key={v.id}>{confLine(v)}{mkCard(v,null)}</div>)}</div>
       </FoldSection>
     </div>}
@@ -14951,7 +14958,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.335";
+const APP_VERSION = "2026.12.02.336";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

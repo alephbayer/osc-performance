@@ -3,6 +3,10 @@
     "date": "2026-12-02",
     "changes": [
       {
+        "type": "fix",
+        "text": "Seções \"Aguardando conferência\" e \"Prontos para entrega\" com o mesmo visual das demais seções da OS"
+      },
+      {
         "type": "feat",
         "text": "OS Performance: painel no topo com os carros aguardando conferência de todos os mecânicos (mecânico e quantos serviços já foram conferidos) e os prontos para entrega; carros já conferidos saem do card do mecânico"
       },

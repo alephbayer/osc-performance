@@ -1608,6 +1608,9 @@ const isInternalTask=t=>{
   if(t.internal===false) return false;
   return !taskHasValue(t);
 };
+// Fechamento da OS: tarefa sem valor de hora próprio grava a MO padrão do momento no retrato do histórico,
+// para que mudar a MO padrão depois nunca altere OS já fechada (PDF, card e financeiro recalculam a partir do retrato)
+const freezeRate=(ts,defaultRate)=>(ts||[]).map(t=>t&&t.ratePerHour==null?{...t,ratePerHour:Number(defaultRate||0)}:t);
 const taskCost=(t,defaultRate)=>{
   const rateType = t.rateType || "hour";
   const rate  = t.ratePerHour!=null ? Number(t.ratePerHour) : Number(defaultRate||0);
@@ -15002,7 +15005,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.02.343";
+const APP_VERSION = "2026.12.03.344";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -20357,7 +20360,7 @@ function MainApp() {
       enteredAt: v.enteredAt,
       deliveredAt,
       totalPausedMs,
-      tasksSnapshot: vTasks,
+      tasksSnapshot: freezeRate(vTasks,defaultRate),
       fuelCost: v.fuelCost||0,
       fuels: v.fuels||[],
       tows: v.tows||[],
@@ -20493,7 +20496,7 @@ function MainApp() {
       osNumber:v.osNumberFinishing, clientId:v.clientId,
       mechanicIds:(v.mechanicIds||[]).filter(id=>{const e=employees.find(e=>e.id===id);return e?.division==="finishing";}),
       enteredAt:v.enteredAtFinishing, deliveredAt, totalPausedMs:v.totalPausedMsFinishing||0,
-      tasksSnapshot:finTasks, fuelCost:0, fuels:[], tows:[],
+      tasksSnapshot:freezeRate(finTasks,defaultRate), fuelCost:0, fuels:[], tows:[],
       osDiscountPct:v.osDiscountPctFinishing||0, totalValue, division:"finishing",
       photos: v.photosFinishing||[],
       partsListKeep: closeKeepParts(v.partsListFinishing,finTasks),

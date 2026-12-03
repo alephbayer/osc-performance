@@ -2364,14 +2364,15 @@ async function renderElegantQuote(o) {
   // desconto dado depois que a OS foi fechada (histórico): diferença entre o total calculado e o total gravado
   const closingRaw=(o.closingTotal!=null&&isFinite(Number(o.closingTotal)))?Math.round((grandPre-Number(o.closingTotal))*100)/100:0;
   // extrato de OS fechada: o total é sempre o gravado no fechamento (diferença vira desconto ou ajuste)
-  const closingDisc=(o.statement&&o.closed)?(Math.abs(closingRaw)>=0.01?closingRaw:0):(o.closingNote?Math.max(0,closingRaw):0);
+  // OS do histórico: o PDF sempre fecha no total gravado no fechamento (diferença vira "Desconto após o fechamento" ou "Ajuste no fechamento")
+  const closingDisc=Math.abs(closingRaw)>=0.01?closingRaw:0;
   const grandTotal=grandPre-closingDisc;
   const bx=W-mx-80;
   const tl=(l,v,neg)=>{ txt(l,bx,y,{s:9,c:neg?red:body}); txt((neg?"– ":"")+R(v),cT,y,{s:9,c:neg?red:body,al:"right"}); y+=6; };
   const fm=featList.length>0; const extras=freightTotal>0||fuelTotal>0||towTotal>0||freightTotal2>0||importTot>0||osDiscountAmt>0||Math.abs(closingDisc)>=0.01;
   const showSub=!fm||extras||(partsTotal>0.004&&laborTotal>0.004);
   if(!o.statement){
-    const nSub=(showSub?((!fm&&!o.partial)?2:(partsTotal>0.004?1:0)+(laborTotal>0.004?1:0)):0)+[freightTotal>0,fuelTotal>0,towTotal>0,freightTotal2>0,importTot>0,osDiscountAmt>0,closingDisc>=0.01].filter(Boolean).length;
+    const nSub=(showSub?((!fm&&!o.partial)?2:(partsTotal>0.004?1:0)+(laborTotal>0.004?1:0)):0)+[freightTotal>0,fuelTotal>0,towTotal>0,freightTotal2>0,importTot>0,osDiscountAmt>0,Math.abs(closingDisc)>=0.01].filter(Boolean).length;
     const nPaid=(payments||[]).filter(p=>Math.abs(Number(p.amount))>=0.005).length;
     const est=(showSub?17:6)+nSub*6+(oneLine?32:24)+(nPaid?42+nPaid*6:0)+(featList.length?110:80);
     if(y>60&&y+est>H-24&&40+est<=H-24){ doc.addPage(); inTable=false; doc.setFillColor(...accent); doc.rect(mx,20,10,0.9,"F"); cap(divisionName,mx,30,7.5,ink); cap([vehicle.model,vehicle.plate].filter(Boolean).join("  ·  "),W-mx,30,7,gray,{align:"right"}); y=34; }
@@ -15005,7 +15006,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.03.344";
+const APP_VERSION = "2026.12.03.345";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

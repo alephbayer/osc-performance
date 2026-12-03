@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "PDF de OS do histórico: total igual ao gravado no fechamento; a diferença aparece como \"Desconto após o fechamento\" (ou \"Ajuste no fechamento\")"
+      },
+      {
+        "type": "fix",
         "text": "Histórico de OSs: PDF, valores das tarefas e financeiro usam a mão de obra por hora da época do fechamento, não a atual; o PDF volta a bater com o total da OS"
       }
     ]

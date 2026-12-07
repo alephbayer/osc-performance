@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Catálogo da Finishing: serviço Martelinho de Ouro (terceirizado, sem preço fixo); escolhido no orçamento, o item já vem terceirizado"
+      },
+      {
+        "type": "feat",
         "text": "Finishing: nova categoria Martelinho de Ouro; ao escolhê-la, a tarefa (ou o item do orçamento) vira terceirizada automaticamente"
       },
       {

@@ -7148,8 +7148,8 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
             <IPlus s={12} c={B.orange}/>{sg}</button>))}
         </div>}
         <div style={{display:"flex",gap:6,marginTop:10,flexWrap:"wrap"}}>
-          <SvcPickInput value={newT} onChange={setNewT} onKeyDown={e=>e.key==="Enter"&&addT()} placeholder="Nova tarefa… (digite para buscar no catálogo)" division={isFD?"finishing":"performance"} defaultRate={defaultRate} showValues={!!managerMode}
-            onPick={sv=>{setNewT(sv.name);setNewPick(sv);const q=Number(sv.hours||0);setNewH(q?String(q):"");if(sv.category&&(isFD?CATEGORIES_FINISHING:CATEGORIES).some(c=>c.id===sv.category))setNewCat(sv.category);}}
+          <SvcPickInput value={newT} onChange={setNewT} onKeyDown={e=>e.key==="Enter"&&addT()} placeholder={isFD&&newCat===MARTELINHO?"Local da intervenção (ex.: porta dianteira esquerda)":"Nova tarefa… (digite para buscar no catálogo)"} division={isFD?"finishing":"performance"} defaultRate={defaultRate} showValues={!!managerMode}
+            onPick={sv=>{if(isFD&&sv.category===MARTELINHO){setNewT("");setNewPick(null);setNewH(sv.hours?String(Number(sv.hours)):"");setNewCat(MARTELINHO);return;}setNewT(sv.name);setNewPick(sv);const q=Number(sv.hours||0);setNewH(q?String(q):"");if(sv.category&&(isFD?CATEGORIES_FINISHING:CATEGORIES).some(c=>c.id===sv.category))setNewCat(sv.category);}}
             style={{flex:1,minWidth:130,padding:"7px 11px",borderRadius:7,border:`1px solid ${B.gray600}`,background:B.gray900,color:B.white,fontSize:13,outline:"none"}}/>
           <input value={newH} onChange={e=>setNewH(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addT()} type="number" inputMode="decimal" step="0.5" min="0" placeholder={isFD?"Qtd":"Horas"} title={isFD?"Quantidade (opcional)":"Tempo em horas (opcional)"}
             style={{width:64,padding:"7px 8px",borderRadius:7,border:`1px solid ${newH?B.orange+"88":B.gray600}`,background:B.gray900,color:B.white,fontSize:13,outline:"none"}}/>
@@ -10772,8 +10772,8 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
       <div style={{marginBottom:10}}>
         <div style={{fontSize:11,color:B.gray400,fontWeight:700,marginBottom:5,textTransform:"uppercase",letterSpacing:.5}}>Adicionar item manualmente</div>
         <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-          <SvcPickInput value={newItem.label} onChange={v=>setNewItem(p=>({...p,label:v}))} placeholder="Nome do serviço (busca no catálogo)" division={form.division||"performance"} defaultRate={defaultRate}
-            onPick={sv=>{const q=Number(sv.hours||0)||(sv.rate_type==="qty"?1:0);setNewItem(p=>({...p,label:sv.name,...(sv.category?{category:sv.category}:{}),...(sv.category===MARTELINHO?{outsourced:true,warranty:false}:{}),hours:q,price:Math.round(q*svcRate(sv,defaultRate)*100)/100}));}}
+          <SvcPickInput value={newItem.label} onChange={v=>setNewItem(p=>({...p,label:v}))} placeholder={newItem.category===MARTELINHO?"Local da intervenção (ex.: porta dianteira esquerda)":"Nome do serviço (busca no catálogo)"} division={form.division||"performance"} defaultRate={defaultRate}
+            onPick={sv=>{const q=Number(sv.hours||0)||(sv.rate_type==="qty"?1:0);setNewItem(p=>({...p,label:sv.category===MARTELINHO?"":sv.name,...(sv.category?{category:sv.category}:{}),...(sv.category===MARTELINHO?{outsourced:true,warranty:false}:{}),hours:q,price:Math.round(q*svcRate(sv,defaultRate)*100)/100}));}}
             style={{flex:2,minWidth:120,padding:"6px 8px",borderRadius:7,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:12,outline:"none"}}/>
           <input value={newItem.hours||""} type="number" placeholder="h" onChange={e=>setNewItemHours(parseFloat(e.target.value)||0)}
             style={{width:50,padding:"6px 8px",borderRadius:7,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:12,outline:"none"}}/>
@@ -15141,7 +15141,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.07.348";
+const APP_VERSION = "2026.12.07.349";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Martelinho de Ouro: ao escolher o serviço, o nome da tarefa passa a ser o local da intervenção (ex.: porta dianteira esquerda); a categoria já identifica o serviço"
+      },
+      {
+        "type": "feat",
         "text": "Catálogo da Finishing: serviço Martelinho de Ouro (terceirizado, sem preço fixo); escolhido no orçamento, o item já vem terceirizado"
       },
       {

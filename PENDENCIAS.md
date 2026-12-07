@@ -231,7 +231,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Coluna `vehicles.payment_terms` (migration 085, aplicada): uma condição por carro (Performance + Finishing), `{entry, installments:[{amount,date}], note, setBy, setAt}`; limpa sozinha quando o carro fica sem OS aberta. Editor na Conta Corrente (só Gestor/Administrativo, `PaymentTermsEditor`); etiqueta "Condição combinada" no card (managerMode). Cálculo único `termsSchedule`: entrada + parcelas vencidas; carro pronto (status Pronto ou tudo concluído em cada OS aberta) = saldo total; OS fechada = saldo total (decisão do Aleph). Usado no link (`publicFinInfo`, "A pagar agora" + roteiro), no portal (aba Conta) e no "A cobrar agora" do painel A receber (v2026.12.07.346)
 - [x] Testado: sem condição, link e A receber idênticos ao de antes nas 55 OSs abertas (dados reais); casos de borda do cálculo (parcela vencida x paga, pagamento parcial, acima do combinado, carro pronto, só na entrega, combinado maior que o total, Performance pronta com Finishing aberta); editor conferido em tela de celular com dados de exemplo
 - [ ] Não testado: salvar uma condição real no app ao vivo e ver o link `?v=` e o portal de um cliente com ela. **Aleph:** lançar numa OS e abrir o link
-- [ ] CLAUDE.md ainda diz "a última é a 069"; a última migration agora é a 085 (não alterei o CLAUDE.md)
+- [x] CLAUDE.md atualizado: última migration é a 085
 
 ## Correções de dados
 - [x] Fechar OS (Performance) não somava fretes do veículo nem peças importadas no total gravado, não os guardava no histórico e não os zerava no veículo (migration 062: `os_history.import_parts`). OS-127 (ASZ0D70) corrigida de R$ 11.897,80 para R$ 12.923,74 em 2026-11-24

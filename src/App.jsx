@@ -520,6 +520,68 @@ function openOsAccount(v,tasks,payments,defaultRate){
 // Portal do cliente (cartão do Início e aba Conta)
 const portalVehicleDue=openOsAccount;
 
+// ─── Condição de pagamento combinada (vehicles.payment_terms) ──────────────────
+// Uma por carro (Performance + Finishing). Formato: {entry, installments:[{amount,date}], note, setBy, setAt}.
+// Sem condição, vale a regra padrão (executedValue: peças/terceirizados integrais + 50% da M.O.).
+// Com condição, durante o serviço cobra-se: entrada + parcelas já vencidas; com o carro pronto, o saldo total.
+// OS fechada: sempre o saldo total (decisão do Aleph, 2026-12-07).
+const hasPaymentTerms=v=>!!(v&&v.paymentTerms&&typeof v.paymentTerms==="object");
+// Carro pronto: toda OS aberta está com status Pronto ou com todas as tarefas concluídas
+function vehicleWorkReady(v,tasks){
+  const divs=[];
+  if(v.enteredAt) divs.push({st:v.status,ts:tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance")});
+  if(v.enteredAtFinishing) divs.push({st:v.statusFinishing,ts:tasks.filter(t=>t.vehicleId===v.id&&t.division==="finishing")});
+  if(!divs.length) return false;
+  return divs.every(d=>d.st==="ready"||(d.ts.length>0&&d.ts.every(t=>t.done)));
+}
+function termsSchedule(v,total,tasks,paid=0,today=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})){
+  if(!hasPaymentTerms(v)) return null;
+  const t=v.paymentTerms, r2=n=>Math.round(n*100)/100;
+  const entry=r2(Math.max(0,Number(t.entry)||0));
+  const inst=(Array.isArray(t.installments)?t.installments:[]).filter(x=>Number(x.amount)>0&&x.date).map(x=>({amount:r2(Number(x.amount)),date:String(x.date).slice(0,10)})).sort((a,b)=>a.date.localeCompare(b.date));
+  const ready=vehicleWorkReady(v,tasks);
+  const dueInst=inst.filter(x=>x.date<=today);
+  const next=inst.find(x=>x.date>today)||null;
+  const planned=r2(entry+inst.reduce((a,x)=>a+x.amount,0));
+  const scheduled=r2(ready?total:Math.min(total,entry+dueInst.reduce((a,x)=>a+x.amount,0)));
+  // Situação de cada item: o pago cobre a entrada e depois as parcelas, em ordem
+  let left=Math.max(0,Number(paid)||0);
+  const items=[...(entry>0?[{label:"Entrada",amount:entry,date:null}]:[]),...inst.map((x,i)=>({label:`Parcela ${i+1}`,amount:x.amount,date:x.date}))].map(x=>{
+    const cov=Math.min(left,x.amount); left=r2(left-cov);
+    const st=cov>=x.amount-0.005?"paid":(!x.date||x.date<=today)?"due":"future";
+    return {...x,covered:r2(cov),status:st};
+  });
+  return {entry,inst,dueInst,next,ready,planned,scheduled,rest:r2(Math.max(0,total-planned)),items,note:String(t.note||"").trim()};
+}
+const fmtDayBR=d=>{ const [y,m,dd]=String(d||"").slice(0,10).split("-"); return dd?`${dd}/${m}/${y}`:""; };
+// Texto curto do "a pagar agora" com condição combinada
+function termsNoteText(s,fmt=fmtBRL){
+  if(!s) return "";
+  if(s.ready) return "Serviço pronto: saldo total, conforme combinado";
+  const parts=[];
+  if(s.entry>0) parts.push("entrada");
+  if(s.dueInst.length) parts.push(s.dueInst.length===1?"parcela vencida":`${s.dueInst.length} parcelas vencidas`);
+  const base=parts.length?`Conforme combinado: ${parts.join(" e ")}`:"Conforme combinado: pagamento na entrega";
+  const nx=s.items.find(x=>x.status==="future"); // próxima parcela ainda não coberta pelo que já foi pago
+  return base+(nx?` · próxima: ${fmt(nx.amount-nx.covered)} em ${fmtDayBR(nx.date)}`:"");
+}
+// Roteiro combinado para o cliente (link e portal)
+function TermsSchedule({s,fmt=fmtBRL,style}){
+  if(!s) return null;
+  const col={paid:B.green,due:B.amber,future:B.gray400};
+  const txt=x=>x.status==="paid"?"Pago":x.status==="due"?(x.covered>0.005?`Falta ${fmt(x.amount-x.covered)}`:x.date?"Vencida":"Agora"):`Vence ${fmtDayBR(x.date)}`;
+  return (<div style={{marginTop:10,borderTop:`1px solid ${B.gray700}`,paddingTop:8,...style}}>
+    <div style={{fontSize:9.5,letterSpacing:".16em",textTransform:"uppercase",color:B.gray500,fontWeight:600,marginBottom:4}}>Condição combinada</div>
+    {s.items.map((x,i)=><div key={i} style={{display:"flex",alignItems:"baseline",gap:8,fontSize:12,padding:"3px 0"}}>
+      <span style={{flex:1,color:B.gray200}}>{x.label}{x.date?<span style={{color:B.gray500}}> · {fmtDayBR(x.date)}</span>:null}</span>
+      <span style={{color:B.gray300,fontVariantNumeric:"tabular-nums"}}>{fmt(x.amount)}</span>
+      <span style={{fontSize:10.5,fontWeight:600,color:col[x.status],minWidth:62,textAlign:"right"}}>{txt(x)}</span>
+    </div>)}
+    {s.rest>0.005&&<div style={{display:"flex",gap:8,fontSize:12,padding:"3px 0"}}><span style={{flex:1,color:B.gray200}}>Restante na entrega</span><span style={{color:B.gray300,fontVariantNumeric:"tabular-nums"}}>{fmt(s.rest)}</span><span style={{minWidth:62}}/></div>}
+    {s.note&&<div style={{fontSize:11.5,color:B.gray400,marginTop:6,lineHeight:1.45,whiteSpace:"pre-wrap"}}>{s.note}</div>}
+  </div>);
+}
+
 function PortalVehicleCard({v,tasks,payments,defaultRate,onOpen,onPhoto}) {
   const vts=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty);
   const done=vts.filter(t=>t.done).length;
@@ -933,6 +995,16 @@ function ClientPortal({client,company={},vehicles,tasks,employees,payments,osHis
                 {(()=>{
                   const doneTasksAll=[...(v.enteredAt?perfTasks:[]),...(v.enteredAtFinishing?finTasks:[])];
                   const executedAll=(v.enteredAt?executedValue(perfTasks,defaultRate,v.osDiscountPct,vehicleExtras(v),true):0)+(v.enteredAtFinishing?executedValue(finTasks,defaultRate,v.osDiscountPctFinishing,0,true):0);
+                  const terms=termsSchedule(v,totalDue,[...perfTasks,...finTasks],totalPaid);
+                  if(terms){ const now=Math.max(0,terms.scheduled-totalPaid);
+                    return <div style={{margin:"0 14px 12px",borderRadius:10,padding:"10px 14px",background:now>0.005?`${B.amber}12`:`${B.green}12`,border:`1px solid ${now>0.005?B.amber:B.green}33`}}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:8}}>
+                        <span style={{fontSize:12,fontWeight:700,color:now>0.005?B.amber:B.green}}>{now>0.005?"A pagar agora":"Nada a pagar agora"}</span>
+                        {now>0.005&&<span style={{fontSize:16,fontWeight:800,color:B.white}}>{fmtBRL(now)}</span>}
+                      </div>
+                      <div style={{fontSize:11,color:B.gray400,marginTop:3}}>{termsNoteText(terms)}</div>
+                      <TermsSchedule s={terms}/>
+                    </div>; }
                   return <ExecutedStrip style={{margin:"0 14px 12px",borderRadius:10}} executed={executedAll} total={totalDue}
                     done={doneTasksAll.filter(t=>t.done).length} count={doneTasksAll.length}
                     boughtValue={boughtPendingValue(doneTasksAll,defaultRate)} outsourcedValue={outsourcedOpenValue(doneTasksAll,defaultRate)} advance paid={totalPaid}/>;
@@ -1322,7 +1394,8 @@ function computeReceivables(vehicles,tasks,payments,osHistory,clients,clientCred
   vehicles.forEach(v=>{
     if(!(v.enteredAt||v.enteredAtFinishing)) return;
     const {perfTasks,finTasks,total,paid}=openOsAccount(v,tasks,payments,defaultRate);
-    const invested=Math.min(total,(v.enteredAt?executedValue(perfTasks,defaultRate,v.osDiscountPct,vehicleExtras(v),true):0)+(v.enteredAtFinishing?executedValue(finTasks,defaultRate,v.osDiscountPctFinishing,0,true):0));
+    const terms=termsSchedule(v,total,tasks,paid);
+    const invested=terms?terms.scheduled:Math.min(total,(v.enteredAt?executedValue(perfTasks,defaultRate,v.osDiscountPct,vehicleExtras(v),true):0)+(v.enteredAtFinishing?executedValue(finTasks,defaultRate,v.osDiscountPctFinishing,0,true):0));
     const collect=Math.max(0,invested-paid), receive=Math.max(0,total-paid);
     if(receive<0.01&&collect<0.01) return;
     const c=get(v.clientId);
@@ -6671,18 +6744,19 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
         </div>}
         {managerMode&&total>0&&(()=>{const bal=total-vehiclePaid(vehicle.id,payments,isFD?"finishing":"performance");
           const inv=executed>0&&<div style={{fontSize:10,color:B.green,fontWeight:700}}><Ic n="done"/> {fmtBRL(executed)} investido</div>;
+          const ct=hasPaymentTerms(vehicle)&&<div style={{fontSize:9.5,color:B.blue,fontWeight:600,letterSpacing:".04em"}}>Condição combinada</div>;
           const owe=bal>0
             ?<div style={{fontSize:10,color:B.red,fontWeight:700}}>Deve {fmtBRL(bal)}</div>
             :<div style={{fontSize:10,color:B.green,fontWeight:700,display:"flex",alignItems:"center",gap:3,justifyContent:"flex-end"}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Pago</div>;
           return narrow
           ?<div style={{order:4,flexBasis:"100%",marginLeft:0,display:"flex",alignItems:"flex-end",justifyContent:"space-between",gap:10,paddingTop:6,borderTop:`1px solid ${B.gray600}`}}>
             <div><div style={{fontSize:10,color:B.gray400}}>Total OS</div><div style={{fontSize:15,fontWeight:800,color:B.amber,lineHeight:1.2,whiteSpace:"nowrap"}}>{fmtBRL(total)}</div></div>
-            <div style={{textAlign:"right",whiteSpace:"nowrap"}}>{inv}{owe}</div>
+            <div style={{textAlign:"right",whiteSpace:"nowrap"}}>{inv}{owe}{ct}</div>
           </div>
           :<div style={{textAlign:"right",flexShrink:0,marginRight:4}}>
             <div style={{fontSize:11,color:B.gray400}}>Total OS</div>
             <div style={{fontSize:14,fontWeight:800,color:B.amber}}>{fmtBRL(total)}</div>
-            {inv}{owe}
+            {inv}{owe}{ct}
           </div>;})()}
         {/* action buttons — wrapped grid of 4 per row, outside the header */}
         <div style={{display:"flex",gap:5,flexShrink:0,order:2}} onClick={e=>e.stopPropagation()}>
@@ -7317,6 +7391,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
       items={clients.filter(c=>c.id!==vehicle.clientId).map(c=>({id:c.id,label:c.name,sub:c.phone,icon:<IUser s={15} c={B.blue}/>}))}
       onPick={id=>{onTransferOwner(vehicle.id,id);setXfO(false);}} onClose={()=>setXfO(false)}/>}
     {showAccount&&<AccountModal vehicle={vehicle} tasks={tasks} payments={payments} defaultRate={defaultRate} client={cli} company={company}
+      canEditTerms={managerMode&&!!onUpdateVehicle} actor={isOwner?"Gestor":"Administrativo"} onSaveTerms={t=>onUpdateVehicle(vehicle.id,{paymentTerms:t})}
       onAddPayment={onAddPayment} onDeletePayment={onDeletePayment} onUpdatePayment={onUpdatePayment} onClose={()=>setSA(false)}/>}
     {confirmDelV&&<ConfirmModal title="Excluir OS?" message={<>Deseja excluir a OS de <b style={{color:B.white}}><VehName v={vehicle}/></b>? As tarefas desta {isFD?"Finishing":"Performance"} serão removidas, mas o veículo e seus dados continuam no sistema.</>} confirmLabel="Excluir OS" onConfirm={async()=>{
       // Remove tasks for this division only
@@ -7576,7 +7651,52 @@ function ClientPaymentsHistory({cliV,payments,osHistory=[]}) {
 
 // ─── StockTab ─────────────────────────────────────────────────────────────────
 // ─── Account Current Modal (conta corrente da OS) ─────────────────────────────
-function AccountModal({vehicle,tasks,payments,defaultRate,onAddPayment,onDeletePayment,onUpdatePayment,onClose,client,company}) {
+// Editor da condição combinada (só Gestor/Administrativo). Entrada + roteiro de parcelas; o restante vence na entrega.
+function PaymentTermsEditor({vehicle,total,actor,onSave,onClose}){
+  const t=vehicle.paymentTerms||{};
+  const [entry,setEntry]=useState(t.entry?String(t.entry):"");
+  const [rows,setRows]=useState((t.installments||[]).map(x=>({amount:String(x.amount),date:String(x.date||"").slice(0,10)})));
+  const [note,setNote]=useState(t.note||"");
+  const num=x=>parseFloat(String(x||"").replace(",","."))||0;
+  const planned=Math.round((num(entry)+rows.reduce((a,r)=>a+num(r.amount),0))*100)/100;
+  const rest=Math.round((total-planned)*100)/100;
+  const bad=rows.some(r=>num(r.amount)>0&&!r.date);
+  const inp={minWidth:0,padding:"7px 9px",borderRadius:7,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:12,outline:"none",fontFamily:"inherit"};
+  const lab={fontSize:9.5,letterSpacing:".16em",textTransform:"uppercase",color:B.gray500,fontWeight:600,margin:"10px 0 5px"};
+  const save=()=>{
+    if(bad) return;
+    const inst=rows.filter(r=>num(r.amount)>0&&r.date).map(r=>({amount:Math.round(num(r.amount)*100)/100,date:r.date})).sort((a,b)=>a.date.localeCompare(b.date));
+    onSave({entry:Math.round(num(entry)*100)/100,installments:inst,note:note.trim(),setBy:actor||"",setAt:new Date().toISOString()});
+  };
+  return (<div style={{background:B.gray900,border:`1px solid ${B.blue}55`,borderRadius:12,padding:"12px 14px",marginBottom:14}}>
+    <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8}}>
+      <span style={{fontSize:9.5,letterSpacing:".16em",textTransform:"uppercase",color:B.blue,fontWeight:600}}>Condição combinada</span>
+      <span style={{fontSize:11,color:B.gray400}}>Total da OS {fmtBRL(total)}</span>
+    </div>
+    <div style={{fontSize:11,color:B.gray400,marginTop:4,lineHeight:1.45}}>Vale para o link e o portal enquanto a OS estiver aberta. O restante vence na entrega (carro pronto). Pagamentos parciais continuam livres.</div>
+    <div style={lab}>Entrada (agora)</div>
+    <input value={entry} onChange={e=>setEntry(e.target.value)} placeholder="0,00 (sem entrada)" type="number" step="0.01" inputMode="decimal" style={{...inp,width:"100%",boxSizing:"border-box"}}/>
+    <div style={lab}>Roteiro de pagamento</div>
+    {rows.map((r,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:6,marginBottom:6}}>
+      <input value={r.amount} onChange={e=>setRows(rs=>rs.map((x,j)=>j===i?{...x,amount:e.target.value}:x))} placeholder="Valor" type="number" step="0.01" inputMode="decimal" style={inp}/>
+      <input value={r.date} onChange={e=>setRows(rs=>rs.map((x,j)=>j===i?{...x,date:e.target.value}:x))} type="date" style={inp}/>
+      <button type="button" onClick={()=>setRows(rs=>rs.filter((_,j)=>j!==i))} aria-label="Remover parcela" style={{background:"none",border:"none",color:B.gray500,cursor:"pointer",padding:"0 4px",display:"flex",alignItems:"center"}}><ITrash s={14}/></button>
+    </div>)}
+    <button type="button" onClick={()=>setRows(rs=>[...rs,{amount:"",date:""}])} style={{background:"none",border:`1px dashed ${B.gray600}`,borderRadius:7,padding:"6px 10px",color:B.gray300,fontSize:11.5,cursor:"pointer",fontFamily:"inherit",width:"100%"}}>+ Parcela</button>
+    {bad&&<div style={{fontSize:11,color:B.red,marginTop:6}}>Informe a data de cada parcela.</div>}
+    <div style={{display:"flex",justifyContent:"space-between",fontSize:11.5,marginTop:10,color:rest<-0.005?B.red:B.gray300}}>
+      <span>{rest<-0.005?"Combinado passa do total da OS em":"Restante na entrega"}</span><b style={{fontWeight:600}}>{fmtBRL(Math.abs(rest))}</b>
+    </div>
+    <div style={lab}>Observação para o cliente (opcional)</div>
+    <textarea value={note} onChange={e=>setNote(e.target.value)} rows={2} placeholder="Ex.: entrada para compra das peças; saldo em 2 vezes" style={{...inp,width:"100%",boxSizing:"border-box",resize:"vertical"}}/>
+    <div style={{display:"grid",gridTemplateColumns:hasPaymentTerms(vehicle)?"1fr 1fr 1fr":"1fr 1fr",gap:6,marginTop:10}}>
+      <button type="button" onClick={save} disabled={bad} style={{padding:"8px 0",borderRadius:7,background:bad?B.gray700:B.blue,border:"none",color:B.white,fontWeight:600,fontSize:12,cursor:bad?"not-allowed":"pointer"}}>Salvar</button>
+      {hasPaymentTerms(vehicle)&&<button type="button" onClick={()=>{ if(window.confirm("Voltar para a regra padrão (peças e terceirizados integrais + 50% da mão de obra)?")) onSave(null); }} style={{padding:"8px 0",borderRadius:7,background:B.gray800,border:`1px solid ${B.gray600}`,color:B.gray200,fontSize:12,cursor:"pointer"}}>Regra padrão</button>}
+      <button type="button" onClick={onClose} style={{padding:"8px 0",borderRadius:7,background:B.gray800,border:`1px solid ${B.gray600}`,color:B.gray200,fontSize:12,cursor:"pointer"}}>Cancelar</button>
+    </div>
+  </div>);
+}
+function AccountModal({vehicle,tasks,payments,defaultRate,onAddPayment,onDeletePayment,onUpdatePayment,onClose,client,company,canEditTerms=false,onSaveTerms,actor}) {
   const perfTasks=tasks.filter(t=>t.vehicleId===vehicle.id&&(t.division||"performance")==="performance");
   const finTasks=tasks.filter(t=>t.vehicleId===vehicle.id&&t.division==="finishing");
   const hasBoth=perfTasks.length>0&&finTasks.length>0;
@@ -7590,6 +7710,7 @@ function AccountModal({vehicle,tasks,payments,defaultRate,onAddPayment,onDeleteP
   const [confirmDelPay,setConfirmDelPay]=useState(null);
   const [editingPay,setEditingPay]=useState(null); // {id, amount, method, note, paidAt}
   const [openPay,setOpenPay]=useState(null); // pagamento com as ações abertas
+  const [editTerms,setEditTerms]=useState(false);
   const [payDiv,setPayDiv]=useState(hasBoth?"split":hasPerformance?"performance":"finishing");
   const [perfStr,setPerfStr]=useState("");
   const cc=React.useContext(CreditCtx);
@@ -7649,8 +7770,14 @@ function AccountModal({vehicle,tasks,payments,defaultRate,onAddPayment,onDeleteP
             </div>
             {hasBoth?<>{line("Performance",B.orange,perfTotal,perfPaid)}{line("Finishing",FD.primary,finTotal,finPaid)}</>
               :line("Total da OS",B.gray300,total,paid)}
+            {canEditTerms&&(()=>{ const ts=termsSchedule(vehicle,total,tasks,paid);
+              return <div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 0 4px",borderTop:`1px solid ${B.gray700}`,fontSize:11.5}}>
+                <span style={{flex:1,minWidth:0,color:ts?B.blue:B.gray400}}>{ts?<><b style={{fontWeight:600}}>Condição combinada</b> · a cobrar agora {fmtBRL(Math.max(0,ts.scheduled-paid))}</>:"Cobrança padrão: peças e terceirizados + 50% da M.O."}</span>
+                {!editTerms&&<button type="button" onClick={()=>setEditTerms(true)} style={{background:"none",border:`1px solid ${B.blue}66`,borderRadius:99,padding:"3px 10px",color:B.blue,fontSize:11,fontWeight:600,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>{ts?"Editar":"Condição combinada"}</button>}
+              </div>; })()}
           </div>);
         })()}
+        {canEditTerms&&editTerms&&<PaymentTermsEditor vehicle={vehicle} total={total} actor={actor} onClose={()=>setEditTerms(false)} onSave={async t=>{ await onSaveTerms?.(t); setEditTerms(false); }}/>}
 
         {/* New payment form */}
         <div style={{background:B.gray900,borderRadius:12,padding:14,marginBottom:18,border:`1px solid ${B.gray700}`}}>
@@ -13910,8 +14037,10 @@ function PayMethodsBox() {
 }
 function publicFinInfo(v,perfTasks,finTasks,payments,defaultRate){
   const {total,paid}=openOsAccount(v,[...perfTasks,...finTasks],payments,defaultRate);
-  const executed=total>0?Math.min(total,executedValue(perfTasks,defaultRate,v.osDiscountPct,vehicleExtras(v),!!v.enteredAt)+executedValue(finTasks,defaultRate,v.osDiscountPctFinishing,0,!!v.enteredAtFinishing)):0;
-  return {total,paid,executed,balance:Math.max(0,total-paid),pending:Math.max(0,executed-paid)};
+  // Condição combinada (se houver) substitui a regra padrão do "a pagar agora"
+  const terms=termsSchedule(v,total,[...perfTasks,...finTasks],paid);
+  const executed=terms?terms.scheduled:total>0?Math.min(total,executedValue(perfTasks,defaultRate,v.osDiscountPct,vehicleExtras(v),!!v.enteredAt)+executedValue(finTasks,defaultRate,v.osDiscountPctFinishing,0,!!v.enteredAtFinishing)):0;
+  return {total,paid,executed,terms,balance:Math.max(0,total-paid),pending:Math.max(0,executed-paid)};
 }
 function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,employees,clients,payments=[],osHistory=[],defaultRate=0,purchaseOrders=[],stock=[],onBack,onPhoto}) {
   const [hideNum,setHideNum]=useState(true); // valores ocultos por padrão (olho para mostrar)
@@ -13958,6 +14087,7 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
   const pubFin=publicFinInfo(v,perfTasks,finTasks,payments,defaultRate);
   const pendingNow=pubFin.pending;
   const pendNote=(()=>{
+    if(pubFin.terms) return termsNoteText(pubFin.terms,fmtBRL);
     const all=[...perfTasks,...finTasks];
     const adv=!!(v.enteredAt||v.enteredAtFinishing);
     const doneN=all.filter(t=>t.done).length;
@@ -14014,6 +14144,7 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
             <div style={{fontSize:11,fontWeight:800,color:B.amber,textTransform:"uppercase",letterSpacing:.6,marginBottom:4}}>A pagar agora</div>
             <div style={{fontSize:30,fontWeight:900,color:B.white,letterSpacing:-.5,lineHeight:1.1}}>{fmtBRLReal(pendingNow)}</div>
             <div style={{fontSize:12,color:B.gray400,marginTop:4}}>{pendNote}</div>
+            {pubFin.terms&&<TermsSchedule s={pubFin.terms} fmt={fmtBRL}/>}
             {compact?<>
               <div style={{display:"flex",gap:8,marginTop:14}}>
                 <button onClick={copyPix} style={{flex:1,minHeight:46,border:"none",borderRadius:10,background:B.amber,color:B.black,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>{pixCopied?"Chave copiada":"Copiar chave Pix"}</button>
@@ -14026,6 +14157,8 @@ function PublicVehicleView({company={},initialTab,vehicleId,vehicles,tasks,emplo
         :<div style={{...S.card,border:`1px solid ${B.green}44`,background:B.greenBg}}>
           <div style={{...S.pad,padding:"12px 20px",fontSize:13,fontWeight:800,color:B.green}}>
             {pubFin.paid-pubFin.executed>1?"Pagamento adiantado. Nada a pagar agora":"Pagamento em dia. Nada a pagar agora"}
+            {pubFin.terms&&<div style={{fontSize:12,fontWeight:400,color:B.gray400,marginTop:2}}>{termsNoteText(pubFin.terms,fmtBRL)}</div>}
+            {pubFin.terms&&<TermsSchedule s={pubFin.terms} fmt={fmtBRL}/>}
           </div>
         </div>));
 
@@ -15006,7 +15139,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.03.345";
+const APP_VERSION = "2026.12.07.346";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

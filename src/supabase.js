@@ -132,6 +132,7 @@ const mapVehicleIn = (v) => ({
   notesFinishing:        v.notes_finishing || '',
   checklistFinishing:    Array.isArray(v.checklist_finishing) ? v.checklist_finishing : (v.checklist_finishing ? JSON.parse(v.checklist_finishing) : []),
   osDiscountPctFinishing:Number(v.os_discount_pct_finishing || 0),
+  paymentTerms: (v.payment_terms && typeof v.payment_terms === 'object') ? v.payment_terms : null,
   partsList: Array.isArray(v.parts_list) ? v.parts_list : (v.parts_list ? JSON.parse(v.parts_list) : []),
   partsListFinishing: Array.isArray(v.parts_list_finishing) ? v.parts_list_finishing : (v.parts_list_finishing ? JSON.parse(v.parts_list_finishing) : []),
   osDiscountPct: Number(v.os_discount_pct || 0),
@@ -149,6 +150,7 @@ const mapVehicleIn = (v) => ({
   notesFinishing: v.notes_finishing || '',
   checklistFinishing: Array.isArray(v.checklist_finishing) ? v.checklist_finishing : (v.checklist_finishing ? JSON.parse(v.checklist_finishing) : []),
   osDiscountPctFinishing: Number(v.os_discount_pct_finishing || 0),
+  paymentTerms: (v.payment_terms && typeof v.payment_terms === 'object') ? v.payment_terms : null,
   mechanicIds: [],    // hydrated separately after load
   currentClientId: v.client_id,      // convenience alias
 });
@@ -606,6 +608,7 @@ export const db = {
     if ("checklistFinishing"      in patch) dbPatch.checklist_finishing      = patch.checklistFinishing;
     if ("deliveryCheck"           in patch) dbPatch.delivery_check           = patch.deliveryCheck;
     if ("osDiscountPctFinishing"  in patch) dbPatch.os_discount_pct_finishing= patch.osDiscountPctFinishing;
+    if ("paymentTerms"            in patch) dbPatch.payment_terms            = patch.paymentTerms || null;
     const { error } = await supabase.from("vehicles").update(dbPatch).eq("id", id);
     if (error) throw error;
   },
@@ -704,6 +707,8 @@ export const db = {
       notes: '',
     }).eq("id", vehicleId);
     if (vErr) throw vErr;
+    // Condição combinada vale enquanto houver OS aberta no carro
+    await supabase.from("vehicles").update({ payment_terms: null }).eq("id", vehicleId).is("entered_at_finishing", null);
   },
 
   async archiveAndResetVehicleFinishing(vehicleId, historyRecord) {
@@ -763,6 +768,8 @@ export const db = {
       os_discount_pct_finishing: 0,
     }).eq("id", vehicleId);
     if (vErr) throw vErr;
+    // Condição combinada vale enquanto houver OS aberta no carro
+    await supabase.from("vehicles").update({ payment_terms: null }).eq("id", vehicleId).is("entered_at", null);
   },
 
   // Tasks

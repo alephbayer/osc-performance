@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-07",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "Condição de pagamento combinada na Conta Corrente (Gestor e Administrativo): entrada e roteiro de parcelas com data, restante na entrega e observação para o cliente. O link e o portal passam a cobrar conforme o combinado; sem condição, vale a regra de sempre"
+      }
+    ]
+  },
+  {
     "date": "2026-12-03",
     "changes": [
       {

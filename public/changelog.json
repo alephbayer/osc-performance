@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Finishing: nova categoria Martelinho de Ouro; ao escolhê-la, a tarefa (ou o item do orçamento) vira terceirizada automaticamente"
+      },
+      {
+        "type": "feat",
         "text": "Condição de pagamento combinada na Conta Corrente (Gestor e Administrativo): entrada e roteiro de parcelas com data, restante na entrega e observação para o cliente. O link e o portal passam a cobrar conforme o combinado; sem condição, vale a regra de sempre"
       }
     ]

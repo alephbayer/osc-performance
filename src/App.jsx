@@ -1987,7 +1987,9 @@ const CATEGORIES_FINISHING = [
   {id:"Funilaria / Lanternagem",  color:"#f97316"},
   {id:"Pintura",                  color:"#a855f7"},
   {id:"Projeto",                  color:"#cbd5e1"},
+  {id:"Martelinho de Ouro",       color:"#d4a017"}, // terceirizado específico da Finishing: escolher a categoria marca a tarefa como terceirizada
 ];
+const MARTELINHO="Martelinho de Ouro";
 const CAT_MAP_FINISHING = Object.fromEntries(CATEGORIES_FINISHING.map(c=>[c.id,c.color]));
 
 // Finishing Division brand colors
@@ -10695,7 +10697,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
                 </div>
                 {/* Mesmas opções da tarefa da OS: categoria, desconto, cortesia (garantia), ficha e descrição */}
                 <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginTop:5}}>
-                  <select value={it.category||""} onChange={e=>setIt(i,{category:e.target.value||null})}
+                  <select value={it.category||""} onChange={e=>{const c=e.target.value||null; setIt(i,{category:c,...(c===MARTELINHO&&(form.division||"performance")==="finishing"?{outsourced:true,warranty:false}:{})});}}
                     style={{padding:"3px 6px",borderRadius:5,border:`1px solid ${it.category?B.orange+"88":B.gray600}`,background:B.gray900,color:it.category?B.orange:B.gray400,fontSize:11,outline:"none",maxWidth:130}}>
                     <option value="">Categoria</option>
                     {((form.division||"performance")==="finishing"?CATEGORIES_FINISHING:CATEGORIES).map(c=><option key={c.id} value={c.id}>{c.id}</option>)}
@@ -15139,7 +15141,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.07.346";
+const APP_VERSION = "2026.12.07.347";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -20655,6 +20657,7 @@ function MainApp() {
 
   // ── Tasks
   const addTask=async(vid,lbl,category=null,division="performance",extra=null)=>{
+    if(division==="finishing"&&category===MARTELINHO&&!(extra&&"outsourced" in extra)) extra={...(extra||{}),outsourced:true,warranty:false};
     try{
       const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:division==="finishing"?1:0,ratePerHour:null,completedAt:null,category:category||null,division,rateType:division==="finishing"?"qty":"hour",...(extra||{})});
       setTsk(p=>[...p,row]);
@@ -20765,6 +20768,8 @@ function MainApp() {
     }catch(e){errToast(e);}
   };
   const updTask=async(id,patch)=>{
+    // Martelinho de Ouro (Finishing) é sempre terceirizado
+    if(patch.category===MARTELINHO&&(tasks.find(t=>t.id===id)?.division)==="finishing"&&!("outsourced" in patch)) patch={...patch,outsourced:true,warranty:false};
     // If materials changed, validate and sync stock balance
     if(patch.materials){
       const oldTask=tasks.find(t=>t.id===id);

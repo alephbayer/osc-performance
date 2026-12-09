@@ -6441,6 +6441,9 @@ function WorkChip({emp,vehicle,onResume=null}){
   const ctx=React.useContext(WorkCtx);
   if(!ctx||!emp) return null;
   const on=emp.working_vehicle_id===vehicle.id;
+  // Carro pronto ou entregue não pode virar "em trabalho" (a limpeza automática desmarcaria em seguida)
+  const st0=emp.division==="finishing"?(vehicle.statusFinishing||"active"):vehicle.status;
+  if(!on&&(st0==="ready"||st0==="delivered")) return null;
   // Carro pausado marcado como "em trabalho" sai da pausa antes (senão a limpeza automática o tiraria em seguida)
   return <button onClick={async e=>{e.stopPropagation();if(!on&&onResume) await onResume();ctx.set(emp.id,on?null:vehicle.id);}} title={on?`Tirar de "em trabalho" de ${emp.name}`:`Marcar como o carro em trabalho de ${emp.name}`}
     style={{background:on?`${B.orange}1f`:"none",border:`1px solid ${on?B.orange:B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:on?B.orange:B.gray400,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:600,flex:"0 0 auto"}}>
@@ -15163,7 +15166,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   useEffect(()=>{
     if(tab!=="home"||!workV){ setHeroGone(false); return; }
     let raf=0;
-    const check=()=>{ raf=0; const el=heroRef.current; if(!el){ setHeroGone(false); return; } setHeroGone(el.getBoundingClientRect().bottom<110); };
+    const check=()=>{ raf=0; const el=heroRef.current; if(!el){ setHeroGone(false); return; } setHeroGone(el.getBoundingClientRect().bottom<90); };
     const onScroll=()=>{ if(!raf) raf=requestAnimationFrame(check); };
     window.addEventListener("scroll",onScroll,{passive:true,capture:true}); check();
     return()=>{ window.removeEventListener("scroll",onScroll,{capture:true}); if(raf) cancelAnimationFrame(raf); };
@@ -15173,7 +15176,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
 
   const renderMV=(v,forceOpen=false)=>{
     const f=focus&&focus.id===v.id;
-    return <div key={v.id} id={`mv-${v.id}`} style={{scrollMarginTop:150}}>
+    return <div key={v.id} id={`mv-${v.id}`} style={{scrollMarginTop:workV?110:60}}>
       <VehicleCard key={f?`${v.id}-${focus.k}`:v.id} defaultOpen={forceOpen||f} vehicle={v} tasks={filteredTasks} employees={employees} clients={clients} stock={stock} defaultRate={0} managerMode={false}
         onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask}
         onDeleteVehicle={()=>{}} onTransferMechanic={()=>{}} onTransferOwner={()=>{}} onUpdateVehicle={onUpdateVehicle}
@@ -15356,15 +15359,8 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   ];
   const wp=workV?prog(workV):null;
   return (<div style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
-    <div style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"calc(env(safe-area-inset-top) + 26px)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
-      <div style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",height:48,gap:10}}>
-        <div style={{width:30,height:30,borderRadius:8,background:accentColor,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{isFD?<span style={{fontSize:15,color:"#fff",display:"flex"}}><Ic n="brush"/></span>:<IWrench s={15} c={B.white}/>}</div>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontWeight:700,fontSize:15,color:B.white}}>{tab==="home"?employee.name:titles[tab][0]}</div>
-          <div style={{fontSize:10,color:B.gray400,textTransform:"uppercase",letterSpacing:.8,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{tab==="home"?(isFD?"OSC Finishing Division":"OSC Performance"):titles[tab][1]}</div>
-        </div>
-      </div>
-      {showStrip&&<div onClick={goWork} style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",gap:10,padding:"7px 0 9px",cursor:"pointer",borderTop:`1px solid ${B.gray800}`}}>
+    {showStrip&&<div style={{position:"fixed",zIndex:60,top:"calc(env(safe-area-inset-top) + 40px)",left:0,right:0,display:"flex",justifyContent:"center",padding:"0 14px",pointerEvents:"none"}}>
+      <div onClick={goWork} style={{pointerEvents:"auto",maxWidth:652,width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:12,background:B.gray900,border:`1px solid ${accentColor}55`,boxShadow:"0 6px 18px rgba(0,0,0,.18)",cursor:"pointer"}}>
         <IWrench s={12} c={accentColor}/>
         {workV.plate&&<Plate plate={workV.plate} black={!!workV.blackPlate} fs={9.5}/>}
         <div style={{flex:1,minWidth:0,fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={workV}/></div>
@@ -15373,10 +15369,14 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
           <span style={{fontSize:10.5,color:B.gray400}}>{wp.d}/{wp.n}</span>
         </div>}
         <span style={{fontSize:11,color:accentColor,display:"flex",alignItems:"center",gap:2,flexShrink:0}}>Ir<IChevU s={11} c={accentColor}/></span>
-      </div>}
-    </div>
+      </div>
+    </div>}
     <div ref={bodyRef} style={{flex:1,overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
-    <div style={{maxWidth:680,margin:"0 auto",padding:"18px 14px",paddingBottom:"calc(110px + env(safe-area-inset-bottom))",minHeight:"100vh",boxSizing:"border-box"}}>
+    <div style={{maxWidth:680,margin:"0 auto",padding:"18px 14px",paddingTop:"calc(env(safe-area-inset-top) + 40px)",paddingBottom:"calc(110px + env(safe-area-inset-bottom))",minHeight:"100vh",boxSizing:"border-box"}}>
+      {tab!=="home"&&<div style={{margin:`${showStrip?52:4}px 2px 18px`}}>
+        <div style={{fontSize:26,fontWeight:300,color:B.white,letterSpacing:-.3}}>{titles[tab][0]}</div>
+        {titles[tab][1]&&<div style={{fontSize:12,color:B.gray400,marginTop:2}}>{titles[tab][1]}</div>}
+      </div>}
       {body}
     </div>
     </div>
@@ -15474,7 +15474,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.356";
+const APP_VERSION = "2026.12.09.357";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

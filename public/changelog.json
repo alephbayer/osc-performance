@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico sem cabeçalho fixo: cada menu tem o título na página e o carro em trabalho fica numa faixa flutuante"
+      },
+      {
+        "type": "fix",
+        "text": "Carro pronto não mostra mais o botão \"Trabalhar neste\""
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico com menus na barra de baixo: Início (carro em trabalho, tarefas novas, pedidos de peça e todos os carros), Em serviço, Pausados, Prontos e Mais"
       },
       {

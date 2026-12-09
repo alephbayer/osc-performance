@@ -15710,7 +15710,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.363";
+const APP_VERSION = "2026.12.09.364";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16238,13 +16238,25 @@ function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
   const q=search.toLowerCase();
   const filtered=activeVehicles.filter(v=>!q||vehTitle(v).toLowerCase().includes(q)||String(v.plate||"").toLowerCase().includes(q)||(v.color||"").toLowerCase().includes(q));
   const pick=id=>{setSelectedId(id);setDiv("");setTaskId("");setSent(0);};
-  const onFiles=async e=>{
+  // Fotos escolhidas ficam numa pré-visualização; só sobem ao tocar em Enviar
+  const [pending,setPending]=useState([]); // [{id,file,src}]
+  const pendRef=useRef(pending); pendRef.current=pending;
+  useEffect(()=>()=>pendRef.current.forEach(p=>URL.revokeObjectURL(p.src)),[]);
+  const onFiles=e=>{
     const files=Array.from(e.target.files||[]); e.target.value="";
-    if(!files.length||!ready) return;
+    if(!files.length) return;
+    setPending(p=>[...p,...files.map((f,i)=>({id:`${Date.now()}-${i}-${f.name}`,file:f,src:URL.createObjectURL(f)}))]);
+  };
+  const tryClose=()=>{ if(busy) return; if(pending.length&&!window.confirm("Descartar as fotos que ainda não foram enviadas?")) return; onClose(); };
+  const removePend=id=>setPending(p=>{const x=p.find(i=>i.id===id); if(x) URL.revokeObjectURL(x.src); return p.filter(i=>i.id!==id);});
+  const send=async()=>{
+    if(!pending.length||!ready||busy) return;
     setBusy(true);
     try{
-      const urls=await Promise.all(files.map(f=>uploadImg(f,"os-photos")));
+      const urls=await Promise.all(pending.map(p=>uploadImg(p.file,"os-photos")));
       await onAddPhotos(sel.id,curDiv,urls,taskId||null);
+      pending.forEach(p=>URL.revokeObjectURL(p.src));
+      setPending([]);
       setSent(n=>n+urls.length);
     }catch(err){ alert("Erro ao enviar foto: "+(err?.message||err)); }
     setBusy(false);
@@ -16252,7 +16264,7 @@ function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
   const lbl={fontSize:11,color:B.gray400,fontWeight:700,textTransform:"uppercase",letterSpacing:.5,marginBottom:6,display:"block"};
   const chip=(on,c)=>({padding:"5px 11px",borderRadius:7,border:`1px solid ${on?c+"88":B.gray600}`,background:on?c+"22":"none",color:on?c:B.gray400,cursor:"pointer",fontSize:11.5,fontWeight:on?700:500});
   const bigBtn=dis=>({flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:7,padding:"11px 0",borderRadius:10,border:`1px solid ${B.purple}66`,background:dis?B.gray700:`${B.purple}18`,color:dis?B.gray500:B.purple,fontWeight:700,fontSize:13,cursor:dis?"not-allowed":"pointer"});
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={tryClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:440,width:"100%",maxHeight:"100%",overflowY:"auto",border:`2px solid ${B.purple}55`}} onClick={e=>e.stopPropagation()}>
       <div style={{background:B.gray900,borderBottom:`2px solid ${B.purple}`,padding:"14px 18px",display:"flex",alignItems:"center",gap:10}}>
         <div style={{width:36,height:36,borderRadius:9,background:`${B.purple}22`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><IPhoto s={18} c={B.purple}/></div>
@@ -16260,7 +16272,7 @@ function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
           <div style={{fontWeight:800,fontSize:15,color:B.white}}>Fotos rápidas</div>
           <div style={{fontSize:11,color:B.gray400}}>Adicione fotos sem precisar abrir o veículo</div>
         </div>
-        <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",color:B.gray400}}><IX s={18}/></button>
+        <button onClick={tryClose} style={{background:"none",border:"none",cursor:"pointer",color:B.gray400}}><IX s={18}/></button>
       </div>
       <div style={{padding:20,display:"flex",flexDirection:"column",gap:14}}>
         <div>
@@ -16299,13 +16311,28 @@ function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
           </div>
         </div>}
         <div style={{display:"flex",gap:8}}>
-          <button disabled={!ready||busy} onClick={()=>camRef.current?.click()} style={bigBtn(!ready||busy)}><IPhoto s={15}/>Câmera</button>
-          <button disabled={!ready||busy} onClick={()=>galRef.current?.click()} style={bigBtn(!ready||busy)}><Ic n="upload"/>Galeria</button>
+          <button disabled={busy} onClick={()=>camRef.current?.click()} style={bigBtn(busy)}><IPhoto s={15}/>Câmera</button>
+          <button disabled={busy} onClick={()=>galRef.current?.click()} style={bigBtn(busy)}><Ic n="upload"/>Galeria</button>
         </div>
         <input ref={camRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={onFiles}/>
         <input ref={galRef} type="file" accept="image/*" multiple style={{display:"none"}} onChange={onFiles}/>
-        <div style={{fontSize:11.5,color:busy?B.gray300:sent?B.green:B.gray500,textAlign:"center",minHeight:16}}>
-          {busy?"Enviando…":sent?`${sent} ${sent===1?"foto adicionada":"fotos adicionadas"} — visíveis ao cliente`:!sel?"Escolha o veículo":both&&!div?"Escolha a divisão":"As fotos entram na OS e ficam visíveis ao cliente"}
+        {pending.length>0&&<div>
+          <label style={lbl}>Pré-visualização · {pending.length} {pending.length===1?"foto":"fotos"}</label>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(76px,1fr))",gap:6}}>
+            {pending.map(p=>(
+              <div key={p.id} style={{position:"relative",aspectRatio:"1",borderRadius:8,overflow:"hidden",border:`1px solid ${B.gray600}`,background:B.gray900}}>
+                <img src={p.src} alt="" style={{width:"100%",height:"100%",objectFit:"cover",display:"block",opacity:busy?.5:1}}/>
+                {!busy&&<button onClick={()=>removePend(p.id)} aria-label="Remover" style={{position:"absolute",top:4,right:4,width:22,height:22,borderRadius:99,border:"none",background:"rgba(0,0,0,.65)",color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0}}><IX s={12}/></button>}
+              </div>
+            ))}
+          </div>
+        </div>}
+        {pending.length>0&&<button onClick={send} disabled={!ready||busy}
+          style={{width:"100%",padding:"12px 0",borderRadius:10,border:"none",background:!ready||busy?B.gray700:B.purple,color:!ready||busy?B.gray400:"#fff",fontWeight:800,fontSize:13.5,cursor:!ready||busy?"not-allowed":"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:7}}>
+          <Ic n="upload"/>{busy?"Enviando…":!sel?"Escolha o veículo":both&&!div?"Escolha a divisão":`Enviar ${pending.length} ${pending.length===1?"foto":"fotos"}`}
+        </button>}
+        <div style={{fontSize:11.5,color:busy?B.gray300:sent&&!pending.length?B.green:B.gray500,textAlign:"center",minHeight:16}}>
+          {busy?"Enviando…":sent&&!pending.length?`${sent} ${sent===1?"foto adicionada":"fotos adicionadas"} — visíveis ao cliente`:pending.length?"Confira e toque em Enviar":!sel?"Escolha o veículo":both&&!div?"Escolha a divisão":"As fotos entram na OS e ficam visíveis ao cliente"}
         </div>
       </div>
     </div>

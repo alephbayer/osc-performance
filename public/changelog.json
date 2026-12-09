@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Fotos rápidas: as fotos escolhidas aparecem numa pré-visualização, dá para remover alguma, e só vão para o carro ao tocar em Enviar"
+      },
+      {
+        "type": "feat",
         "text": "Ações rápidas: novo botão Fotos para adicionar fotos (câmera ou galeria) a qualquer carro em serviço sem abrir o veículo, com opção de ligar a um serviço"
       },
       {

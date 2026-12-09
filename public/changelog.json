@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Ações rápidas: chefes e mecânicos também podem criar Nova tarefa, só nos carros da sua divisão"
+      },
+      {
+        "type": "fix",
+        "text": "Nova tarefa pelas ações rápidas agora respeita a divisão (Performance ou Finishing) e as categorias de cada uma"
+      },
+      {
+        "type": "feat",
         "text": "Chefes e mecânicos agora têm ações rápidas (botão + no Início) com Fotos e Pedir peça, só dos carros da sua divisão e sem valores"
       },
       {

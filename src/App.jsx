@@ -15106,6 +15106,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   const [showQuick,setShowQuick]=useState(false);
   const [showQuickPhoto,setShowQuickPhoto]=useState(false);
   const [showQuickPO,setShowQuickPO]=useState(false);
+  const [showQuickTask,setShowQuickTask]=useState(false);
   const requestPush=async()=>{
     const ok=await registerPushSubscription(employee.id);
     setPushStatus(ok?"granted":"denied");
@@ -15396,7 +15397,8 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
         <PartnersTab employees={employees} canSeeValues={false} actor={employee.name}/>
       </div>
     </div>}
-  {showQuick&&<QuickActionSheet adminRole="mechanic" theme={theme} onClose={()=>setShowQuick(false)} onPhotos={()=>setShowQuickPhoto(true)} onPedidoOS={()=>setShowQuickPO(true)}/>}
+  {showQuick&&<QuickActionSheet adminRole="mechanic" theme={theme} onClose={()=>setShowQuick(false)} onPhotos={()=>setShowQuickPhoto(true)} onPedidoOS={()=>setShowQuickPO(true)} onTask={()=>setShowQuickTask(true)}/>}
+  {showQuickTask&&<QuickTaskModal vehicles={allV} tasks={tasks} employees={employees} division={isFD?"finishing":"performance"} showCategory={false} onClose={()=>setShowQuickTask(false)} onAddTask={async(vid,label)=>{ await onAddTask(vid,label); }}/>}
   {showQuickPO&&<QuickPartOrderModal vehicles={allV} tasks={tasks} clients={clients} division={isFD?"finishing":"performance"} onClose={()=>setShowQuickPO(false)} onCreate={po=>onAddPurchaseOrder(po)}/>}
   {showQuickPhoto&&<QuickPhotoModal vehicles={allV} tasks={tasks} division={isFD?"finishing":"performance"} onClose={()=>setShowQuickPhoto(false)}
     onAddPhotos={async(vid,div,urls,taskId)=>{
@@ -15727,7 +15729,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.365";
+const APP_VERSION = "2026.12.09.366";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16431,9 +16433,20 @@ function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos,division=null}) {
   </div>);
 }
 
-function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
-  const activeVehicles=vehicles.filter(v=>v.enteredAt||tasks.some(t=>t.vehicleId===v.id));
+function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask,division=null,showCategory=true}) {
+  // division: limita a uma divisão (chefe de pintura/mecânico da Finishing = finishing; chefe de oficina/mecânico da Performance = performance)
+  const inPerf=v=>!!v.enteredAt||tasks.some(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance");
+  const inFin=v=>!!v.enteredAtFinishing||tasks.some(t=>t.vehicleId===v.id&&t.division==="finishing");
+  const activeVehicles=vehicles.filter(v=>v.status!=="delivered"&&(division==="finishing"?inFin(v):division==="performance"?inPerf(v):(inPerf(v)||inFin(v))));
   const [selectedId,setSelectedId]=useState(activeVehicles.length===1?activeVehicles[0].id:"");
+  const [div,setDiv]=useState("");
+  const selV=activeVehicles.find(v=>v.id===selectedId);
+  const hasPerf=!!selV&&division!=="finishing"&&inPerf(selV);
+  const hasFin=!!selV&&division!=="performance"&&inFin(selV);
+  const both=hasPerf&&hasFin;
+  const curDiv=both?div:(hasFin&&!hasPerf?"finishing":"performance");
+  const cats=curDiv==="finishing"?CATEGORIES_FINISHING:CATEGORIES;
+  const canSave=!!selectedId&&(!both||!!div);
   const [label,setLabel]=useState("");
   const [category,setCategory]=useState("");
   const [search,setSearch]=useState("");
@@ -16448,9 +16461,9 @@ function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
   );
 
   const save=async()=>{
-    if(!selectedId||!label.trim()) return;
+    if(!canSave||!label.trim()) return;
     setSaving(true);
-    await onAddTask(selectedId,label.trim(),category||null);
+    await onAddTask(selectedId,label.trim(),category||null,curDiv);
     setLabel(""); setCategory(""); setSaving(false);
     inputRef.current?.focus();
   };
@@ -16479,7 +16492,7 @@ function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
           <div style={{display:"flex",flexDirection:"column",gap:5,maxHeight:180,overflowY:"auto"}}>
             {filtered.length===0&&<div style={{fontSize:13,color:B.gray500,padding:"8px 12px"}}>Nenhum veículo encontrado</div>}
             {filtered.map(v=>(
-              <button key={v.id} onClick={()=>setSelectedId(v.id)}
+              <button key={v.id} onClick={()=>{setSelectedId(v.id);setDiv("");setCategory("");}}
                 style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:9,border:`2px solid ${selectedId===v.id?B.green:B.gray600}`,background:selectedId===v.id?`${B.green}15`:B.gray900,cursor:"pointer",textAlign:"left",width:"100%"}}>
                 <span style={{fontSize:16,flexShrink:0}}><Ic n="car"/></span>
                 <div style={{flex:1,minWidth:0}}>
@@ -16492,18 +16505,26 @@ function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
           </div>
         </div>
 
+        {both&&<div>
+          <label style={{fontSize:11,color:B.gray400,fontWeight:700,textTransform:"uppercase",letterSpacing:.5,marginBottom:6,display:"block"}}>Divisão</label>
+          <div style={{display:"flex",gap:6}}>
+            {[["performance","Performance",B.orange],["finishing","Finishing",FD.primary]].map(([id,l,c])=>
+              <button key={id} onClick={()=>{setDiv(id);setCategory("");}} style={{padding:"5px 11px",borderRadius:7,border:`1px solid ${div===id?c+"88":B.gray600}`,background:div===id?c+"22":"none",color:div===id?c:B.gray400,cursor:"pointer",fontSize:11.5,fontWeight:div===id?700:500}}>{l}</button>)}
+          </div>
+        </div>}
+
         {/* Category */}
-        <div>
+        {showCategory&&<div>
           <label style={{fontSize:11,color:B.gray400,fontWeight:700,textTransform:"uppercase",letterSpacing:.5,marginBottom:6,display:"block"}}>Categoria (opcional)</label>
           <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-            {CATEGORIES.map(c=>(
+            {cats.map(c=>(
               <button key={c.id} onClick={()=>setCategory(category===c.id?"":c.id)}
                 style={{padding:"4px 10px",borderRadius:6,border:`1px solid ${category===c.id?c.color+"66":B.gray600}`,background:category===c.id?c.color+"22":"none",color:category===c.id?c.color:B.gray400,cursor:"pointer",fontSize:11,fontWeight:category===c.id?700:400}}>
                 {c.id}
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Task label */}
         <div>
@@ -16517,9 +16538,9 @@ function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
         </div>
 
         {/* Save */}
-        <button onClick={save} disabled={!selectedId||!label.trim()||saving}
-          style={{width:"100%",padding:"13px 0",borderRadius:10,background:selectedId&&label.trim()?B.green:B.gray700,border:"none",color:selectedId&&label.trim()?B.white:B.gray500,fontWeight:800,fontSize:15,cursor:selectedId&&label.trim()?"pointer":"not-allowed"}}>
-          {saving?"Salvando…":"+ Adicionar tarefa"}
+        <button onClick={save} disabled={!canSave||!label.trim()||saving}
+          style={{width:"100%",padding:"13px 0",borderRadius:10,background:canSave&&label.trim()?B.green:B.gray700,border:"none",color:canSave&&label.trim()?B.white:B.gray500,fontWeight:800,fontSize:15,cursor:canSave&&label.trim()?"pointer":"not-allowed"}}>
+          {saving?"Salvando…":both&&!div?"Escolha a divisão":"+ Adicionar tarefa"}
         </button>
         <div style={{fontSize:11,color:B.gray500,textAlign:"center",marginTop:-8}}>Pressione Enter para salvar e adicionar outra</div>
       </div>
@@ -18843,7 +18864,7 @@ function QuickActionSheet({onClose,adminRole,onFuel,onTask,onMat,onPay,onPhotos,
     ]}]:[]),
   ];
   // Chefes e mecânicos: só as ações sem valores e que fazem parte do dia a dia deles
-  const LIMITED=["Fotos","Pedir peça"];
+  const LIMITED=["Fotos","Pedir peça","Nova tarefa"];
   const groups=(isChief(adminRole)||adminRole==="mechanic")
     ?GROUPS.map(g=>({...g,actions:g.actions.filter(a=>LIMITED.includes(a.label))})).filter(g=>g.actions.length)
     :GROUPS;
@@ -21475,7 +21496,7 @@ function MainApp() {
       if(v?.clientId) db.sendPushToClient(v.clientId,`Novo serviço — ${vModel}`,lbl,`/?v=${vid}`).catch(()=>{});
       // Timeline: task added
       const catColor=category?(CAT_MAP?.[category]||B.blue):B.blue;
-      postTimeline(vid,{type:"task_added",title:`${lbl}`,body:"Serviço incluído na OS",actor:adminRole==="owner"?"Gestor":"Admin",category:category||null,color:catColor});
+      postTimeline(vid,{type:"task_added",title:`${lbl}`,body:"Serviço incluído na OS",actor:ROLE_CONFIG[adminRole]?.label||"Admin",category:category||null,color:catColor});
       return row;
     }catch(e){errToast(e);}
   };
@@ -23556,13 +23577,12 @@ function MainApp() {
       await updVeh(vid,{[key]:[...norm,...urls.map(url=>({url,taskId:taskId||null,caption:""}))]});
       toast_(urls.length===1?"Foto adicionada":`${urls.length} fotos adicionadas`);
     }}/>}
-    {quickTaskModal&&<QuickTaskModal vehicles={vehicles} tasks={tasks} employees={employees} onClose={()=>setQuickTaskModal(false)} onAddTask={async(vid,label,category)=>{
-      try{
-        const row=await db.addTask({vehicleId:vid,label,done:false,materials:[],hours:0,ratePerHour:CAT_RATE[category]||null,category:category||null});
-        setTsk(p=>[...p,row]);
-        toast_(`Tarefa "${label}" adicionada`);
-      }catch(e){errToast(e);}
-    }}/>}
+    {quickTaskModal&&<QuickTaskModal vehicles={vehicles} tasks={tasks} employees={employees} onClose={()=>setQuickTaskModal(false)}
+      division={adminRole==="painter"?"finishing":adminRole==="supervisor"?"performance":null}
+      onAddTask={async(vid,label,category,div)=>{
+        const row=await addTask(vid,label,category,div||"performance");
+        if(row) toast_(`Tarefa "${label}" adicionada`);
+      }}/>}
     {quickMatModal&&<QuickMatModal vehicles={vehicles} tasks={tasks} stock={stock} onClose={()=>setQuickMatModal(false)} onAddMaterial={async(taskId,mat,currentMats)=>{
       const newMats=[...currentMats,mat];
       setTsk(p=>p.map(t=>t.id===taskId?{...t,materials:newMats}:t));

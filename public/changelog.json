@@ -3,6 +3,10 @@
     "date": "2026-12-09",
     "changes": [
       {
+        "type": "feat",
+        "text": "Portal do mecânico com menus na barra de baixo: Início (carro em trabalho, tarefas novas, pedidos de peça e todos os carros), Em serviço, Pausados, Prontos e Mais"
+      },
+      {
         "type": "fix",
         "text": "Ações rápidas (registrar pagamento, abastecimento, tarefa, materiais, pedidos) e outros pop-ups não ficam mais atrás da barra de status no iPhone"
       },

@@ -454,7 +454,7 @@ export const db = {
       employees: d.employees || [],
       vehicles,
       clients: d.clients || [],
-      tasks: (d.tasks || []).map(mapTaskIn),
+      tasks: (d.tasks || []).map(t => ({ ...mapTaskIn(t), createdAt: t.created_at })),
       purchaseOrders: (d.purchase_orders || []).map(o => this._mapOrder(o)),
     };
   },

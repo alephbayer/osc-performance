@@ -15019,10 +15019,67 @@ function MechPinReset({employee}) {
   </div>;
 }
 
-// ─── Mechanic Portal (filtered view for logged-in mechanic) ──────────────────
-function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onLogout,purchaseOrders=[],onAddPurchaseOrder,onSetStatus}) {
+// ─── Portal do mecânico ───────────────────────────────────────────────────────
+// Navegação por menus na barra de baixo (mesmo vidro da barra do app principal):
+// Início (carro em trabalho, tarefas novas, pedidos de peça, todos os carros), Em serviço, Pausados,
+// Prontos (falta conferir) e Mais (parceiros, notificações, tema, sair). Nenhum valor aparece aqui.
+const MP_TAB_KEY="osc_mech_tab";
+const mpSvg=(d,s=21)=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{(Array.isArray(d)?d:[d]).map((p,i)=><path key={i} d={p}/>)}</svg>;
+const MP_ICONS={
+  home:["M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
+  service:["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
+  paused:["M10 4H6v16h4z","M18 4h-4v16h4z"],
+  ready:["M4 22V4","M4 4h13l-2 4 2 4H4"],
+  more:["M3 3h7v7H3z","M14 3h7v7h-7z","M14 14h7v7h-7z","M3 14h7v7H3z"],
+};
+function mpSince(iso){
+  if(!iso) return "";
+  const m=Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/60000));
+  if(m<1) return "agora";
+  if(m<60) return `há ${m} min`;
+  const h=Math.floor(m/60); if(h<24) return `há ${h} h${m%60?` ${m%60} min`:""}`;
+  const d=Math.floor(h/24); return `há ${d} dia${d>1?"s":""}`;
+}
+function MpNav({items,active,onSelect,theme}){
+  const light=theme==="light";
+  return <div style={{position:"fixed",left:0,right:0,bottom:0,zIndex:200,display:"flex",justifyContent:"center",padding:"0 12px",paddingBottom:"calc(10px + env(safe-area-inset-bottom))",pointerEvents:"none"}}>
+    <div style={{display:"flex",gap:2,padding:5,borderRadius:99,pointerEvents:"auto",maxWidth:520,width:"100%",justifyContent:"space-between",
+      background:light?"rgba(240,240,245,0.92)":"rgba(16,16,20,0.65)",backdropFilter:"blur(40px) saturate(1.8)",WebkitBackdropFilter:"blur(40px) saturate(1.8)",
+      border:light?"1px solid rgba(0,0,0,0.12)":"1px solid rgba(255,255,255,0.12)",
+      boxShadow:light?"0 6px 28px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.85)":"0 6px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)"}}>
+      {items.map(n=>{const on=active===n.id;
+        return <button key={n.id} onClick={()=>onSelect(n.id)} aria-label={n.label} style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",alignItems:"center",gap:2,padding:"7px 2px 6px",borderRadius:99,border:"none",cursor:"pointer",
+          background:on?"rgba(221,139,52,0.16)":"transparent",color:on?B.orange:B.gray400,position:"relative",transition:"all .2s",fontFamily:"inherit"}}>
+          <span style={{position:"relative",display:"flex"}}>{mpSvg(MP_ICONS[n.id])}
+            {n.badge>0&&<span style={{position:"absolute",top:-5,right:-9,minWidth:15,height:15,padding:"0 4px",borderRadius:99,background:n.badgeColor||B.orange,color:"#fff",fontSize:9,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",boxSizing:"border-box"}}>{n.badge>99?"99+":n.badge}</span>}
+          </span>
+          <span style={{fontSize:9.5,fontWeight:on?700:500,letterSpacing:.2,whiteSpace:"nowrap"}}>{n.label}</span>
+        </button>;})}
+    </div>
+  </div>;
+}
+function MpSection({title,count,children,style}){
+  return <div style={{marginBottom:22,...style}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,margin:"0 2px 10px"}}>
+      <span style={{fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:B.gray400}}>{title}</span>
+      {count!=null&&<span style={{fontSize:10.5,color:B.gray500}}>{count}</span>}
+      <div style={{flex:1,height:1,background:B.gray700}}/>
+    </div>
+    {children}
+  </div>;
+}
+function MpEmpty({icon,text,sub}){
+  return <div style={{textAlign:"center",padding:"56px 20px",color:B.gray400}}>
+    <div style={{display:"flex",justifyContent:"center",marginBottom:12,opacity:.6}}>{mpSvg(MP_ICONS[icon],34)}</div>
+    <div style={{fontWeight:600,fontSize:14,color:B.gray200}}>{text}</div>
+    {sub&&<div style={{fontSize:12,marginTop:4}}>{sub}</div>}
+  </div>;
+}
+
+function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onLogout,purchaseOrders=[],onAddPurchaseOrder,onSetStatus,theme,themePref,toggleTheme}) {
   const isFD = employee.division === "finishing";
   const accentColor = isFD ? FD.primary : B.orange;
+  const workCtx = React.useContext(WorkCtx);
   const [pushStatus,setPushStatus]=useState(null); // null | "asking" | "granted" | "denied" | "unavailable"
 
   useEffect(()=>{
@@ -15032,7 +15089,6 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
         .then(()=>navigator.serviceWorker.ready)
         .catch(()=>{});
     }
-    // Check current permission/subscription status
     const check=async()=>{
       if(!("PushManager" in window)||!VAPID_PUBLIC_KEY){ setPushStatus("unavailable"); return; }
       if("Notification" in window && Notification.permission==="denied"){ setPushStatus("denied"); return; }
@@ -15048,94 +15104,286 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
     const ok=await registerPushSubscription(employee.id);
     setPushStatus(ok?"granted":"denied");
   };
-  // Show vehicles where this mechanic is assigned AND relevant OS is active (not ready/delivered)
-  const empV=[...vehicles.filter(v=>{
-    // Finishing: operação de equipe, sem mecânico atrelado — todos os carros com OS FD aberta e não pronta
-    if(isFD) return !!v.enteredAtFinishing&&(v.statusFinishing||"active")!=="ready";
+  const div = isFD ? "finishing" : "performance";
+  const stOf=v=>isFD?(v.statusFinishing||"active"):v.status;
+  // Carros do mecânico (o banco já manda só os dele; prontos vêm para a aba "Prontos")
+  const allV=[...vehicles.filter(v=>{
+    if(isFD) return !!v.enteredAtFinishing;
     if(!(v.mechanicIds||[v.employeeId]).includes(employee.id)) return false;
-    if(v.status==="ready"||v.status==="delivered") return false;
+    if(v.status==="delivered") return false;
     return !!v.enteredAt || tasks.some(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance");
-  })].sort((a,b)=>{
-    const orderDiff=Number(a.sortOrder||0)-Number(b.sortOrder||0);
-    if(orderDiff!==0) return orderDiff;
-    return (a.status==="paused"?1:0)-(b.status==="paused"?1:0);
-  });
-  // If mechanic has a specialty, only show tasks of that category
+  })].sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
+  // Especialidade: só as tarefas daquela categoria
   const filteredTasks = employee.specialty
     ? tasks.filter(t=>!t.category||t.category===employee.specialty||t.vehicleId===undefined)
     : tasks;
-  const div = isFD ? "finishing" : "performance";
-  const totT=filteredTasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&(t.division||"performance")===div).length;
-  const donT=filteredTasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&(t.division||"performance")===div&&t.done).length;
-  const isPz=v=>(isFD?v.statusFinishing:v.status)==="paused";
-  const workV=employee.working_vehicle_id?empV.find(v=>v.id===employee.working_vehicle_id&&!isPz(v))||null:null;
-  // Faixa fixa do carro em trabalho: aparece quando o topo do card dele sai da tela; tocar rola até o card e o abre
-  const headRef=useRef(null), workRef=useRef(null);
-  const [workPinned,setWorkPinned]=useState(false);
-  const [workOpenKey,setWorkOpenKey]=useState(0);
+  const vTasks=v=>filteredTasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===div);
+  const isPz=v=>stOf(v)==="paused";
+  const isRd=v=>stOf(v)==="ready";
+  const readyV=allV.filter(v=>isRd(v)&&!deliveryReady(v,tasks,isFD)); // prontos sem conferência completa
+  const pausedV=allV.filter(v=>isPz(v));
+  const activeAll=allV.filter(v=>!isPz(v)&&!isRd(v));
+  const workV=employee.working_vehicle_id?activeAll.find(v=>v.id===employee.working_vehicle_id)||null:null;
+  const serviceV=activeAll.filter(v=>v!==workV);
+  const myIds=new Set(allV.map(v=>v.id));
+
+  // ── Tarefas novas: criadas por outra pessoa desde a última abertura do portal (guardada no aparelho)
+  const seenKey=`osc_mech_seen_${employee.id}`;
+  const [seenSince]=useState(()=>{ try{ return localStorage.getItem(seenKey); }catch{ return null; } });
+  useEffect(()=>{ try{ localStorage.setItem(seenKey,new Date().toISOString()); }catch{} },[]);
+  const [newDismissed,setNewDismissed]=useState(false);
+  const newTasks=(!seenSince||newDismissed)?[]:filteredTasks.filter(t=>myIds.has(t.vehicleId)&&(t.division||"performance")===div&&!t.done&&t.createdAt&&t.createdAt>seenSince&&t.createdByEmployeeId!==employee.id);
+
+  // ── Pedidos de peça dos carros dele: em aberto e os que chegaram nos últimos 3 dias
+  const [poAll,setPoAll]=useState(false);
+  const recentCut=Date.now()-3*86400000;
+  const pos=(purchaseOrders||[]).filter(o=>myIds.has(o.vehicleId)&&(o.status!=="received"||(o.receivedAt&&new Date(o.receivedAt).getTime()>recentCut)))
+    .sort((a,b)=>(a.status==="received"?0:1)-(b.status==="received"?0:1)||String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+
+  // ── Menus
+  const [tab,setTab0]=useState(()=>{ try{ return sessionStorage.getItem(MP_TAB_KEY)||"home"; }catch{ return "home"; } });
+  const [focus,setFocus]=useState(null); // {id,k}: carro a abrir e mostrar no menu
+  const [showWorkCard,setShowWorkCard]=useState(false);
+  const [picking,setPicking]=useState(false);
+  const scrollTop=()=>{ try{ window.scrollTo(0,0); document.scrollingElement&&(document.scrollingElement.scrollTop=0); bodyRef.current&&(bodyRef.current.scrollTop=0); }catch{} };
+  const setTab=t=>{ setTab0(t); try{ sessionStorage.setItem(MP_TAB_KEY,t); }catch{} setFocus(null); scrollTop(); };
+  const bodyRef=useRef(null), heroRef=useRef(null);
+  const goVehicle=v=>{
+    if(v===workV){ setTab0("home"); try{ sessionStorage.setItem(MP_TAB_KEY,"home"); }catch{} setShowWorkCard(true); setFocus({id:v.id,k:Date.now()}); return; }
+    const t=isRd(v)?"ready":isPz(v)?"paused":"service";
+    setTab0(t); try{ sessionStorage.setItem(MP_TAB_KEY,t); }catch{}
+    setFocus({id:v.id,k:Date.now()});
+  };
+  useEffect(()=>{ if(!focus) return; const id=focus.id;
+    const tm=setTimeout(()=>document.getElementById(`mv-${id}`)?.scrollIntoView({behavior:"smooth",block:"start"}),60);
+    return()=>clearTimeout(tm); },[focus?.k]);
+
+  // Faixa do carro em trabalho: nos outros menus fica sempre no topo; no Início, quando o destaque sai da tela
+  const [heroGone,setHeroGone]=useState(false);
   useEffect(()=>{
-    if(!workV){ setWorkPinned(false); return; }
-    // quem rola pode ser a página ou a lista: escuta qualquer rolagem (capture) e mede contra o fundo do cabeçalho
+    if(tab!=="home"||!workV){ setHeroGone(false); return; }
     let raf=0;
-    const check=()=>{ raf=0; const el=workRef.current, hd=headRef.current; if(!el||!hd){ setWorkPinned(false); return; }
-      const top=hd.firstChild?hd.firstChild.getBoundingClientRect().bottom:hd.getBoundingClientRect().bottom;
-      setWorkPinned(el.getBoundingClientRect().top-top < -70); };
+    const check=()=>{ raf=0; const el=heroRef.current; if(!el){ setHeroGone(false); return; } setHeroGone(el.getBoundingClientRect().bottom<110); };
     const onScroll=()=>{ if(!raf) raf=requestAnimationFrame(check); };
     window.addEventListener("scroll",onScroll,{passive:true,capture:true}); check();
     return()=>{ window.removeEventListener("scroll",onScroll,{capture:true}); if(raf) cancelAnimationFrame(raf); };
-  },[workV?.id]);
-  const goWork=()=>{ setWorkOpenKey(k=>k+1); setWorkPinned(false); requestAnimationFrame(()=>workRef.current?.scrollIntoView({behavior:"smooth",block:"start"})); };
-  const workDone=workV?filteredTasks.filter(t=>t.vehicleId===workV.id&&(t.division||"performance")===(isFD?"finishing":"performance")):[];
-  const workDn=workDone.filter(t=>t.done).length;
-  const renderMV=(v,forceOpen=false)=><VehicleCard key={forceOpen?`${v.id}-${workOpenKey}`:v.id} defaultOpen={forceOpen} vehicle={v} tasks={filteredTasks} employees={employees} clients={clients} stock={stock} defaultRate={0} managerMode={false}
-          onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask}
-          onDeleteVehicle={()=>{}} onTransferMechanic={()=>{}} onTransferOwner={()=>{}} onUpdateVehicle={onUpdateVehicle}
-          onConsumeStock={()=>{}} onReturnStock={()=>{}} hideManagerButtons division={div}
-          onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} currentMechanic={employee} workEmp={employee} onSetStatus={onSetStatus}/>;
-  return (<div style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
-    <div ref={headRef} style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"calc(env(safe-area-inset-top) + 26px)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
-      <div style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",height:58,gap:12}}>
-        <div style={{width:36,height:36,borderRadius:9,background:accentColor,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{isFD?<span style={{fontSize:18}}><Ic n="brush"/></span>:<IWrench s={18} c={B.white}/>}</div>
-        <div><div style={{fontWeight:800,fontSize:14,color:B.white}}>{employee.name}</div><div style={{fontSize:10,color:B.gray400,textTransform:"uppercase",letterSpacing:.5}}>Minhas Tarefas — {isFD?"OSC Finishing Division":"OSC Performance"}</div></div>
-        <button onClick={()=>setShowPartners(true)} style={{marginLeft:"auto",padding:"7px 12px",borderRadius:8,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray300,cursor:"pointer",fontWeight:600,fontSize:12}}>Parceiros</button>
-        <button onClick={onLogout} style={{marginLeft:0,padding:"7px 12px",borderRadius:8,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray300,cursor:"pointer",fontWeight:600,fontSize:12,display:"flex",alignItems:"center",gap:5}}>
-          <ILogout s={13} c={B.gray300}/>Sair
-        </button>
+  },[tab,workV?.id]);
+  const showStrip=!!workV&&(tab!=="home"||heroGone);
+  const goWork=()=>{ if(tab!=="home"){ setTab("home"); } else { heroRef.current?.scrollIntoView({behavior:"smooth",block:"start"}); } };
+
+  const renderMV=(v,forceOpen=false)=>{
+    const f=focus&&focus.id===v.id;
+    return <div key={v.id} id={`mv-${v.id}`} style={{scrollMarginTop:150}}>
+      <VehicleCard key={f?`${v.id}-${focus.k}`:v.id} defaultOpen={forceOpen||f} vehicle={v} tasks={filteredTasks} employees={employees} clients={clients} stock={stock} defaultRate={0} managerMode={false}
+        onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask}
+        onDeleteVehicle={()=>{}} onTransferMechanic={()=>{}} onTransferOwner={()=>{}} onUpdateVehicle={onUpdateVehicle}
+        onConsumeStock={()=>{}} onReturnStock={()=>{}} hideManagerButtons division={div}
+        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} currentMechanic={employee} workEmp={employee} onSetStatus={onSetStatus}/>
+    </div>;
+  };
+  const clientName=v=>(clients.find(c=>c.id===(v.currentClientId||v.clientId))||{}).name||"";
+  const prog=v=>{ const l=vTasks(v); const d=l.filter(t=>t.done).length; return {d,n:l.length,p:l.length?Math.round(d/l.length*100):0}; };
+  const Bar=({p,c=accentColor,h=4})=><div style={{flex:1,height:h,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${p}%`,height:"100%",background:c,borderRadius:99,transition:"width .3s"}}/></div>;
+  const confLine=v=>{
+    const l=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty&&(isFD?t.division==="finishing":(t.division||"performance")==="performance"));
+    const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
+    const n=l.filter(t=>t.done&&dc[t.id]).length, pend=l.filter(t=>!t.done).length;
+    return {n,total:l.length,pend};
+  };
+  const stPill=v=>{
+    if(v===workV) return {t:"Em trabalho",c:accentColor};
+    if(isRd(v)){ const c=confLine(v); return {t:`Pronto · ${c.n}/${c.total} conferidos`,c:B.green}; }
+    if(isPz(v)) return {t:"Pausado",c:B.amber};
+    return {t:"Em serviço",c:B.blue};
+  };
+  const firstName=(employee.name||"").split(" ")[0];
+  const hr=new Date().getHours();
+  const hello=hr<12?"Bom dia":hr<18?"Boa tarde":"Boa noite";
+  const today0=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  const today=today0.charAt(0).toUpperCase()+today0.slice(1);
+  const card={background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16};
+  const chipBtn={padding:"7px 12px",borderRadius:99,border:`1px solid ${B.gray600}`,background:"none",color:B.gray300,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",gap:6};
+
+  // ── Início
+  const pickList=<div style={{display:"flex",flexDirection:"column",gap:6,marginTop:12}}>
+    {activeAll.filter(v=>v!==workV).length===0?<div style={{fontSize:12,color:B.gray400}}>Nenhum outro carro em serviço.</div>
+    :activeAll.filter(v=>v!==workV).map(v=><button key={v.id} onClick={async()=>{setPicking(false);setShowWorkCard(false);await workCtx?.set(employee.id,v.id);scrollTop();}}
+      style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",borderRadius:12,border:`1px solid ${B.gray700}`,background:B.gray900,cursor:"pointer",textAlign:"left",fontFamily:"inherit",color:B.white}}>
+      {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
+      <span style={{flex:1,minWidth:0,fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/></span>
+      <span style={{fontSize:11,color:accentColor,fontWeight:600,flexShrink:0}}>Trabalhar</span>
+    </button>)}
+  </div>;
+  const hero=workV?(()=>{
+    const p=prog(workV), next=vTasks(workV).filter(t=>!t.done).slice(0,3), notes=isFD?workV.notesFinishing:workV.notes;
+    return <div ref={heroRef} style={{...card,borderColor:`${accentColor}66`,padding:"16px 16px 14px",marginBottom:22,scrollMarginTop:110,background:`linear-gradient(180deg,${accentColor}10,${B.gray800} 60%)`}}>
+      <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:accentColor}}>
+        <IWrench s={11} c={accentColor}/>Em trabalho{employee.working_since&&<span style={{color:B.gray400,fontWeight:500,letterSpacing:.3,textTransform:"none",marginLeft:4}}>{mpSince(employee.working_since)}</span>}
       </div>
-      {workV&&workPinned&&<div onClick={goWork} style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",gap:10,padding:"7px 0 9px",cursor:"pointer",borderTop:`1px solid ${B.gray800}`}}>
-        <IWrench s={12} c={B.orange}/>
+      <div style={{marginTop:10,display:"flex",alignItems:"flex-start",gap:12}}>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:19,fontWeight:700,color:B.white,lineHeight:1.2}}><VehName v={workV} stack/></div>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:6,flexWrap:"wrap"}}>
+            {workV.plate&&<Plate plate={workV.plate} black={!!workV.blackPlate}/>}
+            {(isFD?workV.osNumberFinishing:workV.osNumber)&&<span style={{fontSize:11,color:B.gray400}}>OS {String(isFD?workV.osNumberFinishing:workV.osNumber).padStart(3,"0")}</span>}
+            {clientName(workV)&&<span style={{fontSize:11,color:B.gray400}}>{clientName(workV)}</span>}
+          </div>
+        </div>
+        <div style={{textAlign:"right",flexShrink:0}}>
+          <div style={{fontSize:24,fontWeight:300,color:B.white,lineHeight:1}}>{p.p}<span style={{fontSize:13,color:B.gray400}}>%</span></div>
+          <div style={{fontSize:10.5,color:B.gray400,marginTop:3}}>{p.d}/{p.n} tarefas</div>
+        </div>
+      </div>
+      <div style={{display:"flex",marginTop:12}}><Bar p={p.p} h={5}/></div>
+      {next.length>0&&<div style={{marginTop:14}}>
+        <div style={{fontSize:10,fontWeight:700,letterSpacing:1.2,textTransform:"uppercase",color:B.gray500,marginBottom:6}}>Próximas tarefas</div>
+        {next.map(t=><div key={t.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:`1px solid ${B.gray700}`}}>
+          <button onClick={()=>onToggleTask(t.id)} aria-label="Concluir tarefa" style={{width:18,height:18,borderRadius:5,border:`1.5px solid ${B.gray500}`,background:"none",cursor:"pointer",flexShrink:0,padding:0}}/>
+          <span style={{flex:1,minWidth:0,fontSize:13,color:B.gray200,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.label}</span>
+          {t.category&&<span style={{fontSize:10,color:B.gray500,flexShrink:0}}>{t.category}</span>}
+        </div>)}
+      </div>}
+      {notes&&<div style={{marginTop:12,fontSize:12,color:B.gray300,lineHeight:1.45,padding:"8px 10px",borderRadius:10,background:B.gray900,border:`1px solid ${B.gray700}`,whiteSpace:"pre-wrap"}}>{notes}</div>}
+      <div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap"}}>
+        <button onClick={()=>setShowWorkCard(s=>!s)} style={{...chipBtn,background:accentColor,borderColor:accentColor,color:"#fff"}}>{showWorkCard?"Fechar OS":"Abrir OS"}</button>
+        <button onClick={()=>onSetStatus&&onSetStatus(workV.id,"paused")} style={chipBtn}><IPause s={12}/>Pausar</button>
+        <button onClick={()=>setPicking(s=>!s)} style={chipBtn}>Trocar carro</button>
+      </div>
+      {picking&&pickList}
+    </div>;
+  })():<div style={{...card,padding:"18px 16px",marginBottom:22}}>
+    <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:B.gray400}}>Em trabalho</div>
+    <div style={{fontSize:15,color:B.white,marginTop:8,fontWeight:600}}>Nenhum carro em trabalho</div>
+    <div style={{fontSize:12,color:B.gray400,marginTop:2}}>Escolha o carro em que você está trabalhando agora.</div>
+    {pickList}
+  </div>;
+
+  const homeView=<>
+    <div style={{margin:"4px 2px 18px"}}>
+      <div style={{fontSize:22,fontWeight:300,color:B.white,letterSpacing:-.2}}>{hello}, <span style={{fontWeight:600}}>{firstName}</span></div>
+      <div style={{fontSize:12,color:B.gray400,marginTop:2}}>{today}</div>
+    </div>
+    {pushStatus==="asking"&&<div style={{...card,background:`${accentColor}12`,borderColor:`${accentColor}44`,padding:"12px 14px",marginBottom:18,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+      <span style={{fontSize:18,color:accentColor,display:"flex"}}><Ic n="bell"/></span>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:13,fontWeight:600,color:B.white}}>Ativar notificações?</div>
+        <div style={{fontSize:11,color:B.gray400}}>Avisos quando houver novidades nos seus carros.</div>
+      </div>
+      <button onClick={requestPush} style={{...chipBtn,background:accentColor,borderColor:accentColor,color:"#fff"}}>Ativar</button>
+      <button onClick={()=>setPushStatus("denied")} style={chipBtn}>Agora não</button>
+    </div>}
+    {hero}
+    {workV&&showWorkCard&&<div style={{marginTop:-10,marginBottom:22}}>{renderMV(workV,true)}</div>}
+    {newTasks.length>0&&<MpSection title="Tarefas novas" count={newTasks.length}>
+      <div style={{...card,padding:"4px 14px"}}>
+        {newTasks.slice(0,8).map((t,i)=>{const v=allV.find(x=>x.id===t.vehicleId);return <div key={t.id} onClick={()=>v&&goVehicle(v)} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
+          <span style={{width:6,height:6,borderRadius:99,background:accentColor,flexShrink:0}}/>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.label}</div>
+            {v&&<div style={{fontSize:11,color:B.gray400,marginTop:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{v.plate?`${v.plate} · `:""}<VehName v={v}/></div>}
+          </div>
+          <span style={{display:"flex",transform:"rotate(-90deg)"}}><IChevD s={13} c={B.gray500}/></span>
+        </div>;})}
+        <div style={{borderTop:`1px solid ${B.gray700}`,padding:"8px 0",textAlign:"right"}}><button onClick={()=>setNewDismissed(true)} style={{background:"none",border:"none",color:B.gray400,fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>Marcar como vistas</button></div>
+      </div>
+    </MpSection>}
+    {pos.length>0&&<MpSection title="Pedidos de peça" count={pos.length}>
+      <div style={{...card,padding:"4px 14px"}}>
+        {(poAll?pos:pos.slice(0,5)).map((o,i)=>{const v=allV.find(x=>x.id===o.vehicleId);const st=PO_STATUS[o.status]||PO_STATUS.pending;const arrived=o.status==="received";
+          return <div key={o.id} onClick={()=>v&&goVehicle(v)} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
+            <span style={{color:st.color,display:"flex",flexShrink:0}}><Ic n={arrived?"check":st.icon||"box"}/></span>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{o.partName}{(o.quantity||1)>1&&<span style={{color:B.gray400}}> · {o.quantity}x</span>}</div>
+              <div style={{fontSize:11,color:B.gray400,marginTop:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{v?.plate||""}{o.employeeId===employee.id?" · você pediu":""}</div>
+            </div>
+            <span style={{fontSize:10.5,fontWeight:600,color:st.color,background:`${st.color}18`,border:`1px solid ${st.color}33`,borderRadius:99,padding:"3px 8px",flexShrink:0}}>{arrived?"Chegou":st.label}</span>
+          </div>;})}
+        {pos.length>5&&<div style={{borderTop:`1px solid ${B.gray700}`,padding:"8px 0",textAlign:"right"}}><button onClick={()=>setPoAll(s=>!s)} style={{background:"none",border:"none",color:B.gray400,fontSize:11,cursor:"pointer",fontFamily:"inherit"}}>{poAll?"Mostrar menos":`Ver todos (${pos.length})`}</button></div>}
+      </div>
+    </MpSection>}
+    <MpSection title="Seus carros" count={allV.filter(v=>!isRd(v)||readyV.includes(v)).length}>
+      {allV.length===0?<div style={{...card,padding:"18px 16px",fontSize:13,color:B.gray400}}>Nenhum carro atribuído a você ainda.</div>
+      :<div style={{...card,padding:"2px 14px"}}>
+        {[...(workV?[workV]:[]),...serviceV,...pausedV,...readyV].map((v,i)=>{const p=prog(v), s=stPill(v);
+          return <div key={v.id} onClick={()=>goVehicle(v)} style={{padding:"11px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
+              <span style={{flex:1,minWidth:0,fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/></span>
+              <span style={{fontSize:10.5,fontWeight:600,color:s.c,flexShrink:0}}>{s.t}</span>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:7}}>
+              <Bar p={p.p} c={s.c} h={3}/><span style={{fontSize:10.5,color:B.gray400,minWidth:34,textAlign:"right"}}>{p.d}/{p.n}</span>
+            </div>
+          </div>;})}
+      </div>}
+    </MpSection>
+  </>;
+
+  const listView=(list,empty)=>list.length===0?empty:<div style={{display:"flex",flexDirection:"column",gap:0}}>{list.map(v=>renderMV(v))}</div>;
+  const titles={service:["Em serviço","Carros com OS aberta"],paused:["Pausados","Retomar tira o carro da pausa"],ready:["Prontos","Faltam etapas de conferência"],more:["Mais",""]};
+  const moreRow=(icon,label,right,onClick,color)=><button onClick={onClick} style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:"14px 0",background:"none",border:"none",borderTop:`1px solid ${B.gray700}`,cursor:onClick?"pointer":"default",color:color||B.white,fontFamily:"inherit",textAlign:"left"}}>
+    <span style={{display:"flex",color:color||B.gray300}}>{icon}</span><span style={{flex:1,fontSize:14}}>{label}</span>{right&&<span style={{fontSize:12,color:B.gray400}}>{right}</span>}
+  </button>;
+  const themeLabel=themePref==="auto"?"Automático":theme==="dark"?"Escuro":"Claro";
+
+  const body=tab==="home"?homeView
+    :tab==="service"?listView(serviceV,<MpEmpty icon="service" text={workV?"Só o carro em trabalho está em serviço":"Nenhum carro em serviço"} sub={workV?"Ele está no Início.":null}/>)
+    :tab==="paused"?listView(pausedV,<MpEmpty icon="paused" text="Nenhum carro pausado"/>)
+    :tab==="ready"?(readyV.length===0?<MpEmpty icon="ready" text="Nenhum carro pronto pendente" sub="Os prontos com a conferência completa saem daqui."/>
+      :<div>{readyV.map(v=>{const c=confLine(v);return <div key={v.id} style={{marginBottom:4}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:B.gray400,margin:"0 4px 4px"}}>
+          <span style={{flex:1}}>{c.pend>0?`${c.pend} tarefa${c.pend>1?"s":""} sem concluir`:"Tarefas concluídas"}</span>
+          <span style={{color:c.n===c.total?B.green:B.amber,fontWeight:600}}>{c.n} de {c.total} conferido{c.total!==1?"s":""}</span>
+        </div>{renderMV(v)}</div>;})}</div>)
+    :<div style={{...card,padding:"0 16px"}}>
+      <div style={{padding:"16px 0 14px"}}>
+        <div style={{fontSize:15,fontWeight:600,color:B.white}}>{employee.name}</div>
+        <div style={{fontSize:11,color:B.gray400,marginTop:2,letterSpacing:.3}}>{isFD?"OSC Finishing Division":"OSC Performance"}{employee.specialty?` · ${employee.specialty}`:""}</div>
+      </div>
+      {moreRow(<Ic n="user"/>,"Parceiros",null,()=>setShowPartners(true))}
+      {moreRow(<Ic n="bell"/>,"Notificações",pushStatus==="granted"?"Ativas":pushStatus==="unavailable"?"Indisponível":pushStatus==="denied"?"Bloqueadas":"Desativadas",pushStatus==="asking"||pushStatus==="denied"?requestPush:null)}
+      {toggleTheme&&moreRow(<Ic n="contrast"/>,"Tema",themeLabel,toggleTheme)}
+      {moreRow(<ILogout s={16}/>,"Sair",null,onLogout,B.red)}
+      <div style={{borderTop:`1px solid ${B.gray700}`,padding:"12px 0 14px",fontSize:10.5,color:B.gray500}}>Versão {APP_VERSION}</div>
+    </div>;
+
+  const navItems=[
+    {id:"home",label:"Início",badge:newTasks.length},
+    {id:"service",label:"Em serviço",badge:serviceV.length,badgeColor:B.blue},
+    {id:"paused",label:"Pausados",badge:pausedV.length,badgeColor:B.amber},
+    {id:"ready",label:"Prontos",badge:readyV.length,badgeColor:B.green},
+    {id:"more",label:"Mais"},
+  ];
+  const wp=workV?prog(workV):null;
+  return (<div style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
+    <div style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"calc(env(safe-area-inset-top) + 26px)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
+      <div style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",height:48,gap:10}}>
+        <div style={{width:30,height:30,borderRadius:8,background:accentColor,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{isFD?<span style={{fontSize:15,color:"#fff",display:"flex"}}><Ic n="brush"/></span>:<IWrench s={15} c={B.white}/>}</div>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontWeight:700,fontSize:15,color:B.white}}>{tab==="home"?employee.name:titles[tab][0]}</div>
+          <div style={{fontSize:10,color:B.gray400,textTransform:"uppercase",letterSpacing:.8,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{tab==="home"?(isFD?"OSC Finishing Division":"OSC Performance"):titles[tab][1]}</div>
+        </div>
+      </div>
+      {showStrip&&<div onClick={goWork} style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",gap:10,padding:"7px 0 9px",cursor:"pointer",borderTop:`1px solid ${B.gray800}`}}>
+        <IWrench s={12} c={accentColor}/>
         {workV.plate&&<Plate plate={workV.plate} black={!!workV.blackPlate} fs={9.5}/>}
         <div style={{flex:1,minWidth:0,fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={workV}/></div>
-        {workDone.length>0&&<div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
-          <div style={{width:44,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${Math.round(workDn/workDone.length*100)}%`,height:"100%",background:B.orange}}/></div>
-          <span style={{fontSize:10.5,color:B.gray400}}>{workDn}/{workDone.length}</span>
+        {wp.n>0&&<div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+          <div style={{width:44,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${wp.p}%`,height:"100%",background:accentColor}}/></div>
+          <span style={{fontSize:10.5,color:B.gray400}}>{wp.d}/{wp.n}</span>
         </div>}
-        <span style={{fontSize:11,color:B.orange,display:"flex",alignItems:"center",gap:2,flexShrink:0}}>Ir<IChevU s={11} c={B.orange}/></span>
+        <span style={{fontSize:11,color:accentColor,display:"flex",alignItems:"center",gap:2,flexShrink:0}}>Ir<IChevU s={11} c={accentColor}/></span>
       </div>}
     </div>
-    <div style={{flex:1,overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
-    <div style={{maxWidth:680,margin:"0 auto",padding:"20px 14px",paddingBottom:"calc(40px + env(safe-area-inset-bottom))",minHeight:"100vh"}}>
-      {/* Push notification banner */}
-      {pushStatus==="asking"&&<div style={{background:`${accentColor}18`,border:`1px solid ${accentColor}44`,borderRadius:12,padding:"12px 16px",marginBottom:16,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        <span style={{fontSize:20}}><Ic n="bell"/></span>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontSize:13,fontWeight:700,color:B.white}}>Ativar notificações?</div>
-          <div style={{fontSize:11,color:B.gray400}}>Receba alertas quando houver atualizações nos seus veículos.</div>
-        </div>
-        <button onClick={requestPush} style={{padding:"7px 14px",borderRadius:8,background:accentColor,border:"none",color:B.white,fontWeight:700,fontSize:12,cursor:"pointer",flexShrink:0}}>Ativar</button>
-        <button onClick={()=>setPushStatus("denied")} style={{padding:"7px 10px",borderRadius:8,background:"none",border:`1px solid ${B.gray600}`,color:B.gray400,fontWeight:600,fontSize:12,cursor:"pointer",flexShrink:0}}>Agora não</button>
-      </div>}
-      <div style={{background:B.gray800,borderRadius:12,padding:"14px 18px",marginBottom:18,border:`1px solid ${B.gray700}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-        <div><div style={{fontSize:12,color:B.gray400}}>Resumo do dia</div><div style={{fontWeight:700,fontSize:14,color:B.white}}>{empV.length} veículo{empV.length!==1?"s":""} · {donT}/{totT} tarefas</div></div>
-        {totT>0&&<ProgressBar value={donT} max={totT}/>}
-      </div>
-      {empV.length===0?<div style={{textAlign:"center",padding:"56px 0",color:B.gray400}}><div style={{fontSize:44,marginBottom:12}}><Ic n="wrench"/></div><div style={{fontWeight:700,fontSize:15,color:B.gray200}}>Nenhum veículo atribuído a você ainda</div></div>
-        :<>{workV&&<div ref={workRef} style={{scrollMarginTop:80}}><WorkLabel/>{renderMV(workV,workOpenKey>0)}</div>}{empV.filter(v=>!isPz(v)&&v!==workV).map(v=>renderMV(v))}<PausedFold count={empV.filter(isPz).length}>{empV.filter(isPz).map(v=>renderMV(v))}</PausedFold></>}
+    <div ref={bodyRef} style={{flex:1,overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
+    <div style={{maxWidth:680,margin:"0 auto",padding:"18px 14px",paddingBottom:"calc(110px + env(safe-area-inset-bottom))",minHeight:"100vh",boxSizing:"border-box"}}>
+      {body}
     </div>
-    </div>{/* end scroll */}
-  {showPartners&&<div style={{position:"fixed",inset:0,zIndex:300,background:B.black,overflowY:"auto",paddingTop:"env(safe-area-inset-top)"}}>
+    </div>
+    <MpNav items={navItems} active={tab} onSelect={setTab} theme={theme}/>
+  {showPartners&&<div style={{position:"fixed",inset:0,zIndex:300,background:B.black,overflowY:"auto",paddingTop:"calc(env(safe-area-inset-top) + 26px)"}}>
       <div style={{maxWidth:680,margin:"0 auto",padding:"16px 14px 60px"}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}><div style={{fontWeight:800,fontSize:16,color:B.white}}>Parceiros</div><button onClick={()=>setShowPartners(false)} style={{padding:"7px 14px",borderRadius:8,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray300,cursor:"pointer",fontWeight:600,fontSize:12}}>Fechar</button></div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}><div style={{fontWeight:700,fontSize:16,color:B.white}}>Parceiros</div><button onClick={()=>setShowPartners(false)} style={chipBtn}>Fechar</button></div>
         <PartnersTab employees={employees} canSeeValues={false} actor={employee.name}/>
       </div>
     </div>}
@@ -15226,7 +15474,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.355";
+const APP_VERSION = "2026.12.09.356";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -19957,7 +20205,8 @@ function MechanicPortalRoot() {
     onLogout={doLogout}
     purchaseOrders={data.purchaseOrders}
     onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder({...p,employeeId:me.id});setData(d=>({...d,purchaseOrders:[r,...d.purchaseOrders]}));db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vTitle(p.vehicleId)}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(e){errToast(e);}}}
-    /></WorkCtx.Provider></ErrorBoundary><GlobalErrorDisplay/><ThemeBtn toggleTheme={toggleTheme} theme={theme} themePref={themePref}/>
+    theme={theme} themePref={themePref} toggleTheme={toggleTheme}
+    /></WorkCtx.Provider></ErrorBoundary><GlobalErrorDisplay/>
     {toast&&<Toast msg={toast} onDone={()=>setTst(null)}/>}</div>;
 }
 

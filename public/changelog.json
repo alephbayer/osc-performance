@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico: logo da OSC Group no topo do Início"
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico sem cabeçalho fixo: cada menu tem o título na página e o carro em trabalho fica numa faixa flutuante"
       },
       {

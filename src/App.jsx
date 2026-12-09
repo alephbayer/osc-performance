@@ -15262,6 +15262,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   </div>;
 
   const homeView=<>
+    <div style={{margin:"2px 2px 22px"}}><OscLogo h={22}/></div>
     <div style={{margin:"4px 2px 18px"}}>
       <div style={{fontSize:22,fontWeight:300,color:B.white,letterSpacing:-.2}}>{hello}, <span style={{fontWeight:600}}>{firstName}</span></div>
       <div style={{fontSize:12,color:B.gray400,marginTop:2}}>{today}</div>
@@ -15474,7 +15475,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.357";
+const APP_VERSION = "2026.12.09.358";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

@@ -6773,7 +6773,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
     {showDelivCheck&&<DeliveryCheckModal z={showPage?9600:300} vehicle={vehicle} tasks={vts} isFD={isFD} managerMode={managerMode} actor={managerMode?(isOwner?"Gestor":"Admin"):(currentMechanic?.name||"Mecânico")} onUpdateVehicle={onUpdateVehicle} onClose={()=>setShowDelivCheck(false)}
       onPdf={()=>generateDeliveryCheckPDF(buildDeliveryInfo({vehicle,tasks:vts.filter(x=>!x.warranty),deliveryCheck:vehicle.deliveryCheck||{},client:clients.find(c=>c.id===vehicle.clientId),employees,company,isFD}),{save:true})}/>}
     {pageEl}{altDiv&&divH&&<VehicleCard {...props} {...divH[altDiv]} division={altDiv} workEmp={null} pageOnly openPageOnMount onAltClose={reopen=>{setAltDiv(null);if(reopen)setShowPage(true);}}/>}
-    <div data-veh={vehicle.id} style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
+    <div data-veh={vehicle.id} style={{scrollMarginTop:90,background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
       {/* header */}
       <div style={{display:"flex",alignItems:narrow?"flex-start":"center",flexWrap:narrow?"wrap":"nowrap",gap:10,background:B.gray700,padding:"10px 14px",cursor:"pointer"}} onClick={()=>setOpen(o=>!o)}>
         {/* Foto do carro + placa */}
@@ -7498,7 +7498,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
 
 // ─── EmployeeCard ─────────────────────────────────────────────────────────────
 function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRate,onAddVehicle,onDeleteVehicle,onTransferMechanic,onTransferOwner,onAddTask,onToggleTask,onDeleteTask,onUpdateTask,onUpdateVehicle,onConsumeStock,onReturnStock,onDelete,onSendWA,onUpdatePhone,onUpdateName,onUpdateDivision,onUpdateSpecialty,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,isOwner=false,purchaseOrders=[],onAddPurchaseOrder,focusVehicleId=null}) {
-  const [open,setOpen]=useState(()=>!!focusVehicleId&&employee.working_vehicle_id===focusVehicleId);
+  const [open,setOpen]=useState(()=>!!focusVehicleId&&(employee.working_vehicle_id===focusVehicleId||vehicles.some(v=>v.id===focusVehicleId&&(v.mechanicIds||[v.employeeId]).includes(employee.id))));
   const [showF,setSF]=useState(false);
   const [showPicker,setShowPicker]=useState(false);
   const [confirmDel,setConfirmDel]=useState(false);
@@ -7511,7 +7511,7 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
     if(editPhone.trim()!==employee.phone) onUpdatePhone(employee.id,editPhone.trim());
     setEditing(false);
   };
-  const [doneOpen,setDoneOpen]=useState(false);
+  const [doneOpen,setDoneOpen]=useState(()=>!!focusVehicleId&&vehicles.some(v=>v.id===focusVehicleId&&v.status==="ready"));
   const empV=[...vehicles.filter(v=>{
     // Finishing: operação de equipe, sem mecânico atrelado — todos veem todos os carros com OS FD aberta
     if(employee.division==="finishing") return !!v.enteredAtFinishing;
@@ -15391,6 +15391,121 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   </div>);
 }
 
+// ─── Início do Chefe de Oficina ───────────────────────────────────────────────
+// A senha de Chefe é a mesma para todos: no primeiro acesso ele escolhe quem é (guardado no aparelho).
+// Mostra primeiro o que depende dele: conferência dos carros dele, presença do dia, peças (ML e pedidos
+// dos carros dele, só acompanha), equipe e alertas. Sem nenhum valor.
+const CHIEF_EMP_KEY="osc_chief_emp";
+let _chiefPres={at:0,data:null}; // presença do mês em memória por 2 min (o Início remonta a cada atualização)
+function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,working,onOpenCar,onGo}){
+  const perfEmps=employees.filter(e=>e.active!==false&&e.division!=="finishing").sort((a,b)=>(a.name||"").localeCompare(b.name||"","pt-BR"));
+  const [meId,setMeId0]=useState(()=>{ try{ return localStorage.getItem(CHIEF_EMP_KEY)||null; }catch{ return null; } });
+  const setMeId=id=>{ setMeId0(id); try{ id?localStorage.setItem(CHIEF_EMP_KEY,id):localStorage.removeItem(CHIEF_EMP_KEY); }catch{} };
+  const me=perfEmps.find(e=>e.id===meId)||null;
+  const todayStr=new Date().toLocaleDateString("sv-SE");
+  const [pres,setPres]=useState(()=>_chiefPres.data&&Date.now()-_chiefPres.at<120000?_chiefPres.data:null);
+  useEffect(()=>{ if(pres) return; let alive=true;
+    db.getPresenca(todayStr.slice(0,7)).then(d=>{ _chiefPres={at:Date.now(),data:d||{}}; if(alive) setPres(d||{}); }).catch(()=>{ if(alive) setPres({}); });
+    return()=>{ alive=false; }; },[]);
+  const card={background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16};
+  const row=i=>({display:"flex",alignItems:"center",gap:10,padding:"11px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"});
+  const ell={overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"};
+  const linkBtn={background:"none",border:"none",color:B.gray400,fontSize:11,cursor:"pointer",fontFamily:"inherit",padding:0};
+
+  if(!me) return <div>
+    {header}
+    <MpSection title="Quem é você?">
+      <div style={{...card,padding:"4px 16px"}}>
+        <div style={{fontSize:12,color:B.gray400,padding:"12px 0 6px"}}>Escolha o seu nome para ver os seus carros e as suas pendências. Fica salvo neste aparelho.</div>
+        {perfEmps.map((e,i)=><div key={e.id} onClick={()=>setMeId(e.id)} style={row(1)}>
+          <span style={{flex:1,fontSize:14,color:B.white}}>{e.name}</span><span style={{fontSize:11,color:B.orange}}>Sou eu</span>
+        </div>)}
+      </div>
+    </MpSection>
+  </div>;
+
+  const mine=v=>(v.mechanicIds||[v.employeeId]).includes(me.id);
+  const open=v=>v.enteredAt&&v.status!=="delivered";
+  const myV=vehicles.filter(v=>mine(v)&&open(v));
+  const vT=v=>tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance");
+  const prog=v=>{ const l=vT(v), d=l.filter(t=>t.done).length; return {d,n:l.length,p:l.length?Math.round(d/l.length*100):0}; };
+  const mechNames=v=>employees.filter(e=>(v.mechanicIds||[]).includes(e.id)).map(e=>(e.name||"").split(" ")[0]).join(", ");
+  const conf=v=>{ const l=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty&&(t.division||"performance")==="performance"); const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{}; return {n:l.filter(t=>t.done&&dc[t.id]).length,total:l.length}; };
+  // 1. Conferência: carros dele prontos com conferência incompleta
+  const toConf=myV.filter(v=>v.status==="ready"&&!deliveryReady(v,tasks,false));
+  // 3. Pedidos de peça dos carros dele parados há 3+ dias (só acompanha)
+  const myIds=new Set(myV.map(v=>v.id));
+  const cut=Date.now()-3*86400000;
+  const stuck=purchaseOrders.filter(o=>myIds.has(o.vehicleId)&&o.status!=="received"&&o.createdAt&&new Date(o.createdAt).getTime()<cut)
+    .sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+  const days=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+  // 2. Presença do dia (sem marcação = presente)
+  const team=employees.filter(e=>e.active!==false&&e.division!=="finishing");
+  const stOf=e=>((pres||{})[e.id]||{})[todayStr]||"presente";
+  const late=team.filter(e=>stOf(e)==="atraso"), miss=team.filter(e=>stOf(e)==="falta");
+  // 5. Atenção nos carros dele: pausados há 3+ dias e sem mecânico além dele
+  const pausedLong=myV.filter(v=>v.status==="paused"&&v.pausedAt&&new Date(v.pausedAt).getTime()<cut);
+  const carRow=(v,i,right,sub)=><div key={v.id} onClick={()=>onOpenCar(v)} style={row(i)}>
+    {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
+    <div style={{flex:1,minWidth:0}}>
+      <div style={{fontSize:13,color:B.white,...ell}}><VehName v={v}/></div>
+      {sub&&<div style={{fontSize:11,color:B.gray400,marginTop:1,...ell}}>{sub}</div>}
+    </div>
+    {right}
+  </div>;
+  const nothing=!toConf.length&&!stuck.length&&!late.length&&!miss.length&&!pausedLong.length;
+  const stPill=v=>v.status==="ready"?{t:"Pronto",c:B.green}:v.status==="paused"?{t:"Pausado",c:B.amber}:employees.some(e=>e.working_vehicle_id===v.id&&!workStale(e,vehicles))?{t:"Em trabalho",c:B.orange}:{t:"Em serviço",c:B.blue};
+
+  return <div>
+    {header}
+    <div style={{display:"flex",alignItems:"baseline",gap:10,margin:"-14px 2px 20px"}}>
+      <div style={{fontSize:20,fontWeight:300,color:B.white}}>Olá, <span style={{fontWeight:600}}>{(me.name||"").split(" ")[0]}</span></div>
+      <button onClick={()=>setMeId(null)} style={linkBtn}>Não é você?</button>
+    </div>
+    {mlAlert}
+    {nothing&&<div style={{...card,padding:"16px",marginBottom:22,display:"flex",alignItems:"center",gap:10}}>
+      <span style={{color:B.green,display:"flex"}}><Ic n="check"/></span><span style={{fontSize:13,color:B.gray200}}>Nada pendente com você agora.</span>
+    </div>}
+    {toConf.length>0&&<MpSection title="Conferência de entrega" count={toConf.length}>
+      <div style={{...card,padding:"2px 14px"}}>{toConf.map((v,i)=>{const c=conf(v);return carRow(v,i,<span style={{fontSize:11,fontWeight:600,color:B.amber,flexShrink:0}}>{c.n}/{c.total}</span>,mechNames(v));})}</div>
+    </MpSection>}
+    {(late.length>0||miss.length>0)&&<MpSection title="Presença de hoje">
+      <div onClick={()=>onGo("gestao","presenca")} style={{...card,padding:"12px 14px",cursor:"pointer"}}>
+        {miss.length>0&&<div style={{fontSize:13,color:B.white}}><span style={{color:B.red,fontWeight:600}}>Falta</span> · {miss.map(e=>e.name).join(", ")}</div>}
+        {late.length>0&&<div style={{fontSize:13,color:B.white,marginTop:miss.length?6:0}}><span style={{color:B.amber,fontWeight:600}}>Atraso</span> · {late.map(e=>e.name).join(", ")}</div>}
+      </div>
+    </MpSection>}
+    {stuck.length>0&&<MpSection title="Pedidos de peça parados" count={stuck.length}>
+      <div style={{...card,padding:"2px 14px"}}>{stuck.slice(0,8).map((o,i)=>{const v=myV.find(x=>x.id===o.vehicleId);const st=PO_STATUS[o.status]||PO_STATUS.pending;
+        return <div key={o.id} onClick={()=>v&&onOpenCar(v)} style={row(i)}>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:13,color:B.white,...ell}}>{o.partName}{(o.quantity||1)>1&&<span style={{color:B.gray400}}> · {o.quantity}x</span>}</div>
+            <div style={{fontSize:11,color:B.gray400,marginTop:1,...ell}}>{v?.plate||""} · há {days(o.createdAt)} dias</div>
+          </div>
+          <span style={{fontSize:10.5,fontWeight:600,color:st.color,background:`${st.color}18`,border:`1px solid ${st.color}33`,borderRadius:99,padding:"3px 8px",flexShrink:0}}>{st.label}</span>
+        </div>;})}</div>
+    </MpSection>}
+    {pausedLong.length>0&&<MpSection title="Pausados há mais de 3 dias" count={pausedLong.length}>
+      <div style={{...card,padding:"2px 14px"}}>{pausedLong.map((v,i)=>carRow(v,i,<span style={{fontSize:11,color:B.amber,flexShrink:0}}>{days(v.pausedAt)} dias</span>,mechNames(v)))}</div>
+    </MpSection>}
+    {working}
+    <MpSection title="Seus carros" count={myV.length} style={{marginTop:22}}>
+      {myV.length===0?<div style={{...card,padding:"16px",fontSize:13,color:B.gray400}}>Nenhum carro com você.</div>
+      :<div style={{...card,padding:"2px 14px"}}>{myV.map((v,i)=>{const p=prog(v),s=stPill(v);return <div key={v.id} onClick={()=>onOpenCar(v)} style={{padding:"11px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
+          <span style={{flex:1,minWidth:0,fontSize:13,color:B.white,...ell}}><VehName v={v}/></span>
+          <span style={{fontSize:10.5,fontWeight:600,color:s.c,flexShrink:0}}>{s.t}</span>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8,marginTop:7}}>
+          <div style={{flex:1,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${p.p}%`,height:"100%",background:s.c}}/></div>
+          <span style={{fontSize:10.5,color:B.gray400,minWidth:34,textAlign:"right"}}>{p.d}/{p.n}</span>
+        </div>
+      </div>;})}</div>}
+    </MpSection>
+  </div>;
+}
+
 // ─── Admin Login Screen ─────────────────────────────────────────────────────
 const ADMIN_SESSION_KEY = "osc_admin_session";
 
@@ -15475,7 +15590,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.358";
+const APP_VERSION = "2026.12.09.359";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -22060,38 +22175,16 @@ function MainApp() {
     };
 
     if(adminRole==="supervisor"){
-      const mechProgress=employees.map(emp=>{
-        const vts=vehicles.filter(v=>(v.mechanicIds||[]).includes(emp.id)&&v.enteredAt);
-        const tTotal=tasks.filter(t=>vts.some(v=>v.id===t.vehicleId)).length;
-        const tDone=tasks.filter(t=>vts.some(v=>v.id===t.vehicleId)&&t.done).length;
-        return {emp,vts:vts.length,tDone,tTotal};
-      }).filter(m=>m.vts>0||m.tTotal>0);
-      return(<div>
-        <DashHeader role={adminRole}/>
-        <MLArrivalsAlert show onOpen={null}/>
-        <SL2 label="Operação atual"/>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:4}}>
-          <DashCard color={B.orange} icon={iconWrench} label="OSs ativas" value={activeVehicleCount} sub="Performance" onClick={()=>goSection("oficina","clients")}/>
-          <DashCard color={FD.primary} icon={iconWrench} label="OSs ativas" value={finishingVehicleCount} sub="Finishing Div." onClick={()=>goSection("oficina","finishing")}/>
-          <DashCard color={B.blue} icon={iconChart} label="Tarefas abertas" value={tasks.filter(t=>!t.done).length}/>
-          <DashCard color={B.green} icon={iconChart} label="Concluídas hoje" value={tasks.filter(t=>t.done&&t.completedAt&&new Date(t.completedAt).toDateString()===new Date().toDateString()).length}/>
-        </div>
-        <DashWorking div="performance"/>
-        {mechProgress.length>0&&<>
-          <SL2 label="Progresso da equipe"/>
-          {mechProgress.map(({emp,tDone,tTotal})=>{
-            const pct=tTotal>0?Math.round(tDone/tTotal*100):0;
-            const c=pct===100?B.green:pct>50?B.orange:B.blue;
-            return(<div key={emp.id} style={{background:B.gray800,borderRadius:12,padding:"12px 14px",border:`1px solid ${B.gray700}`,marginBottom:8}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-                <div style={{fontWeight:700,fontSize:13,color:B.white}}>{emp.name}</div>
-                <div style={{fontSize:11,color:B.gray400}}>{tDone}/{tTotal} tarefas</div>
-              </div>
-              <div style={{height:4,borderRadius:99,background:B.gray700}}><div style={{height:4,borderRadius:99,background:c,width:`${pct}%`,transition:"width .4s"}}/></div>
-            </div>);
-          })}
-        </>}
-      </div>);
+      // Abre o card do carro na aba Mecânicos (o card do mecânico e o do carro abrem sozinhos) e rola até ele
+      const openCar=v=>{
+        setDashFocus(v.id);
+        goSection("oficina","mechanics");
+        setTimeout(()=>{document.querySelector(`[data-veh="${v.id}"]`)?.scrollIntoView({behavior:"smooth",block:"start"});},600);
+        setTimeout(()=>setDashFocus(null),1500);
+      };
+      return <ChiefHome vehicles={vehicles} tasks={tasks} employees={employees} purchaseOrders={purchaseOrders}
+        header={<DashHeader role={adminRole}/>} mlAlert={<MLArrivalsAlert show onOpen={null}/>} working={<DashWorking div="performance"/>}
+        onOpenCar={openCar} onGo={goSection}/>;
     }
 
     if(adminRole==="painter"){

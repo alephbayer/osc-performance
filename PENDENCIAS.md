@@ -358,3 +358,11 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Serviço "Martelinho de Ouro" no catálogo da Finishing (sem preço, `source_key` `fd-hist:martelinho`, OK do Aleph); escolhido no orçamento, o item já vem terceirizado (v2026.12.07.348)
 - [x] Martelinho: o nome da tarefa/item é o local da intervenção. Escolher o serviço do catálogo deixa o nome vazio com a dica "Local da intervenção" (OS e orçamento) e já marca a categoria (v2026.12.07.349). Há 1 tarefa antiga ligada a martelinho no banco, não alterada. Não conferido ao vivo
 - [x] Categoria Limpeza (Performance) e MO por categoria: `rate` em `CATEGORIES` (Elétrica e Limpeza = 240, fixo no código). Gravado em `ratePerHour` ao criar a tarefa (addTask, tarefa rápida, agendamento convertido) e ao trocar a categoria (só se a tarefa usava a MO padrão ou a da categoria anterior). Catálogo sem preço e orçamento (horas × MO) usam a MO da categoria. Tarefas antigas não mudam (v2026.12.09.350). Não conferido ao vivo; para mudar o valor, só pelo código
+
+## Início do Chefe de Oficina (2026-12-09)
+- [x] `ChiefHome` (v2026.12.09.359) substitui o painel do perfil `supervisor`. A senha continua única; no primeiro acesso o chefe escolhe o nome (localStorage `osc_chief_emp`, "Não é você?" troca). Blocos: entregas do ML, conferência de entrega (carros dele prontos sem conferência completa), presença de hoje (faltas e atrasos da Performance), pedidos de peça dos carros dele parados há 3+ dias (só acompanha), pausados há 3+ dias, quem está em qual carro e os carros dele. Tocar num carro abre o card na aba Mecânicos (o `EmployeeCard` agora abre quando o carro em foco é dele, inclusive na lista de concluídos)
+- [ ] Qualquer chefe pode escolher o nome do outro (mesma senha). Acesso individual exigiria login próprio (ex.: PIN do portal do mecânico)
+- [ ] A lista "Quem é você?" mostra todos da Performance, não só os chefes
+- [ ] Chefe de Pintura ainda com o painel antigo (Aleph quer ver o da oficina antes)
+- [ ] Testado só no preview com dados simulados; não no celular real
+

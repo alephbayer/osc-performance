@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Chefe de Oficina: Início com o que depende dele (conferência dos carros dele, presença de hoje, pedidos de peça parados, pausados há dias, equipe e os seus carros). No primeiro acesso ele escolhe quem é"
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico: logo da OSC Group no topo do Início"
       },
       {

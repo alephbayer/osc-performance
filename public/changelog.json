@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "Ações rápidas (registrar pagamento, abastecimento, tarefa, materiais, pedidos) e outros pop-ups não ficam mais atrás da barra de status no iPhone"
+      },
+      {
+        "type": "fix",
         "text": "Portal do mecânico e aba Mecânicos: o cabeçalho e a faixa do carro em trabalho não ficam mais sob o desfoque do topo da tela no iPhone"
       },
       {

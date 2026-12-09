@@ -4279,7 +4279,7 @@ function PhotoGallery({photos=[],onAdd,onAddMany,onRemove,onUpdate,readOnly=fals
   };
 
   return (<>
-    {confirmRemove!==null&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200,padding:20}} onClick={()=>setConfirmRemove(null)}>
+    {confirmRemove!==null&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200}} onClick={()=>setConfirmRemove(null)}>
       <div style={{background:B.gray800,borderRadius:14,padding:24,maxWidth:320,width:"100%",border:`1px solid ${B.red}44`}} onClick={e=>e.stopPropagation()}>
         <div style={{fontSize:15,fontWeight:800,color:B.white,marginBottom:8}}>Excluir foto?</div>
         <div style={{fontSize:13,color:B.gray400,marginBottom:20}}>Esta ação não pode ser desfeita.</div>
@@ -4351,7 +4351,7 @@ function ShareModal({title,subtitle,phone,text,accentColor=B.wa,onClose}) {
   const [cp,sC]=useState(false);
   const num=cleanPhone(phone||"");
   const copy=()=>navigator.clipboard?.writeText(text).then(()=>{sC(true);setTimeout(()=>sC(false),2000);});
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:80,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:80}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:500,width:"100%",overflow:"hidden",border:`1px solid ${B.gray700}`,boxShadow:"0 24px 80px rgba(0,0,0,.7)"}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"16px 20px",background:B.gray900,borderBottom:`2px solid ${accentColor}`,display:"flex",alignItems:"center",gap:12}}>
         <div style={{width:40,height:40,borderRadius:9,background:accentColor,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><IPhone s={18} c={B.white}/></div>
@@ -4373,7 +4373,7 @@ function ShareModal({title,subtitle,phone,text,accentColor=B.wa,onClose}) {
 // ─── TransferModal ────────────────────────────────────────────────────────────
 // ─── Confirm Modal (generic confirmation dialog) ──────────────────────────────
 function ConfirmModal({title,message,confirmLabel="Confirmar",danger=true,onConfirm,onCancel}) {
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250,padding:16}} onClick={onCancel}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onCancel}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:380,width:"100%",overflow:"hidden",border:`1px solid ${danger?B.red+"55":B.gray600}`,boxShadow:"0 24px 80px rgba(0,0,0,.7)"}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"16px 20px",background:B.gray900,borderBottom:`2px solid ${danger?B.red:B.gray600}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{width:36,height:36,borderRadius:8,background:danger?`${B.red}22`:B.gray700,display:"flex",alignItems:"center",justifyContent:"center"}}>
@@ -4437,7 +4437,7 @@ function CategorySelect({value,onChange,categories=CATEGORIES}) {
 }
 
 function TransferModal({title,subtitle,items,onPick,onClose}) {
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:420,width:"100%",overflow:"hidden",border:`1px solid ${B.gray600}`}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"14px 18px",background:B.gray900,borderBottom:`2px solid ${B.orange}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{width:34,height:34,borderRadius:8,background:`${B.orange}22`,display:"flex",alignItems:"center",justifyContent:"center"}}><ISwap s={16} c={B.orange}/></div>
@@ -4465,7 +4465,7 @@ function VehiclePickerModal({vehicles,employees,clients,employeeId,onPickExistin
     !(v.mechanicIds||[v.employeeId]).includes(employeeId) &&
     (vehTitle(v).toLowerCase().includes(q.toLowerCase())||v.plate.toLowerCase().includes(q.toLowerCase()))
   );
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:440,width:"100%",overflow:"hidden",border:`1px solid ${B.orange}55`,maxHeight:"min(80vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"14px 18px",background:B.gray900,borderBottom:`2px solid ${B.orange}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
         <div style={{width:34,height:34,borderRadius:8,background:`${B.orange}22`,display:"flex",alignItems:"center",justifyContent:"center"}}><ICar s={16} c={B.orange}/></div>
@@ -4515,7 +4515,7 @@ function OpenOSModal({vehicle,employees,onConfirm,onClose,title="Abrir nova OS",
   const [selectedEmp,setSelectedEmp]=useState(null);
   const [entryInput,setEntryInput]=useState(new Date().toISOString().slice(0,16));
   const canConfirm = optional || !!selectedEmp;
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:420,width:"100%",overflow:"hidden",border:`1px solid ${accentColor}55`,maxHeight:"min(80vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"14px 18px",background:B.gray900,borderBottom:`2px solid ${accentColor}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
         <div style={{width:34,height:34,borderRadius:8,background:`${accentColor}18`,display:"flex",alignItems:"center",justifyContent:"center"}}><IFileText s={16} c={accentColor}/></div>
@@ -4709,7 +4709,7 @@ function CreateVehicleModal({clients,vehicles=[],onConfirm,onClose}) {
     });
   };
 
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:90}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:480,width:"100%",overflow:"hidden",border:`1px solid ${B.orange}55`,maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
 
       {/* Header */}
@@ -4847,7 +4847,7 @@ function StockPickerModal({stock,onPick,onClose}) {
   const [quoteOnly,setQuoteOnly]=useState(false);
   const [hideZero,setHideZero]=useState(false);
   const filtered=stock.filter(s=>(s.name.toLowerCase().includes(q.toLowerCase())||s.brand.toLowerCase().includes(q.toLowerCase()))&&!(hideZero&&Number(s.qty)<=0));
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:95,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:95}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:460,width:"100%",overflow:"hidden",border:`1px solid ${B.gray600}`}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"14px 18px",background:B.gray900,borderBottom:`2px solid ${B.purple}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{width:34,height:34,borderRadius:8,background:B.purpleBg,display:"flex",alignItems:"center",justifyContent:"center"}}><IWarehouse s={16} c={B.purple}/></div>
@@ -5502,7 +5502,7 @@ function NewOSModal({division,vehicles,clients,employees,onClose,onConfirm}) {
     return vehTitle(v)?.toLowerCase().includes(qs)||v.plate?.toLowerCase().includes(qs)||cli?.name?.toLowerCase().includes(qs);
   });
   const relevantEmps=employees.filter(e=>isFin?e.division==="finishing":(e.division||"performance")==="performance");
-  return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:2000,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+  return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:2000,display:"flex",alignItems:"center",justifyContent:"center"}}>
     <div style={{background:B.gray900,borderRadius:16,padding:24,maxWidth:420,width:"100%",border:`1px solid ${color}44`}}>
       <div style={{fontWeight:800,fontSize:16,color:B.white,marginBottom:4}}>{isFin?<><Ic n="brush"/> Nova OS — Finishing</>:<><Ic n="wrench"/> Nova OS — Performance</>}</div>
       <div style={{fontSize:12,color:B.gray400,marginBottom:14}}>Selecione o veículo para abrir a OS</div>
@@ -5584,7 +5584,7 @@ function NextVisitModal({vehicle,tasks,clients,defaultRate,onClose,onCreateAppoi
 
   const canSave=selected.size>0||newItems.some(i=>i.label.trim())||notes.trim();
 
-  return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,0.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+  return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,0.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center"}}>
     <div style={{background:B.gray900,borderRadius:16,padding:0,maxWidth:480,width:"100%",border:`1px solid ${B.purple}44`,maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column",overflow:"hidden"}}>
       {/* Header */}
       <div style={{padding:"16px 20px",borderBottom:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",gap:10}}>
@@ -7456,7 +7456,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
     }} onCancel={()=>setConfirmDelV(false)}/>}
     {onTop(confirmDeliver&&<ConfirmModal title={isFD?"Encerrar OS Finishing?":"Confirmar entrega?"} danger={false} message={isFD?<>Encerrar a OS da <b style={{color:FD.primary}}>Finishing Division</b> para <b style={{color:B.white}}><VehName v={vehicle}/></b>?</>:<>Registrar a entrega de <b style={{color:B.white}}><VehName v={vehicle}/> — {vehicle.plate}</b> ao cliente? O timer será encerrado.</>} confirmLabel={isFD?"Encerrar Finishing":"Confirmar entrega"} onConfirm={()=>{isFD?onDeliverFinishing&&onDeliverFinishing(vehicle.id):onDeliver&&onDeliver(vehicle.id);setConfirmDeliver(false);}} onCancel={()=>setConfirmDeliver(false)}/>)}
     {showNextVisit&&<NextVisitModal vehicle={vehicle} tasks={tasks} clients={clients} defaultRate={defaultRate} onClose={()=>setShowNextVisit(false)} onCreateAppointment={onCreateAppointment} onDeleteTask={onDeleteTask}/>}
-    {showTLNote&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    {showTLNote&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center"}}>
       <div style={{background:B.gray900,borderRadius:14,padding:20,maxWidth:380,width:"100%",border:`1px solid ${B.blue}44`}}>
         <div style={{fontWeight:800,fontSize:14,color:B.white,marginBottom:4}}><Ic n="chat"/> Nota para o cliente</div>
         <div style={{fontSize:11,color:B.gray400,marginBottom:12}}>Aparece na timeline do link de acompanhamento</div>
@@ -11501,7 +11501,7 @@ function AppointmentsTab({appointments=[],vehicles=[],clients=[],employees=[],ad
     </div>}
 
     {/* Confirm convert */}
-    {convertPick&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,0.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    {convertPick&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,0.75)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center"}}>
       <div style={{background:B.gray900,borderRadius:16,padding:24,maxWidth:400,width:"100%",border:`1px solid ${B.orange}44`}}>
         <div style={{fontWeight:800,fontSize:15,color:B.white,marginBottom:4}}>Converter em OS</div>
         <div style={{fontSize:12,color:B.gray400,marginBottom:16}}>
@@ -12556,7 +12556,7 @@ function InvestmentsTab({investments,adminRole,onAdd,onUpdate,onDelete,onAddToSt
     </div>}
 
     {/* Stock export modal for materiais */}
-    {stockModal&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:16}} onClick={()=>setStockModal(null)}>
+    {stockModal&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999}} onClick={()=>setStockModal(null)}>
       <div style={{background:B.gray900,borderRadius:16,padding:24,width:"100%",maxWidth:420,border:`1px solid ${B.amber}44`}} onClick={e=>e.stopPropagation()}>
         <div style={{fontWeight:800,fontSize:15,color:B.white,marginBottom:4}}><Ic n="pkg"/> {stockModal.name} recebido!</div>
         <div style={{fontSize:12,color:B.gray400,marginBottom:18}}>O que deseja fazer com estes materiais?</div>
@@ -12950,7 +12950,7 @@ function PurchaseOrderCard({o,compact=false,tint=null,vehicles,employees,tasks,a
   };
   return (<>
     {/* Receive decision modal */}
-    {receiveModal&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:16}} onClick={()=>setReceiveModal(null)}>
+    {receiveModal&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999}} onClick={()=>setReceiveModal(null)}>
       <div style={{background:B.gray800,borderRadius:18,maxWidth:380,width:"100%",border:`1px solid ${B.green}55`,padding:24}} onClick={e=>e.stopPropagation()}>
         <div style={{fontSize:22,textAlign:"center",marginBottom:8}}><Ic n="pkg"/></div>
         <div style={{fontWeight:800,fontSize:16,color:B.white,textAlign:"center",marginBottom:4}}>Peça recebida!</div>
@@ -12976,7 +12976,7 @@ function PurchaseOrderCard({o,compact=false,tint=null,vehicles,employees,tasks,a
     </div>}
 
     {/* Return confirmation modal */}
-    {returnModal&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:16}} onClick={()=>setReturnModal(null)}>
+    {returnModal&&<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999}} onClick={()=>setReturnModal(null)}>
       <div style={{background:B.gray800,borderRadius:18,maxWidth:380,width:"100%",border:`1px solid ${B.red}55`,padding:24}} onClick={e=>e.stopPropagation()}>
         <div style={{fontSize:22,textAlign:"center",marginBottom:8}}>↩</div>
         <div style={{fontWeight:800,fontSize:16,color:B.white,textAlign:"center",marginBottom:4}}>Confirmar devolução?</div>
@@ -13806,7 +13806,7 @@ function SettingsPanel({defaultRate,onSaveRate,company,onSaveCompany,onClose}) {
     onSaveCompany(comp);
     onClose();
   };
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:80,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:80}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:420,width:"100%",overflow:"hidden",border:`1px solid ${B.gray700}`,maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"14px 18px",background:B.gray900,borderBottom:`2px solid ${B.amber}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
         <div style={{width:36,height:36,borderRadius:8,background:B.amberBg,display:"flex",alignItems:"center",justifyContent:"center"}}><IGear s={17} c={B.amber}/></div>
@@ -15226,7 +15226,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.354";
+const APP_VERSION = "2026.12.09.355";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -15234,7 +15234,7 @@ function ChangelogModal({onClose}) {
     fetch("/changelog.json?v="+APP_VERSION)
       .then(r=>r.json()).then(setEntries).catch(()=>{});
   },[]);
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:18,maxWidth:420,width:"100%",border:`1px solid ${B.orange}55`,overflow:"hidden",maxHeight:"min(80vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
       <div style={{padding:"16px 20px",background:B.gray900,borderBottom:`2px solid ${B.orange}`,display:"flex",alignItems:"center",gap:10}}>
         <div style={{width:36,height:36,borderRadius:9,background:`${B.orange}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}><Ic n="spark"/></div>
@@ -15654,7 +15654,7 @@ function FuelQuickModal({vehicles,tasks,onClose,onAddFuel}) {
     onClose();
   };
 
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:420,width:"100%",border:`2px solid #f59e0b55`,overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
       {/* Header */}
       <div style={{background:B.gray900,borderBottom:`2px solid #f59e0b`,padding:"14px 18px",display:"flex",alignItems:"center",gap:10}}>
@@ -15757,7 +15757,7 @@ function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
     inputRef.current?.focus();
   };
 
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:440,width:"100%",border:`2px solid ${B.green}55`,overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
       {/* Header */}
       <div style={{background:B.gray900,borderBottom:`2px solid ${B.green}`,padding:"14px 18px",display:"flex",alignItems:"center",gap:10}}>
@@ -17427,7 +17427,7 @@ function QuickMatModal({vehicles,tasks,stock=[],onClose,onAddMaterial}) {
     if(!fromStockItem) nameRef.current?.focus();
   };
 
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:460,width:"100%",border:`2px solid ${B.blue}55`,overflow:"hidden",maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
       {/* Header */}
       <div style={{background:B.gray900,borderBottom:`2px solid ${B.blue}`,padding:"14px 18px",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
@@ -17629,7 +17629,7 @@ function QuickPayModal({vehicles,tasks,clients,onClose,onAddPayment,osHistory=[]
     onClose();
   };
 
-  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250,padding:16}} onClick={onClose}>
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onClose}>
     <div style={{background:B.gray800,borderRadius:16,maxWidth:440,width:"100%",border:`2px solid ${B.green}55`,overflow:"hidden",maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
 
       {/* Header */}
@@ -22930,7 +22930,7 @@ function MainApp() {
           }catch(e){errToast(e);}
           setSaving(false);
         };
-        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={()=>setShowQuickPedidoOS(false)}>
+        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={()=>setShowQuickPedidoOS(false)}>
           <div style={{background:B.gray900,borderRadius:18,maxWidth:420,width:"100%",border:`1px solid ${B.amber}44`,overflow:"hidden",maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
             <div style={{padding:"16px 20px",borderBottom:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
               <div style={{width:36,height:36,borderRadius:10,background:`${B.amber}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}><Ic n="cart"/></div>
@@ -23012,7 +23012,7 @@ function MainApp() {
           }catch(e){errToast(e);}
           setSaving(false);
         };
-        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={()=>setShowQuickPecasVeiculo(false)}>
+        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={()=>setShowQuickPecasVeiculo(false)}>
           <div style={{background:B.gray900,borderRadius:18,maxWidth:420,width:"100%",border:`1px solid ${B.purple}44`,overflow:"hidden",maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
             <div style={{padding:"16px 20px",borderBottom:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
               <div style={{width:36,height:36,borderRadius:10,background:`${B.purple}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}><Ic n="nut"/></div>
@@ -23082,7 +23082,7 @@ function MainApp() {
           }catch(e){errToast(e);}
           setSaving(false);
         };
-        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={()=>setShowQuickMatSortidos(false)}>
+        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={()=>setShowQuickMatSortidos(false)}>
           <div style={{background:B.gray900,borderRadius:18,maxWidth:420,width:"100%",border:`1px solid ${B.amber}44`,overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
             <div style={{padding:"16px 20px",borderBottom:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",gap:10}}>
               <div style={{width:36,height:36,borderRadius:10,background:`${B.amber}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}><Ic n="pkg"/></div>

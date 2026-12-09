@@ -15580,6 +15580,52 @@ function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,re
   </div>;
 }
 
+// "Meus carros" do Chefe de Oficina: submenu como o do portal do mecânico (Em serviço, Pausados, Prontos p/ conferência)
+const CHIEF_SUB_KEY="osc_chief_sub";
+function ChiefMine({vehicles,tasks,employees,meId,focusId,renderCard}){
+  const me=employees.find(e=>e.id===meId);
+  const mv=me?vehicles.filter(v=>(v.mechanicIds||[v.employeeId]).includes(me.id)&&v.enteredAt&&v.status!=="delivered").sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0)):[];
+  const wv=me&&me.working_vehicle_id&&!workStale(me,vehicles)?mv.find(v=>v.id===me.working_vehicle_id)||null:null;
+  const groups={
+    service:[...(wv?[wv]:[]),...mv.filter(v=>v!==wv&&v.status!=="paused"&&v.status!=="ready")],
+    paused:mv.filter(v=>v.status==="paused"),
+    ready:mv.filter(v=>v.status==="ready"&&!deliveryReady(v,tasks,false)),
+  };
+  const subOf=id=>Object.keys(groups).find(k=>groups[k].some(v=>v.id===id));
+  const [sub,setSub0]=useState(()=>(focusId&&subOf(focusId))||(()=>{ try{ return sessionStorage.getItem(CHIEF_SUB_KEY)||"service"; }catch{ return "service"; } })());
+  const setSub=k=>{ setSub0(k); try{ sessionStorage.setItem(CHIEF_SUB_KEY,k); }catch{} };
+  useEffect(()=>{ const k=focusId&&subOf(focusId); if(k&&k!==sub) setSub0(k); },[focusId]);
+  const tabs=[{k:"service",l:"Em serviço",c:B.blue},{k:"paused",l:"Pausados",c:B.amber},{k:"ready",l:"Prontos",c:B.green}];
+  const conf=v=>{ const l=tasks.filter(t=>t.vehicleId===v.id&&!t.warranty&&(t.division||"performance")==="performance"); const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{}; return {n:l.filter(t=>t.done&&dc[t.id]).length,total:l.length,pend:l.filter(t=>!t.done).length}; };
+  const empty=t=><div style={{textAlign:"center",padding:"48px 20px",color:B.gray400,fontSize:13}}>{t}</div>;
+  return <>
+    <div style={{margin:"4px 2px 16px"}}>
+      <div style={{fontSize:26,fontWeight:300,color:B.white,letterSpacing:-.3}}>Meus carros</div>
+      {me&&<div style={{fontSize:12,color:B.gray400,marginTop:2}}>{me.name} · {mv.length} carro{mv.length!==1?"s":""}</div>}
+    </div>
+    {!me?<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16,padding:16,fontSize:13,color:B.gray400}}>Escolha quem você é no Início para ver os seus carros.</div>:<>
+    <div style={{display:"flex",gap:3,padding:3,borderRadius:12,background:B.gray800,border:`1px solid ${B.gray700}`,marginBottom:sub==="ready"?8:16}}>
+      {tabs.map(t=>{const on=sub===t.k, n=groups[t.k].length;
+        return <button key={t.k} onClick={()=>setSub(t.k)} style={{flex:1,minWidth:0,display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px 4px",borderRadius:9,cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:on?700:500,
+          border:"none",background:on?`${t.c}1c`:"transparent",color:on?t.c:B.gray400,transition:"all .15s",whiteSpace:"nowrap"}}>
+          {t.l}{n>0&&<span style={{minWidth:17,height:17,padding:"0 5px",borderRadius:99,background:on?t.c:B.gray700,color:on?"#fff":B.gray400,fontSize:10,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",boxSizing:"border-box"}}>{n}</span>}
+        </button>;})}
+    </div>
+    {sub==="ready"&&<div style={{fontSize:11.5,color:B.gray400,margin:"0 4px 14px"}}>Prontos esperando conferência de entrega</div>}
+    {sub==="service"&&(groups.service.length===0?empty("Nenhum carro em serviço."):<div>
+      {wv&&<><WorkLabel/>{renderCard(wv,me,focusId===wv.id)}{groups.service.length>1&&<div style={{height:1,background:B.gray700,margin:"6px 0 12px"}}/>}</>}
+      {groups.service.filter(v=>v!==wv).map(v=>renderCard(v,me,focusId===v.id))}
+    </div>)}
+    {sub==="paused"&&(groups.paused.length===0?empty("Nenhum carro pausado."):<div>{groups.paused.map(v=>renderCard(v,me,focusId===v.id))}</div>)}
+    {sub==="ready"&&(groups.ready.length===0?empty("Nenhum carro pronto esperando conferência."):<div>{groups.ready.map(v=>{const c=conf(v);return <div key={v.id} style={{marginBottom:4}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:B.gray400,margin:"0 4px 4px"}}>
+        <span style={{flex:1}}>{c.pend>0?`${c.pend} tarefa${c.pend>1?"s":""} sem concluir`:"Tarefas concluídas"}</span>
+        <span style={{color:c.n===c.total?B.green:B.amber,fontWeight:600}}>{c.n} de {c.total} conferido{c.total!==1?"s":""}</span>
+      </div>{renderCard(v,me,focusId===v.id)}</div>;})}</div>)}
+    </>}
+  </>;
+}
+
 // ─── Admin Login Screen ─────────────────────────────────────────────────────
 const ADMIN_SESSION_KEY = "osc_admin_session";
 
@@ -15664,7 +15710,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.361";
+const APP_VERSION = "2026.12.09.362";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -22641,24 +22687,7 @@ function MainApp() {
           renderCard={chiefCard} onToggleTask={toggleT} onSetStatus={setVehicleStatus} onOpenCar={chiefOpenCar} onGo={goSection}/>
         :<DashHome/>)}
       {/* ══ MEUS CARROS (Chefe de Oficina) ══ */}
-      {navSection==="meus"&&adminRole==="supervisor"&&(()=>{
-        const me=employees.find(e=>e.id===chiefMeId());
-        if(!me) return <><TabHeader color={B.orange} title="Meus carros" subtitle="Os carros em que você é mecânico"/>
-          <div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16,padding:16,fontSize:13,color:B.gray400}}>Escolha quem você é no Início para ver os seus carros.</div></>;
-        const mv=vehicles.filter(v=>(v.mechanicIds||[v.employeeId]).includes(me.id)&&v.enteredAt&&v.status!=="delivered").sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
-        const wv=me.working_vehicle_id&&!workStale(me,vehicles)?mv.find(v=>v.id===me.working_vehicle_id):null;
-        const act=mv.filter(v=>v!==wv&&v.status!=="paused"&&v.status!=="ready"), pz=mv.filter(v=>v.status==="paused"), rd=mv.filter(v=>v.status==="ready");
-        return <>
-          <TabHeader color={B.orange} title="Meus carros" subtitle={`${me.name} · ${mv.length} carro${mv.length!==1?"s":""}`}/>
-          {mv.length===0&&<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16,padding:16,fontSize:13,color:B.gray400}}>Nenhum carro com você.</div>}
-          <div style={{display:"flex",flexDirection:"column",gap:0}}>
-            {wv&&<><WorkLabel/>{chiefCard(wv,me,dashFocus===wv.id)}</>}
-            {act.map(v=>chiefCard(v,me,dashFocus===v.id))}
-            <PausedFold count={pz.length} forceOpen={pz.some(v=>v.id===dashFocus)}>{pz.map(v=>chiefCard(v,me,dashFocus===v.id))}</PausedFold>
-            {rd.length>0&&<><div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:B.gray400,margin:"16px 2px 10px"}}>Prontos</div>{rd.map(v=>chiefCard(v,me,dashFocus===v.id))}</>}
-          </div>
-        </>;
-      })()}
+      {navSection==="meus"&&adminRole==="supervisor"&&<ChiefMine vehicles={vehicles} tasks={tasks} employees={employees} meId={chiefMeId()} focusId={dashFocus} renderCard={chiefCard}/>}
 
       {/* ══ MAIS ══ */}
       {navSection==="mais"&&<MaisPage/>}

@@ -3,6 +3,10 @@
     "date": "2026-12-09",
     "changes": [
       {
+        "type": "feat",
+        "text": "Chefe de Oficina: \"Meus carros\" separado em Em serviço, Pausados e Prontos (esperando conferência)"
+      },
+      {
         "type": "fix",
         "text": "Chefe de Oficina: \"Meus carros\" também aparece na barra lateral (computador e tablet)"
       },

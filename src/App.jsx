@@ -6523,7 +6523,7 @@ function WorkPinBar({v,tasks=[],division="performance",anchorRef,onGo,style}){
     if(!v){ setPos(null); return; }
     let raf=0;
     const check=()=>{ raf=0; const a=anchorRef?.current, box=ref.current?.parentElement; if(!a||!box){ setPos(null); return; }
-      const r=box.getBoundingClientRect(), line=70;
+      const r=box.getBoundingClientRect(), line=110;
       const on=a.getBoundingClientRect().top<line-70&&r.bottom>line+60;
       setPos(p=>{ if(!on) return null; const L=Math.round(r.left), W=Math.round(r.width); return p&&p.left===L&&p.width===W?p:{left:L,width:W}; }); };
     const onScroll=()=>{ if(!raf) raf=requestAnimationFrame(check); };
@@ -6535,7 +6535,7 @@ function WorkPinBar({v,tasks=[],division="performance",anchorRef,onGo,style}){
   const vt=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===(fd?"finishing":"performance"));
   const dn=vt.filter(t=>t.done).length;
   return <div ref={ref} style={{height:0,...style}}>
-    {show&&<div onClick={e=>{e.stopPropagation();setShow(false);onGo&&onGo();}} style={{position:"fixed",zIndex:60,top:"calc(env(safe-area-inset-top) + 10px)",left:pos.left+8,width:Math.max(0,pos.width-16),boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:10,background:B.gray900,border:`1px solid ${B.orange}55`,boxShadow:"0 6px 18px rgba(0,0,0,.18)",cursor:"pointer"}}>
+    {show&&<div onClick={e=>{e.stopPropagation();setShow(false);onGo&&onGo();}} style={{position:"fixed",zIndex:60,top:"calc(env(safe-area-inset-top) + 40px)",left:pos.left+8,width:Math.max(0,pos.width-16),boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:10,background:B.gray900,border:`1px solid ${B.orange}55`,boxShadow:"0 6px 18px rgba(0,0,0,.18)",cursor:"pointer"}}>
       <IWrench s={12} c={B.orange}/>
       {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
       <div style={{flex:1,minWidth:0,fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/></div>
@@ -15093,7 +15093,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
           onConsumeStock={()=>{}} onReturnStock={()=>{}} hideManagerButtons division={div}
           onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} currentMechanic={employee} workEmp={employee} onSetStatus={onSetStatus}/>;
   return (<div style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
-    <div ref={headRef} style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"env(safe-area-inset-top)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
+    <div ref={headRef} style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"calc(env(safe-area-inset-top) + 26px)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
       <div style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",height:58,gap:12}}>
         <div style={{width:36,height:36,borderRadius:9,background:accentColor,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{isFD?<span style={{fontSize:18}}><Ic n="brush"/></span>:<IWrench s={18} c={B.white}/>}</div>
         <div><div style={{fontWeight:800,fontSize:14,color:B.white}}>{employee.name}</div><div style={{fontSize:10,color:B.gray400,textTransform:"uppercase",letterSpacing:.5}}>Minhas Tarefas — {isFD?"OSC Finishing Division":"OSC Performance"}</div></div>
@@ -15226,7 +15226,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.353";
+const APP_VERSION = "2026.12.09.354";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

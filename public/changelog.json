@@ -3,6 +3,10 @@
     "date": "2026-12-09",
     "changes": [
       {
+        "type": "fix",
+        "text": "Portal do mecânico e aba Mecânicos: o cabeçalho e a faixa do carro em trabalho não ficam mais sob o desfoque do topo da tela no iPhone"
+      },
+      {
         "type": "feat",
         "text": "Mecânicos: ao rolar o card de um mecânico, o carro em trabalho fica numa faixa fixa no topo; tocar nela volta ao carro"
       },

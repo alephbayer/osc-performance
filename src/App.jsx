@@ -1966,12 +1966,13 @@ const CATEGORIES=[
   {id:"Arrefecimento",  color:"#0ea5e9"},
   {id:"Chassi",         color:"#78716c"},
   {id:"Direção",        color:"#10b981"},
-  {id:"Elétrica",       color:"#eab308"},
+  {id:"Elétrica",       color:"#eab308", rate:240},
   {id:"Eletrônica",     color:"#6366f1"},
   {id:"Escapamento",    color:"#a3a3a3"},
   {id:"Exterior",       color:"#38bdf8"},
   {id:"Freio",          color:"#dc2626"},
   {id:"Interior",       color:"#8b5cf6"},
+  {id:"Limpeza",        color:"#22c55e", rate:240},
   {id:"Motor",          color:"#ef4444"},
   {id:"Pintura",        color:"#ec4899"},
   {id:"Powertrain",     color:"#f59e0b"},
@@ -1980,6 +1981,9 @@ const CATEGORIES=[
   {id:"Suspensão",      color:"#d97706"},
 ];
 const CAT_MAP=Object.fromEntries(CATEGORIES.map(c=>[c.id,c.color]));
+// MO padrão por categoria (Performance, cobrança por hora). Gravada na tarefa ao criar/categorizar: mudar aqui não altera tarefas antigas.
+const CAT_RATE=Object.fromEntries(CATEGORIES.filter(c=>c.rate).map(c=>[c.id,c.rate]));
+const catRate=(cat,defaultRate,division="performance")=>(division!=="finishing"&&CAT_RATE[cat])||Number(defaultRate||0);
 
 // Finishing Division categories
 const CATEGORIES_FINISHING = [
@@ -10475,7 +10479,8 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
   const [newItem,setNewItem]=useState({label:"",description:"",hours:1,price:defaultRate});
 
   // Recalc price when hours change in newItem
-  const setNewItemHours=(h)=>setNewItem(p=>({...p,hours:h,price:Math.round(h*defaultRate*100)/100}));
+  const qRate=cat=>catRate(cat,defaultRate,form.division||"performance");
+  const setNewItemHours=(h)=>setNewItem(p=>({...p,hours:h,price:Math.round(h*qRate(p.category)*100)/100}));
   const [copiedId,setCopiedId]=useState(null);
   const [confirmDelQ,setConfirmDelQ]=useState(null);
   const [osPick,setOsPick]=useState(null); // orçamento esperando a escolha do mecânico para abrir a OS
@@ -10688,7 +10693,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
                   </button>
                 </div>
                 <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                  {!it.outsourced&&<input value={it.hours||""} type="number" placeholder="horas" onChange={e=>{const h=parseFloat(e.target.value)||0;const items=[...form.items];items[i]={...it,hours:h,price:Math.round(h*defaultRate*100)/100};setForm(p=>({...p,items}));}}
+                  {!it.outsourced&&<input value={it.hours||""} type="number" placeholder="horas" onChange={e=>{const h=parseFloat(e.target.value)||0;const items=[...form.items];items[i]={...it,hours:h,price:Math.round(h*qRate(it.category)*100)/100};setForm(p=>({...p,items}));}}
                     style={{width:60,padding:"3px 6px",borderRadius:5,border:`1px solid ${B.gray600}`,background:B.gray900,color:B.white,fontSize:11,outline:"none"}}/>}
                   <input value={it.price||""} type="number" placeholder={it.outsourced?"Valor R$":"M.O. R$"} onChange={e=>{const items=[...form.items];items[i]={...it,price:parseFloat(e.target.value)||0};setForm(p=>({...p,items}));}}
                     style={{width:90,padding:"3px 6px",borderRadius:5,border:`1px solid ${it.outsourced?B.purple:B.gray600}`,background:B.gray900,color:it.outsourced?B.purple:B.white,fontSize:11,outline:"none"}}/>
@@ -10697,7 +10702,7 @@ function QuotesTab({quotes=[],clients=[],vehicles=[],adminRole,onAdd,onUpdate,on
                 </div>
                 {/* Mesmas opções da tarefa da OS: categoria, desconto, cortesia (garantia), ficha e descrição */}
                 <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginTop:5}}>
-                  <select value={it.category||""} onChange={e=>{const c=e.target.value||null; setIt(i,{category:c,...(c===MARTELINHO&&(form.division||"performance")==="finishing"?{outsourced:true,warranty:false}:{})});}}
+                  <select value={it.category||""} onChange={e=>{const c=e.target.value||null; const h=Number(it.hours||0); const rep=!it.outsourced&&h>0&&Math.abs(Number(it.price||0)-Math.round(h*qRate(it.category)*100)/100)<0.01; setIt(i,{category:c,...(rep?{price:Math.round(h*qRate(c)*100)/100}:{}),...(c===MARTELINHO&&(form.division||"performance")==="finishing"?{outsourced:true,warranty:false}:{})});}}
                     style={{padding:"3px 6px",borderRadius:5,border:`1px solid ${it.category?B.orange+"88":B.gray600}`,background:B.gray900,color:it.category?B.orange:B.gray400,fontSize:11,outline:"none",maxWidth:130}}>
                     <option value="">Categoria</option>
                     {((form.division||"performance")==="finishing"?CATEGORIES_FINISHING:CATEGORIES).map(c=><option key={c.id} value={c.id}>{c.id}</option>)}
@@ -15141,7 +15146,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.07.349";
+const APP_VERSION = "2026.12.09.350";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -15958,7 +15963,7 @@ function svcMatches(catalog,q,division,limit=6){
     .filter(x=>x.ok).sort((a,b)=>(b.starts-a.starts)||a.s.name.localeCompare(b.s.name,"pt-BR")).slice(0,limit).map(x=>x.s);
 }
 // Valor efetivo do serviço: por hora usa o R$/h próprio ou a MO padrão vigente
-const svcRate=(s,defaultRate)=>s.rate!=null?Number(s.rate):(s.rate_type==="qty"?0:Number(defaultRate||0));
+const svcRate=(s,defaultRate)=>s.rate!=null?Number(s.rate):(s.rate_type==="qty"?0:catRate(s.category,defaultRate,s.division));
 const svcHoursTxt=h=>String(Math.round(Number(h||0)*100)/100).replace(".",",");
 function svcEstLabel(s,defaultRate,showValues=true){
   const q=Number(s.hours||0), isQty=s.rate_type==="qty";
@@ -20658,6 +20663,8 @@ function MainApp() {
   // ── Tasks
   const addTask=async(vid,lbl,category=null,division="performance",extra=null)=>{
     if(division==="finishing"&&category===MARTELINHO&&!(extra&&"outsourced" in extra)) extra={...(extra||{}),outsourced:true,warranty:false};
+    // Categoria com MO própria (ex.: Elétrica, Limpeza): grava o valor/hora na tarefa
+    if(division!=="finishing"&&CAT_RATE[category]&&!(extra&&extra.ratePerHour!=null)&&(extra?.rateType||"hour")==="hour") extra={...(extra||{}),ratePerHour:CAT_RATE[category]};
     try{
       const row=await db.addTask({vehicleId:vid,label:lbl,done:false,materials:[],hours:division==="finishing"?1:0,ratePerHour:null,completedAt:null,category:category||null,division,rateType:division==="finishing"?"qty":"hour",...(extra||{})});
       setTsk(p=>[...p,row]);
@@ -20770,6 +20777,14 @@ function MainApp() {
   const updTask=async(id,patch)=>{
     // Martelinho de Ouro (Finishing) é sempre terceirizado
     if(patch.category===MARTELINHO&&(tasks.find(t=>t.id===id)?.division)==="finishing"&&!("outsourced" in patch)) patch={...patch,outsourced:true,warranty:false};
+    // Troca de categoria (Performance, por hora): aplica a MO da categoria se a tarefa usa a padrão ou a MO da categoria anterior
+    if("category" in patch&&!("ratePerHour" in patch)){
+      const ot=tasks.find(t=>t.id===id);
+      if(ot&&(ot.division||"performance")!=="finishing"&&(ot.rateType||"hour")==="hour"&&patch.category!==ot.category){
+        const cur=ot.ratePerHour==null?null:Number(ot.ratePerHour), oldCat=CAT_RATE[ot.category]||null, newCat=CAT_RATE[patch.category]||null;
+        if(cur==null||cur===oldCat){ const next=newCat||null; if(next!==cur) patch={...patch,ratePerHour:next}; }
+      }
+    }
     // If materials changed, validate and sync stock balance
     if(patch.materials){
       const oldTask=tasks.find(t=>t.id===id);
@@ -22499,7 +22514,7 @@ function MainApp() {
               if(perfSvcs.length>0||a.services.length===0) await openNewOS(v.id,mechanicId||null,null);
               if(finSvcs.length>0) await openNewOSFinishing(v.id,null,null);
               for(const sv of a.services){
-                const taskPayload={vehicleId:v.id,label:sv.label,category:sv.category||null,division:sv.division||"performance",materials:sv.materials||[],hours:sv.hours||0,ratePerHour:sv.rate||defaultRate,done:false,outsourced:false,warranty:false,discount:0};
+                const taskPayload={vehicleId:v.id,label:sv.label,category:sv.category||null,division:sv.division||"performance",materials:sv.materials||[],hours:sv.hours||0,ratePerHour:sv.rate||catRate(sv.category,defaultRate,sv.division),done:false,outsourced:false,warranty:false,discount:0};
                 try{const newTask=await db.addTask(taskPayload);setTsk(p=>[...p,newTask]);}catch(e){console.error("Erro ao criar tarefa:",e);}
               }
               // agendamento que veio de um orçamento: as despesas do orçamento vão para a OS
@@ -22749,7 +22764,7 @@ function MainApp() {
     }}/>}
     {quickTaskModal&&<QuickTaskModal vehicles={vehicles} tasks={tasks} employees={employees} onClose={()=>setQuickTaskModal(false)} onAddTask={async(vid,label,category)=>{
       try{
-        const row=await db.addTask({vehicleId:vid,label,done:false,materials:[],hours:0,ratePerHour:null,category:category||null});
+        const row=await db.addTask({vehicleId:vid,label,done:false,materials:[],hours:0,ratePerHour:CAT_RATE[category]||null,category:category||null});
         setTsk(p=>[...p,row]);
         toast_(`Tarefa "${label}" adicionada`);
       }catch(e){errToast(e);}

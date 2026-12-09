@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-09",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "Nova categoria de serviço Limpeza; Limpeza e Elétrica têm mão de obra padrão de R$ 240/h (tarefas já existentes não mudam)"
+      }
+    ]
+  },
+  {
     "date": "2026-12-07",
     "changes": [
       {

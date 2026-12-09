@@ -15027,13 +15027,31 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   const donT=filteredTasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&(t.division||"performance")===div&&t.done).length;
   const isPz=v=>(isFD?v.statusFinishing:v.status)==="paused";
   const workV=employee.working_vehicle_id?empV.find(v=>v.id===employee.working_vehicle_id&&!isPz(v))||null:null;
-  const renderMV=v=><VehicleCard key={v.id} vehicle={v} tasks={filteredTasks} employees={employees} clients={clients} stock={stock} defaultRate={0} managerMode={false}
+  // Faixa fixa do carro em trabalho: aparece quando o topo do card dele sai da tela; tocar rola até o card e o abre
+  const headRef=useRef(null), workRef=useRef(null);
+  const [workPinned,setWorkPinned]=useState(false);
+  const [workOpenKey,setWorkOpenKey]=useState(0);
+  useEffect(()=>{
+    if(!workV){ setWorkPinned(false); return; }
+    // quem rola pode ser a página ou a lista: escuta qualquer rolagem (capture) e mede contra o fundo do cabeçalho
+    let raf=0;
+    const check=()=>{ raf=0; const el=workRef.current, hd=headRef.current; if(!el||!hd){ setWorkPinned(false); return; }
+      const top=hd.firstChild?hd.firstChild.getBoundingClientRect().bottom:hd.getBoundingClientRect().bottom;
+      setWorkPinned(el.getBoundingClientRect().top-top < -70); };
+    const onScroll=()=>{ if(!raf) raf=requestAnimationFrame(check); };
+    window.addEventListener("scroll",onScroll,{passive:true,capture:true}); check();
+    return()=>{ window.removeEventListener("scroll",onScroll,{capture:true}); if(raf) cancelAnimationFrame(raf); };
+  },[workV?.id]);
+  const goWork=()=>{ setWorkOpenKey(k=>k+1); setWorkPinned(false); requestAnimationFrame(()=>workRef.current?.scrollIntoView({behavior:"smooth",block:"start"})); };
+  const workDone=workV?filteredTasks.filter(t=>t.vehicleId===workV.id&&(t.division||"performance")===(isFD?"finishing":"performance")):[];
+  const workDn=workDone.filter(t=>t.done).length;
+  const renderMV=(v,forceOpen=false)=><VehicleCard key={forceOpen?`${v.id}-${workOpenKey}`:v.id} defaultOpen={forceOpen} vehicle={v} tasks={filteredTasks} employees={employees} clients={clients} stock={stock} defaultRate={0} managerMode={false}
           onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask}
           onDeleteVehicle={()=>{}} onTransferMechanic={()=>{}} onTransferOwner={()=>{}} onUpdateVehicle={onUpdateVehicle}
           onConsumeStock={()=>{}} onReturnStock={()=>{}} hideManagerButtons division={div}
           onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} currentMechanic={employee} workEmp={employee} onSetStatus={onSetStatus}/>;
   return (<div style={{height:"100%",display:"flex",flexDirection:"column",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
-    <div style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"env(safe-area-inset-top)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
+    <div ref={headRef} style={{background:B.gray900,borderBottom:`1px solid ${B.gray700}`,padding:"0 18px",paddingTop:"env(safe-area-inset-top)",position:"sticky",top:0,zIndex:20,flexShrink:0}}>
       <div style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",height:58,gap:12}}>
         <div style={{width:36,height:36,borderRadius:9,background:accentColor,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{isFD?<span style={{fontSize:18}}><Ic n="brush"/></span>:<IWrench s={18} c={B.white}/>}</div>
         <div><div style={{fontWeight:800,fontSize:14,color:B.white}}>{employee.name}</div><div style={{fontSize:10,color:B.gray400,textTransform:"uppercase",letterSpacing:.5}}>Minhas Tarefas — {isFD?"OSC Finishing Division":"OSC Performance"}</div></div>
@@ -15042,6 +15060,16 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
           <ILogout s={13} c={B.gray300}/>Sair
         </button>
       </div>
+      {workV&&workPinned&&<div onClick={goWork} style={{maxWidth:680,margin:"0 auto",display:"flex",alignItems:"center",gap:10,padding:"7px 0 9px",cursor:"pointer",borderTop:`1px solid ${B.gray800}`}}>
+        <IWrench s={12} c={B.orange}/>
+        {workV.plate&&<Plate plate={workV.plate} black={!!workV.blackPlate} fs={9.5}/>}
+        <div style={{flex:1,minWidth:0,fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={workV}/></div>
+        {workDone.length>0&&<div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+          <div style={{width:44,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${Math.round(workDn/workDone.length*100)}%`,height:"100%",background:B.orange}}/></div>
+          <span style={{fontSize:10.5,color:B.gray400}}>{workDn}/{workDone.length}</span>
+        </div>}
+        <span style={{fontSize:11,color:B.orange,display:"flex",alignItems:"center",gap:2,flexShrink:0}}>Ir<IChevU s={11} c={B.orange}/></span>
+      </div>}
     </div>
     <div style={{flex:1,overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
     <div style={{maxWidth:680,margin:"0 auto",padding:"20px 14px",paddingBottom:"calc(40px + env(safe-area-inset-bottom))",minHeight:"100vh"}}>
@@ -15060,7 +15088,7 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
         {totT>0&&<ProgressBar value={donT} max={totT}/>}
       </div>
       {empV.length===0?<div style={{textAlign:"center",padding:"56px 0",color:B.gray400}}><div style={{fontSize:44,marginBottom:12}}><Ic n="wrench"/></div><div style={{fontWeight:700,fontSize:15,color:B.gray200}}>Nenhum veículo atribuído a você ainda</div></div>
-        :<>{workV&&<><WorkLabel/>{renderMV(workV)}</>}{empV.filter(v=>!isPz(v)&&v!==workV).map(renderMV)}<PausedFold count={empV.filter(isPz).length}>{empV.filter(isPz).map(renderMV)}</PausedFold></>}
+        :<>{workV&&<div ref={workRef} style={{scrollMarginTop:80}}><WorkLabel/>{renderMV(workV,workOpenKey>0)}</div>}{empV.filter(v=>!isPz(v)&&v!==workV).map(v=>renderMV(v))}<PausedFold count={empV.filter(isPz).length}>{empV.filter(isPz).map(v=>renderMV(v))}</PausedFold></>}
     </div>
     </div>{/* end scroll */}
   {showPartners&&<div style={{position:"fixed",inset:0,zIndex:300,background:B.black,overflowY:"auto",paddingTop:"env(safe-area-inset-top)"}}>
@@ -15156,7 +15184,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.351";
+const APP_VERSION = "2026.12.09.352";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

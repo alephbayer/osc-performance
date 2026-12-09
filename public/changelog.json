@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Portal do mecânico: ao rolar a lista, o carro em trabalho fica numa faixa fixa no topo; tocar nela volta ao card"
+      },
+      {
+        "type": "feat",
         "text": "Página do carro: carro com OS aberta na Performance e na Finishing mostra um seletor no topo para alternar entre as duas"
       },
       {

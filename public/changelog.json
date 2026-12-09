@@ -3,6 +3,10 @@
     "date": "2026-12-09",
     "changes": [
       {
+        "type": "fix",
+        "text": "Chefe de Oficina: \"Meus carros\" também aparece na barra lateral (computador e tablet)"
+      },
+      {
         "type": "feat",
         "text": "Chefe de Oficina: o carro em trabalho aparece em destaque no Início, com a OS abrindo ali mesmo"
       },

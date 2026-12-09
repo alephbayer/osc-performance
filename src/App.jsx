@@ -15710,7 +15710,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.362";
+const APP_VERSION = "2026.12.09.363";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16217,6 +16217,101 @@ function FuelQuickModal({vehicles,tasks,onClose,onAddFuel}) {
 }
 
 // ─── Quick Task Modal ─────────────────────────────────────────────────────────
+
+// Ação rápida: fotos em qualquer carro com OS aberta, sem abrir o carro
+function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
+  const activeVehicles=vehicles.filter(v=>v.enteredAt||v.enteredAtFinishing||tasks.some(t=>t.vehicleId===v.id));
+  const [selectedId,setSelectedId]=useState(activeVehicles.length===1?activeVehicles[0].id:"");
+  const [div,setDiv]=useState("");
+  const [taskId,setTaskId]=useState("");
+  const [search,setSearch]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [sent,setSent]=useState(0);
+  const camRef=useRef(null), galRef=useRef(null);
+  const sel=activeVehicles.find(v=>v.id===selectedId);
+  const hasPerf=!!sel&&(!!sel.enteredAt||tasks.some(t=>t.vehicleId===sel.id&&(t.division||"performance")==="performance"));
+  const hasFin=!!sel&&(!!sel.enteredAtFinishing||tasks.some(t=>t.vehicleId===sel.id&&t.division==="finishing"));
+  const both=hasPerf&&hasFin;
+  const curDiv=both?div:(hasFin&&!hasPerf?"finishing":"performance");
+  const divTasks=sel?tasks.filter(t=>t.vehicleId===sel.id&&!t.warranty&&(curDiv==="finishing"?t.division==="finishing":(t.division||"performance")==="performance")):[];
+  const ready=!!sel&&(!both||!!div);
+  const q=search.toLowerCase();
+  const filtered=activeVehicles.filter(v=>!q||vehTitle(v).toLowerCase().includes(q)||String(v.plate||"").toLowerCase().includes(q)||(v.color||"").toLowerCase().includes(q));
+  const pick=id=>{setSelectedId(id);setDiv("");setTaskId("");setSent(0);};
+  const onFiles=async e=>{
+    const files=Array.from(e.target.files||[]); e.target.value="";
+    if(!files.length||!ready) return;
+    setBusy(true);
+    try{
+      const urls=await Promise.all(files.map(f=>uploadImg(f,"os-photos")));
+      await onAddPhotos(sel.id,curDiv,urls,taskId||null);
+      setSent(n=>n+urls.length);
+    }catch(err){ alert("Erro ao enviar foto: "+(err?.message||err)); }
+    setBusy(false);
+  };
+  const lbl={fontSize:11,color:B.gray400,fontWeight:700,textTransform:"uppercase",letterSpacing:.5,marginBottom:6,display:"block"};
+  const chip=(on,c)=>({padding:"5px 11px",borderRadius:7,border:`1px solid ${on?c+"88":B.gray600}`,background:on?c+"22":"none",color:on?c:B.gray400,cursor:"pointer",fontSize:11.5,fontWeight:on?700:500});
+  const bigBtn=dis=>({flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:7,padding:"11px 0",borderRadius:10,border:`1px solid ${B.purple}66`,background:dis?B.gray700:`${B.purple}18`,color:dis?B.gray500:B.purple,fontWeight:700,fontSize:13,cursor:dis?"not-allowed":"pointer"});
+  return (<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:250}} onClick={onClose}>
+    <div style={{background:B.gray800,borderRadius:16,maxWidth:440,width:"100%",maxHeight:"100%",overflowY:"auto",border:`2px solid ${B.purple}55`}} onClick={e=>e.stopPropagation()}>
+      <div style={{background:B.gray900,borderBottom:`2px solid ${B.purple}`,padding:"14px 18px",display:"flex",alignItems:"center",gap:10}}>
+        <div style={{width:36,height:36,borderRadius:9,background:`${B.purple}22`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><IPhoto s={18} c={B.purple}/></div>
+        <div style={{flex:1}}>
+          <div style={{fontWeight:800,fontSize:15,color:B.white}}>Fotos rápidas</div>
+          <div style={{fontSize:11,color:B.gray400}}>Adicione fotos sem precisar abrir o veículo</div>
+        </div>
+        <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",color:B.gray400}}><IX s={18}/></button>
+      </div>
+      <div style={{padding:20,display:"flex",flexDirection:"column",gap:14}}>
+        <div>
+          <label style={lbl}>Veículo</label>
+          {activeVehicles.length>3&&<div style={{position:"relative",marginBottom:8}}>
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar modelo, placa ou cor…"
+              style={{width:"100%",padding:"8px 12px 8px 32px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray900,color:B.white,fontSize:13,outline:"none",boxSizing:"border-box"}}/>
+            <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:B.gray500,fontSize:14}}><Ic n="search"/></span>
+          </div>}
+          <div style={{display:"flex",flexDirection:"column",gap:5,maxHeight:200,overflowY:"auto"}}>
+            {filtered.length===0&&<div style={{fontSize:13,color:B.gray500,padding:"8px 12px"}}>Nenhum veículo encontrado</div>}
+            {filtered.map(v=>(
+              <button key={v.id} onClick={()=>pick(v.id)}
+                style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:9,border:`2px solid ${selectedId===v.id?B.purple:B.gray600}`,background:selectedId===v.id?`${B.purple}15`:B.gray900,cursor:"pointer",textAlign:"left",width:"100%"}}>
+                <span style={{fontSize:16,flexShrink:0}}><Ic n="car"/></span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:13,fontWeight:700,color:selectedId===v.id?B.purple:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v} stack/></div>
+                  <div style={{fontSize:11,color:B.gray400,fontFamily:"monospace"}}><Plate plate={v.plate} black={v.blackPlate} fs={9.5}/>{v.color?` · ${v.color}`:""}</div>
+                </div>
+                {selectedId===v.id&&<span style={{color:B.purple,fontWeight:800,flexShrink:0}}><Ic n="done"/></span>}
+              </button>
+            ))}
+          </div>
+        </div>
+        {both&&<div>
+          <label style={lbl}>Divisão</label>
+          <div style={{display:"flex",gap:6}}>
+            <button onClick={()=>{setDiv("performance");setTaskId("");}} style={chip(div==="performance",B.orange)}>Performance</button>
+            <button onClick={()=>{setDiv("finishing");setTaskId("");}} style={chip(div==="finishing",FD.primary)}>Finishing</button>
+          </div>
+        </div>}
+        {ready&&divTasks.length>0&&<div>
+          <label style={lbl}>Serviço (opcional)</label>
+          <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+            {divTasks.map(t=><button key={t.id} onClick={()=>setTaskId(taskId===t.id?"":t.id)} style={chip(taskId===t.id,B.purple)}>{t.label}</button>)}
+          </div>
+        </div>}
+        <div style={{display:"flex",gap:8}}>
+          <button disabled={!ready||busy} onClick={()=>camRef.current?.click()} style={bigBtn(!ready||busy)}><IPhoto s={15}/>Câmera</button>
+          <button disabled={!ready||busy} onClick={()=>galRef.current?.click()} style={bigBtn(!ready||busy)}><Ic n="upload"/>Galeria</button>
+        </div>
+        <input ref={camRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={onFiles}/>
+        <input ref={galRef} type="file" accept="image/*" multiple style={{display:"none"}} onChange={onFiles}/>
+        <div style={{fontSize:11.5,color:busy?B.gray300:sent?B.green:B.gray500,textAlign:"center",minHeight:16}}>
+          {busy?"Enviando…":sent?`${sent} ${sent===1?"foto adicionada":"fotos adicionadas"} — visíveis ao cliente`:!sel?"Escolha o veículo":both&&!div?"Escolha a divisão":"As fotos entram na OS e ficam visíveis ao cliente"}
+        </div>
+      </div>
+    </div>
+  </div>);
+}
+
 function QuickTaskModal({vehicles,tasks,employees,onClose,onAddTask}) {
   const activeVehicles=vehicles.filter(v=>v.enteredAt||tasks.some(t=>t.vehicleId===v.id));
   const [selectedId,setSelectedId]=useState(activeVehicles.length===1?activeVehicles[0].id:"");
@@ -18600,7 +18695,7 @@ function MLArrivalsAlert({show,onOpen}) {
 }
 
 // ─── Quick Action Sheet ───────────────────────────────────────────────────────
-function QuickActionSheet({onClose,adminRole,onFuel,onTask,onMat,onPay,onNovaOS,onPedidoOS,onPecasVeiculo,onMatSortidos,theme}){
+function QuickActionSheet({onClose,adminRole,onFuel,onTask,onMat,onPay,onPhotos,onNovaOS,onPedidoOS,onPecasVeiculo,onMatSortidos,theme}){
   const dk=theme!=="light";
   // Telas largas (Mac/desktop): painel centralizado em vez de uma folha esticada na largura toda
   const [wide,setWide]=useState(()=>typeof window!=="undefined"&&window.innerWidth>=700);
@@ -18617,6 +18712,7 @@ function QuickActionSheet({onClose,adminRole,onFuel,onTask,onMat,onPay,onNovaOS,
     {label:"Oficina",color:B.orange,actions:[
       {icon:<Ico d={["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z","M14 2v6h6","M12 18v-6","M9 15h6"]} c={B.orange}/>, color:B.orange, label:"Nova OS",        onClick:()=>{onClose();onNovaOS();}},
       {icon:<Ico d={["M9 11l3 3L22 4","M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"]} c={B.green}/>,  color:B.green,  label:"Nova tarefa",     onClick:()=>{onClose();onTask();}},
+      {icon:<Ico d={["M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z","M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"]} c={B.purple}/>, color:B.purple, label:"Fotos", onClick:()=>{onClose();onPhotos();}},
       {icon:<Ico d={["M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z","M3.27 6.96 12 12.01 20.73 6.96","M12 22.08V12"]} c={B.purple}/>, color:B.purple, label:"Lançar material",onClick:()=>{onClose();onMat();}},
       {icon:<Ico d={["M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z","M3 6h18","M16 10a4 4 0 0 1-8 0"]} c={B.blue}/>, color:B.blue, label:"Pedido p/ OS", onClick:()=>{onClose();onPedidoOS();}},
       {icon:<Ico d={["M20 7h-9","M14 17H5","M17 3l4 4-4 4","M7 13l-4 4 4 4"]} c={B.purple}/>, color:B.purple, label:"Peças do carro", onClick:()=>{onClose();onPecasVeiculo();}},
@@ -20603,6 +20699,7 @@ function MainApp() {
   const [showCfg,  setSCfg]=useState(false);
   const [fuelModal,setFuelModal]=useState(false);
   const [quickTaskModal,setQuickTaskModal]=useState(false);
+  const [quickPhotoModal,setQuickPhotoModal]=useState(false);
   const [quickMatModal,setQuickMatModal]=useState(false);
   const [quickPayModal,setQuickPayModal]=useState(false);
   const [loading,  setLoading]=useState(true);
@@ -23328,6 +23425,13 @@ function MainApp() {
       setVeh(p=>p.map(x=>x.id===vid?{...x,fuels}:x));
       try{ await db.updateVehicle(vid,{fuels}); toast_(`Combustível lançado`); }catch(e){errToast(e);}
     }}/>}
+    {quickPhotoModal&&<QuickPhotoModal vehicles={vehicles} tasks={tasks} onClose={()=>setQuickPhotoModal(false)} onAddPhotos={async(vid,div,urls,taskId)=>{
+      const v=vehicles.find(x=>x.id===vid); if(!v) return;
+      const key=div==="finishing"?"photosFinishing":"photos";
+      const norm=(v[key]||[]).map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
+      await updVeh(vid,{[key]:[...norm,...urls.map(url=>({url,taskId:taskId||null,caption:""}))]});
+      toast_(urls.length===1?"Foto adicionada":`${urls.length} fotos adicionadas`);
+    }}/>}
     {quickTaskModal&&<QuickTaskModal vehicles={vehicles} tasks={tasks} employees={employees} onClose={()=>setQuickTaskModal(false)} onAddTask={async(vid,label,category)=>{
       try{
         const row=await db.addTask({vehicleId:vid,label,done:false,materials:[],hours:0,ratePerHour:CAT_RATE[category]||null,category:category||null});
@@ -23348,6 +23452,7 @@ function MainApp() {
     
     {showQuickSheet&&<QuickActionSheet onClose={()=>setShowQuickSheet(false)} adminRole={adminRole} theme={theme}
       onFuel={()=>setFuelModal(true)}
+      onPhotos={()=>setQuickPhotoModal(true)}
       onTask={()=>setQuickTaskModal(true)} onMat={()=>setQuickMatModal(true)}
       onPay={()=>setQuickPayModal(true)}
       onNovaOS={()=>setShowNovaOS(true)}

@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Ações rápidas: novo botão Fotos para adicionar fotos (câmera ou galeria) a qualquer carro em serviço sem abrir o veículo, com opção de ligar a um serviço"
+      },
+      {
+        "type": "feat",
         "text": "Chefe de Oficina: \"Meus carros\" separado em Em serviço, Pausados e Prontos (esperando conferência)"
       },
       {

@@ -6435,6 +6435,8 @@ function StockImportModal({ stock, onClose, onImport }) {
 // ─── Carro em trabalho (um por mecânico) ──────────────────────────────────────
 // set(empId, vehicleId|null) vem de quem carrega os mecânicos (app principal ou portal do mecânico)
 const WorkCtx=React.createContext(null);
+// Ações que mudam por divisão (status e entrega): a página do carro usa para alternar entre Performance e Finishing
+const DivHandlersCtx=React.createContext(null);
 function WorkChip({emp,vehicle,onResume=null}){
   const ctx=React.useContext(WorkCtx);
   if(!ctx||!emp) return null;
@@ -6512,7 +6514,7 @@ function WorkBanner({v,tasks=[],division="performance",onClick}){
 // Rótulo de seção "Em trabalho"
 const WorkLabel=()=><div style={{display:"flex",alignItems:"center",gap:8,margin:"2px 2px 8px",color:B.orange}}><span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}><Ic n="wrench"/> Em trabalho</span><div style={{flex:1,height:1,background:`${B.orange}33`}}/></div>;
 
-function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageOnMount=false,vehicle,tasks,employees,clients,stock,defaultRate,managerMode,onAddTask,onToggleTask:_onToggleTask,onDeleteTask,onUpdateTask:_onUpdateTask,onDeleteVehicle,onTransferMechanic,onTransferOwner,onUpdateVehicle,onConsumeStock,onReturnStock,hideManagerButtons=false,payments=[],onAddPayment,onDeletePayment,onUpdatePayment,company,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,onDeliverFinishing,isOwner=false,division="performance",onAddPurchaseOrder,purchaseOrders=[],onOpenOS=null,currentMechanic=null,onCreateAppointment=null,onPostTimeline=null,canMarkReady=false,workEmp=null}=props;
+function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageOnMount=false,vehicle,tasks,employees,clients,stock,defaultRate,managerMode,onAddTask,onToggleTask:_onToggleTask,onDeleteTask,onUpdateTask:_onUpdateTask,onDeleteVehicle,onTransferMechanic,onTransferOwner,onUpdateVehicle,onConsumeStock,onReturnStock,hideManagerButtons=false,payments=[],onAddPayment,onDeletePayment,onUpdatePayment,company,onAddMechanic,onRemoveMechanic,onSetStatus,onDeliver,onDeliverFinishing,isOwner=false,division="performance",onAddPurchaseOrder,purchaseOrders=[],onOpenOS=null,currentMechanic=null,onCreateAppointment=null,onPostTimeline=null,canMarkReady=false,workEmp=null,pageOnly=false,onAltClose=null}=props;
   const [clientNotes,setClientNotes]=useState([]);
   const [showClientNotes,setShowClientNotes]=useState(false);
   const [openNotes,setOpenNotes]=useState({});
@@ -6526,6 +6528,8 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
   },[vehicle.id]);
   const [open,setOpen] = useState(!!defaultOpen);
   const [showPage,setShowPage] = useState(!!openPageOnMount);
+  const [altDiv,setAltDiv]=useState(null);
+  const divH=React.useContext(DivHandlersCtx);
   const [orderTarget,setOrderTarget] = useState(null);
   const orderPart = onAddPurchaseOrder ? (task,idx,mat)=>setOrderTarget({task,idx,mat}) : null;
   const [newT,setNewT] = useState("");const [newCat,setNewCat] = useState("");const [newH,setNewH] = useState("");const [newPick,setNewPick] = useState(null);
@@ -6711,6 +6715,16 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
           </div>
         </div>
   </>);
+  // Página do carro: alterna entre Performance e Finishing quando o carro tem OS aberta nas duas (só gestor/administrativo)
+  const otherOpen=isFD?!!(vehicle.enteredAt&&vehicle.osNumber):!!(vehicle.enteredAtFinishing&&vehicle.osNumberFinishing);
+  const divSwitch=managerMode&&divH&&otherOpen?{cur:isFD?"finishing":"performance",onPick:d=>{if(d===(isFD?"finishing":"performance"))return;
+    setShowPage(false); if(pageOnly&&onAltClose){onAltClose(true);return;} setAltDiv(d);}}:null;
+  const pageEl=showPage&&createPortal(<VehicleStagesPage vehicle={vehicle} tasks={tasks} defaultRate={defaultRate} isFD={isFD} managerMode={managerMode}
+      renderTask={renderTaskEditor} onAddTask={onAddTask} payments={payments}
+      info={pageInfo} actions={pageActions} photosBody={photosBody} onToggleTask={onToggleTask} divSwitch={divSwitch}
+      renderFull={()=><VehicleCard {...props} defaultOpen hidePageBtn openPageOnMount={false} pageOnly={false} onAltClose={null}/>}
+      onClose={()=>{setShowPage(false);if(pageOnly&&onAltClose){onAltClose(false);return;}try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body);
+  if(pageOnly) return pageEl||null;
   return (<>
     {orderTarget&&<OrderPartModal target={orderTarget} vehicleId={vehicle.id}
       onClose={()=>setOrderTarget(null)}
@@ -6719,11 +6733,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
     {showPartial&&managerMode&&<PartialChargeModal vehicle={vehicle} tasks={tasks} isFD={isFD} defaultRate={defaultRate} client={cli} employee={mech} company={company} onClose={()=>setShowPartial(false)}/>}
     {showDelivCheck&&<DeliveryCheckModal z={showPage?9600:300} vehicle={vehicle} tasks={vts} isFD={isFD} managerMode={managerMode} actor={managerMode?(isOwner?"Gestor":"Admin"):(currentMechanic?.name||"Mecânico")} onUpdateVehicle={onUpdateVehicle} onClose={()=>setShowDelivCheck(false)}
       onPdf={()=>generateDeliveryCheckPDF(buildDeliveryInfo({vehicle,tasks:vts.filter(x=>!x.warranty),deliveryCheck:vehicle.deliveryCheck||{},client:clients.find(c=>c.id===vehicle.clientId),employees,company,isFD}),{save:true})}/>}
-    {showPage&&createPortal(<VehicleStagesPage vehicle={vehicle} tasks={tasks} defaultRate={defaultRate} isFD={isFD} managerMode={managerMode}
-      renderTask={renderTaskEditor} onAddTask={onAddTask} payments={payments}
-      info={pageInfo} actions={pageActions} photosBody={photosBody} onToggleTask={onToggleTask}
-      renderFull={()=><VehicleCard {...props} defaultOpen hidePageBtn openPageOnMount={false}/>}
-      onClose={()=>{setShowPage(false);try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body)}
+    {pageEl}{altDiv&&divH&&<VehicleCard {...props} {...divH[altDiv]} division={altDiv} workEmp={null} pageOnly openPageOnMount onAltClose={reopen=>{setAltDiv(null);if(reopen)setShowPage(true);}}/>}
     <div data-veh={vehicle.id} style={{background:B.gray800,borderRadius:10,border:`1px solid ${vehicle.urgent?B.red+"66":isWork?B.orange+"aa":B.gray700}`,borderLeft:isWork&&!vehicle.urgent?`3px solid ${B.orange}`:undefined,overflow:"hidden",marginBottom:10,boxShadow:vehicle.urgent?`0 0 0 1px ${B.red}44,0 2px 12px ${B.red}22`:isWork?`0 0 0 1px ${B.orange}33,0 4px 18px ${B.orange}22`:"none"}}>
       {/* header */}
       <div style={{display:"flex",alignItems:narrow?"flex-start":"center",flexWrap:narrow?"wrap":"nowrap",gap:10,background:B.gray700,padding:"10px 14px",cursor:"pointer"}} onClick={()=>setOpen(o=>!o)}>
@@ -15146,7 +15156,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.350";
+const APP_VERSION = "2026.12.09.351";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16159,7 +16169,7 @@ function NewTaskModal({isFD,defaultRate,onSave,onClose}) {
 }
 
 // ─── Página do carro: vista das etapas (quadro / categorias) + OS completa ───
-function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=true,payments=[],renderTask,renderFull,onAddTask,onClose,info=null,actions=[],photosBody=null,onToggleTask=null}) {
+function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=true,payments=[],renderTask,renderFull,onAddTask,onClose,info=null,actions=[],photosBody=null,onToggleTask=null,divSwitch=null}) {
   const [view,setView]=useState("board");
   const [photosOpen,setPhotosOpen]=useState(false);
   const photosOpenRef=useRef(false); photosOpenRef.current=photosOpen;
@@ -16280,6 +16290,15 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
         <button onClick={()=>{try{navigator.clipboard.writeText(`${window.location.origin}/?carro=${vehicle.id}`);setCopied(true);setTimeout(()=>setCopied(false),1800);}catch(e){}}}
           style={{display:"inline-flex",alignItems:"center",gap:5,padding:"6px 10px",borderRadius:8,border:`1px solid ${B.gray600}`,background:"none",color:copied?B.green:B.gray300,fontWeight:500,fontSize:12,cursor:"pointer",whiteSpace:"nowrap"}}>{copied?<><Ic n="done"/> Copiado</>:<><Ic n="link"/> Copiar link</>}</button>
       </div>
+      {/* Performance / Finishing: carro com OS aberta nas duas empresas */}
+      {divSwitch&&<div style={{display:"inline-flex",gap:4,padding:3,borderRadius:10,background:B.gray900,border:`1px solid ${B.gray700}`,marginBottom:14}}>
+        {[["performance","Performance",B.orange,vehicle.osNumber?fmtOS(vehicle.osNumber):""],["finishing","Finishing",FD.primary,vehicle.osNumberFinishing?fmtOSFD(vehicle.osNumberFinishing):""]].map(([k,l,c,os])=>{
+          const on=divSwitch.cur===k;
+          return <button key={k} onClick={()=>divSwitch.onPick(k)} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"6px 12px",borderRadius:8,border:"none",cursor:on?"default":"pointer",background:on?`${c}22`:"none",color:on?c:B.gray400,fontSize:12,fontWeight:on?600:500,letterSpacing:".02em",whiteSpace:"nowrap"}}>
+            {l}{os&&<span style={{fontSize:10.5,opacity:.75}}>{os}</span>}
+          </button>;
+        })}
+      </div>}
       {/* Cabeçalho do carro */}
       <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:10}}>
         {vehicle.photo&&<img src={vehicle.photo} alt="" style={{width:64,height:48,borderRadius:8,objectFit:"cover",flexShrink:0}}/>}
@@ -20267,6 +20286,9 @@ function MainApp() {
     try{ await db.updateEmployee(id,{phone:ph}); toast_("WA salvo"); }catch(e){errToast(e);}
   };
   // Carro em trabalho de cada mecânico (um por vez)
+  // Página do carro alterna de divisão: cada uma com seu status e sua entrega
+  const divHandlers={performance:{onSetStatus:(...a)=>setVehicleStatus(...a),onDeliver:(...a)=>deliverVehicle(...a),canMarkReady:false},
+    finishing:{onSetStatus:(...a)=>setVehicleStatusFinishing(...a),onDeliver:(...a)=>deliverVehicleFinishing(...a),canMarkReady:adminRole==="painter"}};
   const workCtx={set:async(empId,vid)=>{
     const patch={working_vehicle_id:vid,working_since:vid?new Date().toISOString():null};
     setEmp(p=>p.map(e=>e.id===empId?{...e,...patch}:e));
@@ -22070,7 +22092,7 @@ function MainApp() {
     }
   };
   const creditCtx={clientCredits,applyClientCredit};
-  return (<CreditCtx.Provider value={creditCtx}><SvcCatalogCtx.Provider value={svcCatalog}><WorkCtx.Provider value={workCtx}><div key={theme} style={{height:"100%",overflow:"hidden",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white,display:"flex"}}>
+  return (<CreditCtx.Provider value={creditCtx}><SvcCatalogCtx.Provider value={svcCatalog}><WorkCtx.Provider value={workCtx}><DivHandlersCtx.Provider value={divHandlers}><div key={theme} style={{height:"100%",overflow:"hidden",background:B.black,fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white,display:"flex"}}>
     {!online&&<div style={{position:"fixed",top:"calc(env(safe-area-inset-top) + 34px)",left:0,right:0,zIndex:2000,display:"flex",justifyContent:"center",pointerEvents:"none"}}><div style={{display:"inline-flex",alignItems:"center",gap:7,background:"#b91c1c",color:"#fff",fontSize:11,fontWeight:700,letterSpacing:.3,padding:"6px 13px",borderRadius:99,boxShadow:"0 4px 16px rgba(0,0,0,.28)"}}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0119 12.55"/><path d="M5 12.55a10.94 10.94 0 015.17-2.39"/><path d="M10.71 5.05A16 16 0 0122.58 9"/><path d="M1.42 9a15.91 15.91 0 014.7-2.88"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>Sem conexão · alterações não estão sendo salvas</div></div>}
 
     {/* ── Desktop sidebar (hidden on mobile via CSS) ── */}
@@ -23121,5 +23143,5 @@ function MainApp() {
         </div>);
       })()}
     </>}
-  </div></WorkCtx.Provider></SvcCatalogCtx.Provider></CreditCtx.Provider>);
+  </div></DivHandlersCtx.Provider></WorkCtx.Provider></SvcCatalogCtx.Provider></CreditCtx.Provider>);
 }

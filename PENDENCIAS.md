@@ -21,6 +21,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Painel de conferência no topo da OS Performance: "Aguardando conferência" (aberto, com mecânico e X de Y conferidos) e "Prontos para entrega" (fechado); conferidos saem do card do mecânico (v2026.12.02.335). Teste: conferir no app.
 - [x] Mesmo painel na aba Finishing e lista dos prontos sem conferência no Início (divisão, OS, carro, X de Y; toque abre o carro). Teste: conferir no app.
 - [x] Nova OS com carro novo perdia o mecânico na tela (o INSERT do realtime chegava depois e zerava `mechanicIds`); incluir mecânico já vinculado dava erro de duplicado (agora upsert). Teste: criar OS com carro novo e mecânico no app.
+- [x] Página do carro com seletor Performance/Finishing quando o carro tem OS aberta nas duas (gestor/administrativo; `DivHandlersCtx` dá status e entrega de cada divisão). Teste: abrir no app um carro com as duas OSs (ex.: WRX OS-143) e alternar.
 - [ ] Ainda conferir ao vivo: chefe e portal do mecânico (marcar em trabalho, pausar/retomar)
 - [x] Carro em trabalho limpo sozinho ao pausar, ficar pronto, entregar ou fechar a OS: gatilho `vehicles_clear_working` (migration 083, testado com rollback) + limpeza local na tela (v2026.12.02.325)
 - [x] v2026.12.02.324 tinha um hook (useMemo) depois dos `return` do MainApp, risco de travar a tela ao carregar; corrigido na v2026.12.02.325

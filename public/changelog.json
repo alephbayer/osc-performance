@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Página do carro: carro com OS aberta na Performance e na Finishing mostra um seletor no topo para alternar entre as duas"
+      },
+      {
+        "type": "feat",
         "text": "Nova categoria de serviço Limpeza; Limpeza e Elétrica têm mão de obra padrão de R$ 240/h (tarefas já existentes não mudam)"
       }
     ]

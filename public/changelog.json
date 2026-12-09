@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Mecânicos: ao rolar o card de um mecânico, o carro em trabalho fica numa faixa fixa no topo; tocar nela volta ao carro"
+      },
+      {
+        "type": "feat",
         "text": "Portal do mecânico: ao rolar a lista, o carro em trabalho fica numa faixa fixa no topo; tocar nela volta ao card"
       },
       {

@@ -297,6 +297,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] Materiais das tarefas ainda vêm com custo no `mech_load` (o portal regrava a lista inteira ao editar; tirar o custo exige gravar materiais por função no banco)
 - [x] Emoji ℹ️ (tarefa terceirizada) e setas ▲▼ (updates) do `TaskItemMechanic` trocados por `<Ic n="info"/>` (ícone novo) e `IChevU`/`IChevD` (v2026.11.30.303)
 - [x] Faixa fixa do carro em trabalho no portal (v2026.12.09.352): logo abaixo do cabeçalho, aparece quando o topo do card do carro em trabalho sai da tela (placa, marca/modelo, progresso, "Ir"); tocar rola até o card e o abre. Mede pela rolagem de qualquer elemento (no PWA quem rola é a página). Testado no preview com dados simulados (celular 375 px); não testado no celular real
+- [x] Mesma faixa nos cards de mecânico do app principal (v2026.12.09.353): componente `WorkPinBar`, usado em `EmployeeCard` e na OS agrupada por mecânico (`OsGroupedView`). Usa position:fixed (os contêineres do app têm overflow:hidden, que anula o sticky); some quando o card do mecânico sai da tela. Testado no preview simulado só no `EmployeeCard` (celular 375 px); a OS agrupada e o celular real não foram testados
 - [ ] O `PartnersTab` dentro do portal ainda lê as tabelas de parceiros direto pela chave pública
 - [ ] Sugestões ainda não feitas: excluir tarefa pelo portal manda push "Serviço removido" ao cliente
 

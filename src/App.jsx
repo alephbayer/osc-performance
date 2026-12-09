@@ -6511,6 +6511,42 @@ function WorkBanner({v,tasks=[],division="performance",onClick}){
     </div>
   </div>;
 }
+// Faixa fixa do carro em trabalho dentro do card de um mecânico (app principal): aparece fixa no topo da tela
+// quando o carro em trabalho (anchorRef) já subiu e o card do mecânico ainda está visível.
+// position:fixed (os contêineres do app têm overflow:hidden, que anula o sticky); a largura acompanha o card.
+function WorkPinBar({v,tasks=[],division="performance",anchorRef,onGo,style}){
+  const ref=useRef(null);
+  const [pos,setPos]=useState(null); // {left,width} quando visível
+  const show=!!pos;
+  const setShow=b=>{ if(!b) setPos(null); };
+  useEffect(()=>{
+    if(!v){ setPos(null); return; }
+    let raf=0;
+    const check=()=>{ raf=0; const a=anchorRef?.current, box=ref.current?.parentElement; if(!a||!box){ setPos(null); return; }
+      const r=box.getBoundingClientRect(), line=70;
+      const on=a.getBoundingClientRect().top<line-70&&r.bottom>line+60;
+      setPos(p=>{ if(!on) return null; const L=Math.round(r.left), W=Math.round(r.width); return p&&p.left===L&&p.width===W?p:{left:L,width:W}; }); };
+    const onScroll=()=>{ if(!raf) raf=requestAnimationFrame(check); };
+    window.addEventListener("scroll",onScroll,{passive:true,capture:true}); window.addEventListener("resize",onScroll); check();
+    return()=>{ window.removeEventListener("scroll",onScroll,{capture:true}); window.removeEventListener("resize",onScroll); if(raf) cancelAnimationFrame(raf); };
+  },[v?.id]);
+  if(!v) return null;
+  const fd=division==="finishing";
+  const vt=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===(fd?"finishing":"performance"));
+  const dn=vt.filter(t=>t.done).length;
+  return <div ref={ref} style={{height:0,...style}}>
+    {show&&<div onClick={e=>{e.stopPropagation();setShow(false);onGo&&onGo();}} style={{position:"fixed",zIndex:60,top:"calc(env(safe-area-inset-top) + 10px)",left:pos.left+8,width:Math.max(0,pos.width-16),boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,padding:"8px 12px",borderRadius:10,background:B.gray900,border:`1px solid ${B.orange}55`,boxShadow:"0 6px 18px rgba(0,0,0,.18)",cursor:"pointer"}}>
+      <IWrench s={12} c={B.orange}/>
+      {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
+      <div style={{flex:1,minWidth:0,fontSize:13,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v}/></div>
+      {vt.length>0&&<div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
+        <div style={{width:44,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${Math.round(dn/vt.length*100)}%`,height:"100%",background:B.orange}}/></div>
+        <span style={{fontSize:10.5,color:B.gray400}}>{dn}/{vt.length}</span>
+      </div>}
+      <span style={{fontSize:11,color:B.orange,display:"flex",alignItems:"center",gap:2,flexShrink:0}}>Ir<IChevU s={11} c={B.orange}/></span>
+    </div>}
+  </div>;
+}
 // Rótulo de seção "Em trabalho"
 const WorkLabel=()=><div style={{display:"flex",alignItems:"center",gap:8,margin:"2px 2px 8px",color:B.orange}}><span style={{fontSize:10,fontWeight:700,letterSpacing:2,textTransform:"uppercase"}}><Ic n="wrench"/> Em trabalho</span><div style={{flex:1,height:1,background:`${B.orange}33`}}/></div>;
 
@@ -7492,16 +7528,19 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
   const doneEmpV2=empV.filter(v=>isVDone(v));
   const isPzE=v=>(employee.division==="finishing"?v.statusFinishing:v.status)==="paused";
   const workV=employee.working_vehicle_id?activeEmpV2.find(v=>v.id===employee.working_vehicle_id&&!isPzE(v))||null:null;
-  const renderEV=v=><VehicleCard key={v.id} vehicle={v} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={false}
+  const workRef=useRef(null);
+  const [workOpenKey,setWorkOpenKey]=useState(0);
+  const goWork=()=>{ setWorkOpenKey(k=>k+1); requestAnimationFrame(()=>workRef.current?.scrollIntoView({behavior:"smooth",block:"start"})); };
+  const renderEV=(v,forceOpen=false)=><VehicleCard key={forceOpen?`${v.id}-${workOpenKey}`:v.id} vehicle={v} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={false}
         onAddTask={onAddTask} onToggleTask={onToggleTask} onDeleteTask={onDeleteTask} onUpdateTask={onUpdateTask} onUpdateVehicle={onUpdateVehicle}
         onDeleteVehicle={onDeleteVehicle} onTransferMechanic={onTransferMechanic} onTransferOwner={onTransferOwner}
         onConsumeStock={onConsumeStock} onReturnStock={onReturnStock}
         onAddMechanic={onAddMechanic} onRemoveMechanic={onRemoveMechanic} onSetStatus={onSetStatus} onDeliver={onDeliver} isOwner={isOwner}
-        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} workEmp={employee} defaultOpen={!!focusVehicleId&&focusVehicleId===v.id}/>;
+        onAddPurchaseOrder={onAddPurchaseOrder} purchaseOrders={purchaseOrders} workEmp={employee} defaultOpen={forceOpen||(!!focusVehicleId&&focusVehicleId===v.id)}/>;
   const totT=tasks.filter(t=>empV.find(v=>v.id===t.vehicleId)).length;
   const donT=tasks.filter(t=>empV.find(v=>v.id===t.vehicleId)&&t.done).length;
   const addV=()=>{if(!vf.model.trim()||!vf.plate.trim())return;onAddVehicle(employee.id,vehFormOut(vf));setVf(VEH_FORM_EMPTY);setSF(false);};
-  return (<><div style={{background:B.gray800,borderRadius:10,border:`1px solid ${B.gray700}`,marginBottom:16,overflow:"hidden"}}>
+  return (<><div style={{background:B.gray800,borderRadius:10,border:`1px solid ${B.gray700}`,marginBottom:16,overflow:"clip"}}>
     <div onClick={()=>setOpen(o=>!o)} style={{padding:"12px 16px",background:B.gray900,borderBottom:`1px solid ${B.orange}66`,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",cursor:"pointer",userSelect:"none"}}>
       <div style={{width:34,height:34,borderRadius:99,border:`1px solid ${B.orange}55`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><IWrench s={16} c={B.orange}/></div>
       <div style={{flex:1,minWidth:120}}>
@@ -7561,9 +7600,10 @@ function EmployeeCard({employee,vehicles,tasks,employees,clients,stock,defaultRa
         </select>
         {employee.specialty&&<span style={{fontSize:10,fontWeight:700,color:B.blue,background:`${B.blue}18`,border:`1px solid ${B.blue}44`,borderRadius:5,padding:"2px 8px"}}>Filtra: {employee.specialty}</span>}
       </div>}
-      {workV&&<><WorkLabel/>{renderEV(workV)}</>}
-      {activeEmpV2.filter(v=>!isPzE(v)&&v!==workV).map(renderEV)}
-      <PausedFold count={activeEmpV2.filter(isPzE).length}>{activeEmpV2.filter(isPzE).map(renderEV)}</PausedFold>
+      {workV&&<WorkPinBar v={workV} tasks={tasks} division={employee.division==="finishing"?"finishing":"performance"} anchorRef={workRef} onGo={goWork}/>}
+      {workV&&<div ref={workRef} style={{scrollMarginTop:12}}><WorkLabel/>{renderEV(workV,workOpenKey>0)}</div>}
+      {activeEmpV2.filter(v=>!isPzE(v)&&v!==workV).map(v=>renderEV(v))}
+      <PausedFold count={activeEmpV2.filter(isPzE).length}>{activeEmpV2.filter(isPzE).map(v=>renderEV(v))}</PausedFold>
       {doneEmpV2.length>0&&<div style={{marginTop:activeEmpV2.length>0?8:0}}>
         <div onClick={()=>setDoneOpen(o=>!o)} style={{display:"flex",alignItems:"center",gap:6,padding:"6px 10px",borderRadius:8,background:`${B.green}10`,border:`1px solid ${B.green}22`,cursor:"pointer",userSelect:"none",marginBottom:doneOpen?8:0}}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.green} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -9227,6 +9267,7 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
     return init;
   });
   const [collapsedDone,setCollapsedDone]=useState({});
+  const workRefs=useRef({}); // carro em trabalho de cada grupo (faixa fixa WorkPinBar)
   const toggle=key=>setCollapsed(p=>({...p,[key]:!p[key]}));
   const toggleDone=key=>setCollapsedDone(p=>({...p,[key]:!p[key]}));
   const carroQ=new URLSearchParams(window.location.search).get("carro");
@@ -9289,7 +9330,7 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
       const totalTasks=tasks.filter(t=>gVs.find(v=>v.id===t.vehicleId)).length;
       const carroParam=new URLSearchParams(window.location.search).get("carro");
       const mkVC=(v)=>mkCard(v,emp,!isReadyV(v)); // prontos abrem pelo painel de conferência
-      return (<div key={key} style={{background:B.gray800,borderRadius:14,border:`1px solid ${B.gray700}`,overflow:"hidden"}}>
+      return (<div key={key} style={{background:B.gray800,borderRadius:14,border:`1px solid ${B.gray700}`,overflow:"clip"}}>
         <div onClick={()=>toggle(key)} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",cursor:"pointer",background:B.gray900,borderRadius:`14px 14px 0 0`,userSelect:"none"}}>
           <div style={{width:36,height:36,borderRadius:9,background:emp?`${B.orange}22`:B.gray700,border:`1px solid ${emp?B.orange+"44":B.gray600}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
             <IWrench s={17} c={emp?B.orange:B.gray500}/>
@@ -9302,7 +9343,8 @@ function OsGroupedView({groups,sortVehicles,tasks,employees,clients,stock,defaul
         </div>
         {isCollapsed&&workV&&<div style={{paddingTop:12}}><WorkBanner v={workV} tasks={tasks} division={division||"performance"} onClick={()=>toggle(key)}/></div>}
         {!isCollapsed&&<div style={{padding:"10px 12px",display:"flex",flexDirection:"column",gap:8}}>
-          {workV&&<><WorkLabel/>{mkVC(workV)}{activeVs.length>1&&<div style={{height:1,background:B.gray700,margin:"6px 0"}}/>}</>}
+          {workV&&<WorkPinBar v={workV} tasks={tasks} division={division||"performance"} style={{marginBottom:-8}} anchorRef={{get current(){return workRefs.current[key];}}} onGo={()=>workRefs.current[key]?.scrollIntoView({behavior:"smooth",block:"start"})}/>}
+          {workV&&<div ref={el=>{workRefs.current[key]=el;}} style={{scrollMarginTop:12}}><WorkLabel/>{mkVC(workV)}{activeVs.length>1&&<div style={{height:1,background:B.gray700,margin:"6px 0"}}/>}</div>}
           {activeVs.filter(v=>v!==workV).map(v=>mkVC(v))}
           <PausedFold count={pausedVs.length} style={{margin:"14px 2px 4px"}} forceOpen={searching||(!!carroParam&&pausedVs.some(v=>v.id===carroParam))}>{pausedVs.map(v=>mkVC(v))}</PausedFold>
           {doneVs.length>0&&<div style={{marginTop:activeAll.length>0?4:0}}>
@@ -15184,7 +15226,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.352";
+const APP_VERSION = "2026.12.09.353";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

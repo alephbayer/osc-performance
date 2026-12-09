@@ -336,6 +336,14 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] **Aleph conferir:** venda 4 (R$ 1.214, 03/08) com 2 pagamentos de R$ 1.214 (Pix e Transferência); pagamento avulso de R$ 3.500 (13/10) sem venda
 - Função antiga `financeSummary` (linha ~1517) segue em outro uso; não mexi
 
+## Custo do terceirizado (2026-12-09)
+- [x] v2026.12.09.367, migration 087: `tasks.outsourced_cost` (nulo = não lançado). Editor da tarefa (só `TaskItemManager`, gestor/administrativo): "Custo do terceirizado" + margem (vermelha se negativa). Card da OS: linha "Terceirizados" com valor, custo, margem e quantos sem custo. Financeiro (`finResult`, tela e PDF): "Custo de terceirizados" desconta do lucro; data = conclusão da tarefa > entrega da OS; tarefa aberta sem conclusão ainda não conta; sem custo fica fora e é contado ("N sem custo lançado"). Garantia ou tarefa não terceirizada: custo ignorado (fica gravado)
+- Custo nunca vai ao cliente nem ao portal do mecânico: `portal_load` e `mech_load` cortam o campo da tarefa e do retrato das OSs (`strip_task_snapshot_cost`); o link `?v=`/`?vh=` (`loadPublicVehicle`) pede as colunas sem ele e tira do retrato
+- Testado: casos de borda (sem custo, custo zero, custo maior que o valor, garantia, desmarcada, outra divisão, fora do período, OS fechada) com as funções isoladas; PDF de teste `financeiro` (conta confere); `portal_load` numa transação desfeita (sem o valor no JSON). **Não testado no app ao vivo** (editor, card, aba Financeiro)
+- [ ] A chave pública lê as tabelas direto (RLS permissiva): quem souber usar a API ainda consegue ler `outsourced_cost`, como já lê custos de material. Proteção de verdade exige RLS/views
+- [ ] Retrato das OSs fechadas devolvido ao portal e ao `?vh=` ainda leva o custo dos materiais (antigo, não mexido)
+- [ ] **Aleph:** lançar o custo nos terceirizados em aberto (OSs antigas ficam sem custo e fora do Financeiro)
+
 ## Dashboard / Início (2026-12-02)
 - Mapa: `DashHome` dentro do `MainApp`. Gestor: receita do mês (todos os pagamentos, duas divisões), alertas, OSs ativas, A receber (`ReceivablesPanel`), resumo do mês. Admin: alertas (com devedores em R$) + 4 cards, sem "+". Chefes: OSs ativas, tarefas, progresso da equipe, sem valores
 - [x] v2026.12.02.330: card "clientes com saldo em aberto" usa `computeReceivables` (mesma conta do A receber; crédito do cliente abatido, mostrado no cliente). Nos dados reais de hoje nada muda (10 OSs, 5 clientes, R$ 21.210,12; nenhum deles com crédito). Testado: build. Não testado no app ao vivo

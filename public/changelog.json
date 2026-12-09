@@ -4,6 +4,18 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Serviço terceirizado: campo de custo (o que o prestador cobra da oficina) com a margem ao lado, só para gestor e administrativo"
+      },
+      {
+        "type": "feat",
+        "text": "Card da OS mostra valor, custo e margem dos terceirizados e quantos estão sem custo lançado"
+      },
+      {
+        "type": "feat",
+        "text": "Financeiro: custo dos terceirizados entra no lucro (tela e PDF), pela data de conclusão do serviço"
+      },
+      {
+        "type": "feat",
         "text": "Ações rápidas: chefes e mecânicos também podem criar Nova tarefa, só nos carros da sua divisão"
       },
       {

@@ -1723,6 +1723,14 @@ async function pdfImg(url){
   const dim=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res({w:i.naturalWidth,h:i.naturalHeight});i.onerror=rej;i.src=d;});
   return {d,w:dim.w,h:dim.h,fmt:/png/i.test(b.type)?"PNG":"JPEG"};
 }
+// Custo do terceirizado (o que o prestador cobra da oficina). Só conta em tarefa terceirizada e fora da garantia.
+// null = não lançado (OSs antigas). Nunca aparece para cliente nem chefes.
+const outsCostOf=t=>(t&&t.outsourced&&!t.warranty&&t.outsourcedCost!=null&&t.outsourcedCost!=="")?Number(t.outsourcedCost)||0:null;
+// Resumo dos terceirizados de uma lista de tarefas: valor ao cliente, custo e margem (só dos que têm custo), e quantos estão sem custo
+const outsSummary=(ts,rate)=>{ let value=0,cost=0,valueWithCost=0,missing=0,n=0;
+  (ts||[]).forEach(t=>{ if(!t||!t.outsourced||t.warranty) return; n++; const v=taskCost(t,rate).labor; value+=v; const c=outsCostOf(t);
+    if(c==null) missing++; else { cost+=c; valueWithCost+=v; } });
+  return {n,value,cost,valueWithCost,margin:valueWithCost-cost,missing}; };
 const taskDiscSum=(ts,r)=>(ts||[]).reduce((s,t)=>s+(t.warranty?0:taskCost(t,r).discount),0);
 
 // ─── Image upload (Supabase Storage) ─────────────────────────────────────────
@@ -5322,6 +5330,13 @@ function TaskItemManager({task,defaultRate,stock,onToggle,onDelete,onUpdate,onCo
           {task.warranty&&<div style={{marginTop:5,padding:"5px 10px",background:`${B.red}10`,border:`1px solid ${B.red}33`,borderRadius:6,fontSize:12,color:B.red}}>
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Serviço em garantia — mão de obra não cobrada do cliente
           </div>}
+          {/* Custo do terceirizado: só gestor/administrativo (TaskItemManager só abre em managerMode) */}
+          {task.outsourced&&!task.warranty&&(()=>{ const oc=outsCostOf(task); const val=c.labor; const mg=oc!=null?val-oc:null;
+            return <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:4}}>
+              <span style={{fontSize:10,color:B.gray500,flexShrink:0}}>Custo do terceirizado</span>
+              <InlineEdit value={oc!=null?fmtR2(oc):""} onSave={v=>{const t=String(v).replace(/R\$|\s/g,""); const n=parseFloat(t.includes(",")?t.replace(/\./g,"").replace(",","."):t); if(t!==""&&!isFinite(n)) return; onUpdate(task.id,{outsourcedCost:t===""?null:Math.max(0,Math.round(n*100)/100)});}} placeholder="não lançado"/>
+              {mg!=null&&<span style={{fontSize:10,color:mg<0?B.red:B.gray400,flexShrink:0}}>margem {fmtBRL(mg)}{val>0.004?` (${Math.round(mg/val*100)}%)`:""}</span>}
+            </div>; })()}
           {/* Per-task discount — hidden for warranty */}
           {!task.warranty&&c.laborGross>0&&<div style={{display:"flex",alignItems:"center",gap:5,marginTop:4}}>
             <span style={{fontSize:10,color:B.gray500,flexShrink:0}}>Desconto</span>
@@ -7213,6 +7228,13 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
           </select>
           <button onClick={addT} style={{padding:"7px 13px",borderRadius:7,background:B.orange,border:"none",color:B.white,cursor:"pointer",fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:5}}><IPlus s={14} c={B.white}/>Add</button>
         </div>
+        {managerMode&&(()=>{ const o=outsSummary(vts,defaultRate); if(!o.n) return null;
+          return <div style={{marginTop:10,padding:"8px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:8,fontSize:11,color:B.gray400,display:"flex",flexWrap:"wrap",gap:"4px 12px",alignItems:"baseline"}}>
+            <span style={{fontSize:10,fontWeight:600,letterSpacing:1.2,textTransform:"uppercase",color:B.gray500}}>Terceirizados</span>
+            <span>valor {fmtBRL(o.value)}</span>
+            {o.n>o.missing&&<><span>custo {fmtBRL(o.cost)}</span><span style={{color:o.margin<0?B.red:B.green,fontWeight:600}}>margem {fmtBRL(o.margin)}</span></>}
+            {o.missing>0&&<span style={{color:B.amber}}>{o.missing} sem custo lançado</span>}
+          </div>; })()}
         {managerMode&&!isFD&&<div style={{marginTop:10,padding:"10px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:8,display:"flex",flexDirection:"column",gap:8}}>
           {/* ── Peças importadas ── */}
           <div>
@@ -13418,6 +13440,19 @@ function finResult({finDiv,from,to,payments=[],expenses=[],tasks=[],vehicles=[],
     h.tasks_snapshot.forEach(t=>addTask({...t,vehicleId:h.vehicle_id},finDay(h.delivered_at)||finDay(h.entered_at),"closed"));
   });
   const partsCost=r2(partRows.reduce((s,x)=>s+x.cost,0));
+  // Custo dos terceirizados (o que o prestador cobra). Data: conclusão da tarefa > entrega da OS. Sem custo lançado = fora (contado em outsMissing)
+  const outsRows=[]; let outsMissing=0;
+  const addOuts=(t,closedDay,src)=>{
+    if(!t||!t.outsourced||t.warranty) return;
+    const d=finDay(t.completedAt)||closedDay; if(!d||!inR(d)) return;
+    const c=outsCostOf(t); if(c==null){ outsMissing++; return; }
+    if(c>0) outsRows.push({d,cost:c,taskLabel:t.label,vehicleId:t.vehicleId,src});
+  };
+  tasks.filter(t=>divOf(t.division)===finDiv).forEach(t=>addOuts(t,null,"open"));
+  osHistory.filter(h=>divOf(h.division)===finDiv&&Array.isArray(h.tasks_snapshot)).forEach(h=>{
+    h.tasks_snapshot.forEach(t=>addOuts({...t,vehicleId:h.vehicle_id},finDay(h.delivered_at)||finDay(h.entered_at),"closed"));
+  });
+  const outsCost=r2(outsRows.reduce((s,x)=>s+x.cost,0));
   // Custo das vendas recebidas
   const salesCost=r2(sales.filter(s=>divOf(s.division)===finDiv&&s.status!=="pending"&&inR(finDay(s.paid_at||s.sold_at)))
     .reduce((a,s)=>a+(s.sale_items||[]).reduce((b,i)=>b+(i.cost!=null?Number(i.cost)*(Number(i.qty)||0):0),0),0));
@@ -13435,8 +13470,8 @@ function finResult({finDiv,from,to,payments=[],expenses=[],tasks=[],vehicles=[],
       const y=+ym.slice(0,4), mo=+ym.slice(5,7); ym=mo===12?`${y+1}-01`:`${y}-${String(mo+1).padStart(2,"0")}`; }
   });
   const expensesTotal=r2(expRows.reduce((s,x)=>s+x.amount,0));
-  const profit=r2(revenue-partsCost-salesCost-expensesTotal);
-  return {revenue,pays,partsCost,partRows,salesCost,expRows,expensesTotal,profit};
+  const profit=r2(revenue-partsCost-outsCost-salesCost-expensesTotal);
+  return {revenue,pays,partsCost,partRows,outsCost,outsRows,outsMissing,salesCost,expRows,expensesTotal,profit};
 }
 
 async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTransfers,vehicles,clients,tasks,defaultRate,osHistory,adminRole,sales=[],stock=[]}) {
@@ -13477,7 +13512,7 @@ async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTran
   doc.setDrawColor(220,220,220); doc.setLineWidth(0.3);
   doc.setFillColor(248,248,248); doc.rect(marginX,y,contentW,28,"FD");
   doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(...black);
-  const cols=[{label:"RECEITA",val:totalRevenue,color:[22,163,74]},{label:"CUSTO DE PEÇAS",val:fs.partsCost+fs.salesCost,color:[220,38,38]},{label:"DESPESAS",val:totalExpenses,color:[220,38,38]},{label:"LUCRO",val:fs.profit,color:fs.profit>=0?[22,163,74]:[220,38,38]}];
+  const cols=[{label:"RECEITA",val:totalRevenue,color:[22,163,74]},{label:fs.outsCost>0?"PEÇAS E TERCEIRIZADOS":"CUSTO DE PEÇAS",val:fs.partsCost+fs.outsCost+fs.salesCost,color:[220,38,38]},{label:"DESPESAS",val:totalExpenses,color:[220,38,38]},{label:"LUCRO",val:fs.profit,color:fs.profit>=0?[22,163,74]:[220,38,38]}];
   cols.forEach((c,i)=>{
     const cx=marginX+4+i*(contentW/4);
     doc.setTextColor(...gray); doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.text(c.label,cx,y+7);
@@ -13548,6 +13583,17 @@ async function generateFinancePDF({finDiv,from,to,payments,expenses,internalTran
       row(lbl.length>80?lbl.slice(0,79)+"…":lbl,x.cost,new Date(x.d+"T12:00").toLocaleDateString("pt-BR"),[220,38,38]);
     });
     if(fs.salesCost>0) row("Custo dos itens vendidos",fs.salesCost,"",[220,38,38]);
+  }
+  // Custo dos terceirizados
+  if(fs.outsCost>0||fs.outsMissing>0){
+    y+=4;
+    sectionHeader(`CUSTO DE TERCEIRIZADOS (${fs.outsRows.length})`);
+    [...fs.outsRows].sort((a,b)=>a.d.localeCompare(b.d)).forEach(x=>{
+      const v=vehicles.find(z=>z.id===x.vehicleId);
+      const lbl=[x.taskLabel||"Serviço terceirizado",v?`${vehTitle(v)}${v.plate?` ${v.plate}`:""}`:""].filter(Boolean).join(" · ");
+      row(lbl.length>80?lbl.slice(0,79)+"…":lbl,x.cost,new Date(x.d+"T12:00").toLocaleDateString("pt-BR"),[220,38,38]);
+    });
+    if(fs.outsMissing>0){ if(y>275){doc.addPage();y=16;} doc.setFont("helvetica","italic");doc.setFontSize(8);doc.setTextColor(...gray);doc.text(`${fs.outsMissing} terceirizado(s) sem custo lançado no período (fora da conta)`,marginX+2,y+4);y+=8; }
   }
   y+=4;
 
@@ -13633,7 +13679,7 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
   // Conta única (mesma do PDF): receita, custo de peças, despesas e lucro do período
   const fs=useMemo(()=>finResult({finDiv,from,to,payments,expenses,tasks,vehicles,osHistory,sales,stock}),[finDiv,from,to,payments,expenses,tasks,vehicles,osHistory,sales,stock]);
   // Custo de peças de todo o histórico, por veículo (para o detalhamento, que também é de todo o histórico)
-  const costByVehicle=useMemo(()=>{const m={};finResult({finDiv,from:"",to:"",tasks,vehicles,osHistory,stock}).partRows.forEach(x=>{m[x.vehicleId]=(m[x.vehicleId]||0)+x.cost;});return m;},[finDiv,tasks,vehicles,osHistory,stock]);
+  const costByVehicle=useMemo(()=>{const m={};const r=finResult({finDiv,from:"",to:"",tasks,vehicles,osHistory,stock});[...r.partRows,...r.outsRows].forEach(x=>{m[x.vehicleId]=(m[x.vehicleId]||0)+x.cost;});return m;},[finDiv,tasks,vehicles,osHistory,stock]);
   const allDivPayments=fs.pays;
   const filteredExpenses=useMemo(()=>{const seen=new Set();return fs.expRows.filter(x=>!seen.has(x.e.id)&&seen.add(x.e.id)).map(x=>x.e);},[fs]);
 
@@ -13715,16 +13761,18 @@ function FinanceTab({tasks,vehicles,clients,employees,payments,defaultRate,expen
       {[
         {label:"Receita (pagamentos)",value:totalRevenue,color:B.blue,bg:B.blueBg,icon:<IChart s={16} c={B.blue}/>},
         {label:"Custo de peças",value:totalCost,color:B.red,bg:`${B.red}18`,icon:<IBox s={16} c={B.red}/>},
+        ...((fs.outsCost>0||fs.outsMissing>0)?[{label:"Custo de terceirizados",value:fs.outsCost,color:B.red,bg:`${B.red}18`,icon:<IWrench s={16} c={B.red}/>,sub:fs.outsMissing>0?`${fs.outsMissing} sem custo lançado`:""}]:[]),
         {label:"Despesas",value:fs.expensesTotal,color:B.red,bg:`${B.red}18`,icon:<IBank s={16} c={B.red}/>},
         {label:"Lucro",value:totalProfit,color:totalProfit>=0?B.green:B.red,bg:totalProfit>=0?B.greenBg:`${B.red}18`,icon:<ITrendUp s={16} c={totalProfit>=0?B.green:B.red}/>},
         {label:"A receber (saldo aberto)",value:totalReceivable,color:B.amber,bg:B.amberBg,icon:<IBank s={16} c={B.amber}/>},
       ].map(c=>(<div key={c.label} style={{background:c.bg,border:`1px solid ${c.color}44`,borderRadius:12,padding:"14px 16px"}}>
         <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:8}}>{c.icon}<span style={{fontSize:11,color:c.color,fontWeight:700}}>{c.label}</span></div>
         <div style={{fontSize:19,fontWeight:900,color:c.color}}>{fmtBRL(c.value)}</div>
+        {c.sub&&<div style={{fontSize:10,color:B.amber,marginTop:3}}>{c.sub}</div>}
       </div>))}
     </div>
 
-    <div style={{fontSize:10.5,color:B.gray500,lineHeight:1.5,margin:"-14px 0 22px"}}>Lucro = receita − custo de compra das peças (OS abertas e fechadas) − despesas do período. Despesas de "ambos" entram na Performance. Ferramentas e acertos internos não entram. Reboque, combustível, frete avulso e importados ainda não entram no custo.</div>
+    <div style={{fontSize:10.5,color:B.gray500,lineHeight:1.5,margin:"-14px 0 22px"}}>Lucro = receita − custo de compra das peças (OS abertas e fechadas) − custo dos terceirizados (pela data de conclusão; sem custo lançado não entra) − despesas do período. Despesas de "ambos" entram na Performance. Ferramentas e acertos internos não entram. Reboque, combustível, frete avulso e importados ainda não entram no custo.</div>
     <FinanceEntriesCard payments={allDivPayments} vehicles={vehicles} clients={clients}/>
 
     {/* Per-vehicle table */}
@@ -15729,7 +15777,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.366";
+const APP_VERSION = "2026.12.09.367";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

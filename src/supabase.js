@@ -171,6 +171,11 @@ const mapVehicleOut = (v) => ({
   ...(v.engineNumber ? { engine_number: v.engineNumber } : {}),
   ...(v.fuelType ? { fuel_type: v.fuelType } : {}),
 });
+// Link público (?v=/?vh=): tarefas sem o custo do terceirizado (outsourced_cost) e retrato das OSs sem ele
+const TASK_PUBLIC_COLS = "id,vehicle_id,label,done,hours,rate_per_hour,created_at,materials,completed_at,completed_by_employee_id,outsourced,discount,category,description,rate_type,division,warranty,updates,internal,featured,spec,spec_photos,created_by_employee_id";
+const stripSnapCost = (h) => (h && Array.isArray(h.tasks_snapshot)
+  ? { ...h, tasks_snapshot: h.tasks_snapshot.map(t => { if (!t || typeof t !== "object") return t; const { outsourcedCost, outsourced_cost, ...rest } = t; return rest; }) }
+  : h);
 const mapTaskIn = (t) => ({
   id: t.id,
   vehicleId: t.vehicle_id,
@@ -183,6 +188,7 @@ const mapTaskIn = (t) => ({
   completedByEmployeeId: t.completed_by_employee_id || null,
   createdByEmployeeId: t.created_by_employee_id || null,
   outsourced: t.outsourced || false,
+  outsourcedCost: t.outsourced_cost != null ? Number(t.outsourced_cost) : null,
   warranty: t.warranty || false,
   internal: typeof t.internal === 'boolean' ? t.internal : null,
   featured: !!t.featured,
@@ -215,6 +221,7 @@ const mapTaskOut = (t) => ({
   spec_photos: t.specPhotos || null,
   discount: Number(t.discount || 0),
   ...(t.createdByEmployeeId ? { created_by_employee_id: t.createdByEmployeeId } : {}),
+  ...(t.outsourcedCost != null ? { outsourced_cost: t.outsourcedCost } : {}),
 });
 const mapStockIn = (s) => ({
   id: s.id,
@@ -344,7 +351,7 @@ export const db = {
     const [vmec, vown, tsk, pay, osh, po, set] = await Promise.all([
       supabase.from("vehicle_mechanics").select("vehicle_id,employee_id").eq("vehicle_id", vehicleId),
       supabase.from("vehicle_owners").select("client_id,is_current").eq("vehicle_id", vehicleId).eq("is_current", true),
-      supabase.from("tasks").select("*").eq("vehicle_id", vehicleId).order("created_at"),
+      supabase.from("tasks").select(TASK_PUBLIC_COLS).eq("vehicle_id", vehicleId).order("created_at"),
       supabase.from("payments").select("*").eq("vehicle_id", vehicleId).order("paid_at"),
       supabase.from("os_history").select("*").eq("vehicle_id", vehicleId).order("delivered_at", { ascending: false }),
       supabase.from("purchase_orders").select("id,vehicle_id,task_id,part_name,description,photo_url,quantity,status,created_at,ready_at,bought_at,received_at,consumed_at").eq("vehicle_id", vehicleId).order("created_at", { ascending: false }),
@@ -371,7 +378,7 @@ export const db = {
       employees: emp.data || [],
       clients: cli.data || [],
       payments: (pay.data || []).map(mapPaymentIn),
-      osHistory: osh.data || [],
+      osHistory: (osh.data || []).map(stripSnapCost),
       purchaseOrders,
       stock: (stk.data || []).map(s => ({ name: s.name, photo: s.photo || "" })),
       defaultRate: set.data?.default_rate || 0,
@@ -780,7 +787,7 @@ export const db = {
   },
   async updateTask(id, patch) {
     const dbPatch = {};
-    const map = { vehicleId:"vehicle_id", label:"label", done:"done", materials:"materials", hours:"hours", ratePerHour:"rate_per_hour", completedAt:"completed_at", completedByEmployeeId:"completed_by_employee_id", outsourced:"outsourced", warranty:"warranty", internal:"internal", featured:"featured", spec:"spec", specPhotos:"spec_photos", discount:"discount", category:"category", description:"description", rateType:"rate_type", division:"division", updates:"updates" };
+    const map = { vehicleId:"vehicle_id", label:"label", done:"done", materials:"materials", hours:"hours", ratePerHour:"rate_per_hour", completedAt:"completed_at", completedByEmployeeId:"completed_by_employee_id", outsourced:"outsourced", outsourcedCost:"outsourced_cost", warranty:"warranty", internal:"internal", featured:"featured", spec:"spec", specPhotos:"spec_photos", discount:"discount", category:"category", description:"description", rateType:"rate_type", division:"division", updates:"updates" };
     Object.keys(patch).forEach((k) => { if (map[k]) dbPatch[map[k]] = patch[k]; });
     const { error } = await supabase.from("tasks").update(dbPatch).eq("id", id);
     if (error) throw error;

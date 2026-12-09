@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Chefe de Oficina: o carro em trabalho aparece em destaque no Início, com a OS abrindo ali mesmo"
+      },
+      {
+        "type": "feat",
+        "text": "Chefe de Oficina: novo menu \"Meus carros\" na barra de baixo, com os carros dele"
+      },
+      {
+        "type": "feat",
         "text": "Chefe de Oficina: Início com o que depende dele (conferência dos carros dele, presença de hoje, pedidos de peça parados, pausados há dias, equipe e os seus carros). No primeiro acesso ele escolhe quem é"
       },
       {

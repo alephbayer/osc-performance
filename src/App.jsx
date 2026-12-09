@@ -15397,7 +15397,10 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
 // dos carros dele, só acompanha), equipe e alertas. Sem nenhum valor.
 const CHIEF_EMP_KEY="osc_chief_emp";
 let _chiefPres={at:0,data:null}; // presença do mês em memória por 2 min (o Início remonta a cada atualização)
-function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,working,onOpenCar,onGo}){
+function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,renderCard,onToggleTask,onSetStatus,onOpenCar,onGo}){
+  const workCtx=React.useContext(WorkCtx);
+  const [showOS,setShowOS]=useState(false);
+  const [picking,setPicking]=useState(false);
   const perfEmps=employees.filter(e=>e.active!==false&&e.division!=="finishing").sort((a,b)=>(a.name||"").localeCompare(b.name||"","pt-BR"));
   const [meId,setMeId0]=useState(()=>{ try{ return localStorage.getItem(CHIEF_EMP_KEY)||null; }catch{ return null; } });
   const setMeId=id=>{ setMeId0(id); try{ id?localStorage.setItem(CHIEF_EMP_KEY,id):localStorage.removeItem(CHIEF_EMP_KEY); }catch{} };
@@ -15453,6 +15456,64 @@ function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,wo
     </div>
     {right}
   </div>;
+  // Carro em trabalho do chefe (igual ao Início do portal do mecânico)
+  const workV=me.working_vehicle_id&&!workStale(me,vehicles)?myV.find(v=>v.id===me.working_vehicle_id&&v.status!=="paused"&&v.status!=="ready")||null:null;
+  const canWork=myV.filter(v=>v!==workV&&v.status!=="paused"&&v.status!=="ready");
+  const chipBtn={padding:"7px 12px",borderRadius:99,border:`1px solid ${B.gray600}`,background:"none",color:B.gray300,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",gap:6};
+  const pickList=<div style={{display:"flex",flexDirection:"column",gap:6,marginTop:12}}>
+    {canWork.length===0?<div style={{fontSize:12,color:B.gray400}}>Nenhum outro carro seu em serviço.</div>
+    :canWork.map(v=><button key={v.id} onClick={async()=>{setPicking(false);setShowOS(false);await workCtx?.set(me.id,v.id);}}
+      style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",borderRadius:12,border:`1px solid ${B.gray700}`,background:B.gray900,cursor:"pointer",textAlign:"left",fontFamily:"inherit",color:B.white}}>
+      {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9.5}/>}
+      <span style={{flex:1,minWidth:0,fontSize:13,...ell}}><VehName v={v}/></span>
+      <span style={{fontSize:11,color:B.orange,fontWeight:600,flexShrink:0}}>Trabalhar</span>
+    </button>)}
+  </div>;
+  const hero=workV?(()=>{
+    const p=prog(workV), next=vT(workV).filter(t=>!t.done).slice(0,3);
+    return <div style={{...card,borderColor:`${B.orange}66`,padding:"16px 16px 14px",marginBottom:showOS?10:22,background:`linear-gradient(180deg,${B.orange}10,${B.gray800} 60%)`}}>
+      <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:B.orange}}>
+        <IWrench s={11} c={B.orange}/>Em trabalho{me.working_since&&<span style={{color:B.gray400,fontWeight:500,letterSpacing:.3,textTransform:"none",marginLeft:4}}>{mpSince(me.working_since)}</span>}
+      </div>
+      <div style={{marginTop:10,display:"flex",alignItems:"flex-start",gap:12}}>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:19,fontWeight:700,color:B.white,lineHeight:1.2}}><VehName v={workV} stack/></div>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginTop:6,flexWrap:"wrap"}}>
+            {workV.plate&&<Plate plate={workV.plate} black={!!workV.blackPlate}/>}
+            {workV.osNumber&&<span style={{fontSize:11,color:B.gray400}}>OS {String(workV.osNumber).padStart(3,"0")}</span>}
+          </div>
+        </div>
+        <div style={{textAlign:"right",flexShrink:0}}>
+          <div style={{fontSize:24,fontWeight:300,color:B.white,lineHeight:1}}>{p.p}<span style={{fontSize:13,color:B.gray400}}>%</span></div>
+          <div style={{fontSize:10.5,color:B.gray400,marginTop:3}}>{p.d}/{p.n} tarefas</div>
+        </div>
+      </div>
+      <div style={{marginTop:12,height:5,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${p.p}%`,height:"100%",background:B.orange,borderRadius:99}}/></div>
+      {next.length>0&&<div style={{marginTop:14}}>
+        <div style={{fontSize:10,fontWeight:700,letterSpacing:1.2,textTransform:"uppercase",color:B.gray500,marginBottom:6}}>Próximas tarefas</div>
+        {next.map(t=><div key={t.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:`1px solid ${B.gray700}`}}>
+          <button onClick={()=>onToggleTask&&onToggleTask(t.id)} aria-label="Concluir tarefa" style={{width:18,height:18,borderRadius:5,border:`1.5px solid ${B.gray500}`,background:"none",cursor:"pointer",flexShrink:0,padding:0}}/>
+          <span style={{flex:1,minWidth:0,fontSize:13,color:B.gray200,...ell}}>{t.label}</span>
+          {t.category&&<span style={{fontSize:10,color:B.gray500,flexShrink:0}}>{t.category}</span>}
+        </div>)}
+      </div>}
+      {workV.notes&&<div style={{marginTop:12,fontSize:12,color:B.gray300,lineHeight:1.45,padding:"8px 10px",borderRadius:10,background:B.gray900,border:`1px solid ${B.gray700}`,whiteSpace:"pre-wrap"}}>{workV.notes}</div>}
+      <div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap"}}>
+        <button onClick={()=>setShowOS(o=>!o)} style={{...chipBtn,background:B.orange,borderColor:B.orange,color:"#fff"}}>{showOS?"Fechar OS":"Abrir OS"}</button>
+        <button onClick={()=>onSetStatus&&onSetStatus(workV.id,"paused")} style={chipBtn}><IPause s={12}/>Pausar</button>
+        <button onClick={()=>setPicking(o=>!o)} style={chipBtn}>Trocar carro</button>
+      </div>
+      {picking&&pickList}
+    </div>;
+  })():<div style={{...card,padding:"16px",marginBottom:22}}>
+    <div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:B.gray400}}>Em trabalho</div>
+    <div style={{fontSize:14,color:B.white,marginTop:8,fontWeight:600}}>Nenhum carro seu em trabalho</div>
+    {pickList}
+  </div>;
+  // Equipe agora: quem está em qual carro
+  const teamRows=team.map(e=>({e,v:e.working_vehicle_id&&!workStale(e,vehicles)?vehicles.find(x=>x.id===e.working_vehicle_id)||null:null})).filter(r=>r.e.id!==me.id);
+  const onW=teamRows.filter(r=>r.v).sort((a,b)=>(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
+  const offW=teamRows.filter(r=>!r.v).map(r=>r.e.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt-BR"));
   const nothing=!toConf.length&&!stuck.length&&!late.length&&!miss.length&&!pausedLong.length;
   const stPill=v=>v.status==="ready"?{t:"Pronto",c:B.green}:v.status==="paused"?{t:"Pausado",c:B.amber}:employees.some(e=>e.working_vehicle_id===v.id&&!workStale(e,vehicles))?{t:"Em trabalho",c:B.orange}:{t:"Em serviço",c:B.blue};
 
@@ -15462,6 +15523,8 @@ function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,wo
       <div style={{fontSize:20,fontWeight:300,color:B.white}}>Olá, <span style={{fontWeight:600}}>{(me.name||"").split(" ")[0]}</span></div>
       <button onClick={()=>setMeId(null)} style={linkBtn}>Não é você?</button>
     </div>
+    {hero}
+    {workV&&showOS&&<div style={{marginBottom:22}}>{renderCard&&renderCard(workV,me,true,"-home")}</div>}
     {mlAlert}
     {nothing&&<div style={{...card,padding:"16px",marginBottom:22,display:"flex",alignItems:"center",gap:10}}>
       <span style={{color:B.green,display:"flex"}}><Ic n="check"/></span><span style={{fontSize:13,color:B.gray200}}>Nada pendente com você agora.</span>
@@ -15488,7 +15551,18 @@ function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,wo
     {pausedLong.length>0&&<MpSection title="Pausados há mais de 3 dias" count={pausedLong.length}>
       <div style={{...card,padding:"2px 14px"}}>{pausedLong.map((v,i)=>carRow(v,i,<span style={{fontSize:11,color:B.amber,flexShrink:0}}>{days(v.pausedAt)} dias</span>,mechNames(v)))}</div>
     </MpSection>}
-    {working}
+    {(onW.length>0||offW.length>0)&&<MpSection title="Equipe agora">
+      <div style={{...card,padding:"2px 14px"}}>
+        {onW.map((r,i)=><div key={r.e.id} onClick={()=>onOpenCar(r.v)} style={row(i)}>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:12,fontWeight:600,color:B.gray200}}>{r.e.name}</div>
+            <div style={{fontSize:12,color:B.gray400,marginTop:1,...ell}}><VehName v={r.v}/>{r.v.plate?` · ${r.v.plate}`:""}</div>
+          </div>
+          {r.e.working_since&&<span style={{fontSize:10.5,color:B.gray500,flexShrink:0}}>{mpSince(r.e.working_since)}</span>}
+        </div>)}
+        {offW.length>0&&<div style={{fontSize:11.5,color:B.gray400,padding:"10px 0",borderTop:onW.length?`1px solid ${B.gray700}`:"none"}}>Sem carro marcado: {offW.join(", ")}</div>}
+      </div>
+    </MpSection>}
     <MpSection title="Seus carros" count={myV.length} style={{marginTop:22}}>
       {myV.length===0?<div style={{...card,padding:"16px",fontSize:13,color:B.gray400}}>Nenhum carro com você.</div>
       :<div style={{...card,padding:"2px 14px"}}>{myV.map((v,i)=>{const p=prog(v),s=stPill(v);return <div key={v.id} onClick={()=>onOpenCar(v)} style={{padding:"11px 0",borderTop:i?`1px solid ${B.gray700}`:"none",cursor:"pointer"}}>
@@ -15590,7 +15664,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.359";
+const APP_VERSION = "2026.12.09.360";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21906,6 +21980,7 @@ function MainApp() {
     ],
     supervisor:[
       {id:"home",      label:"Início",    svgIcon:mkSvg("M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")},
+      {id:"meus",      label:"Meus carros", svgIcon:mkSvg(["M5 17H3v-4l2-6h14l2 6v4h-2","M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0","M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0","M3 13h18"])},
       {id:"oficina",   label:"Oficina",   svgIcon:mkSvg("M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z")},
       {id:"cadastros", label:"Cadastros", svgIcon:mkSvg(["M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2","M9 3a4 4 0 010 8","M23 21v-2a4 4 0 00-3-3.87","M16 3.13a4 4 0 010 7.75"])},
       {id:"compras",   label:"Compras",   svgIcon:mkSvg(["M6 2L3 6v14a2 2 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z","M3 6h18","M16 10a4 4 0 0 1-8 0"])},
@@ -21960,6 +22035,22 @@ function MainApp() {
     return s+notes.length;
   },0);
 
+  // ── Chefe de Oficina: card de OS (mesmas ações do card do mecânico), quem é ele e abrir um carro dele
+  const addPOFromCard=async p=>{try{const r=await db.addPurchaseOrder(p);setPurchaseOrders(prev=>[r,...prev]);db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vehTitle(vehicles.find(x=>x.id===p.vehicleId))||"Veículo"}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(err){errToast(err);}};
+  const chiefCard=(v,emp,open=false,k="")=><VehicleCard key={`${v.id}${k}`} vehicle={v} tasks={tasks} employees={employees} clients={clients} stock={stock} defaultRate={defaultRate} managerMode={false}
+    onAddTask={addTask} onToggleTask={toggleT} onDeleteTask={delTask} onUpdateTask={updTask} onUpdateVehicle={updVeh}
+    onDeleteVehicle={delVeh} onTransferMechanic={xferMech} onTransferOwner={xferOwn} onConsumeStock={consumeStock} onReturnStock={returnStock}
+    onAddMechanic={addVehicleMechanic} onRemoveMechanic={removeVehicleMechanic} onSetStatus={setVehicleStatus} onDeliver={deliverVehicle} isOwner={false}
+    onAddPurchaseOrder={addPOFromCard} purchaseOrders={purchaseOrders} workEmp={emp} defaultOpen={open}/>;
+  const chiefMeId=()=>{ try{ return localStorage.getItem(CHIEF_EMP_KEY)||null; }catch{ return null; } };
+  // Carro do próprio chefe abre em "Meus carros"; de outro mecânico, na aba Mecânicos
+  const chiefOpenCar=v=>{
+    const me=chiefMeId(); const mine=me&&(v.mechanicIds||[v.employeeId]).includes(me);
+    setDashFocus(v.id);
+    goSection(mine?"meus":"oficina",mine?null:"mechanics");
+    setTimeout(()=>{document.querySelector(`[data-veh="${v.id}"]`)?.scrollIntoView({behavior:"smooth",block:"start"});},600);
+    setTimeout(()=>setDashFocus(null),1500);
+  };
   const DashHome=()=>{
     const iconWrench=<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>;
     const iconCart=<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>;
@@ -22173,19 +22264,6 @@ function MainApp() {
         </div>}
       </div>);
     };
-
-    if(adminRole==="supervisor"){
-      // Abre o card do carro na aba Mecânicos (o card do mecânico e o do carro abrem sozinhos) e rola até ele
-      const openCar=v=>{
-        setDashFocus(v.id);
-        goSection("oficina","mechanics");
-        setTimeout(()=>{document.querySelector(`[data-veh="${v.id}"]`)?.scrollIntoView({behavior:"smooth",block:"start"});},600);
-        setTimeout(()=>setDashFocus(null),1500);
-      };
-      return <ChiefHome vehicles={vehicles} tasks={tasks} employees={employees} purchaseOrders={purchaseOrders}
-        header={<DashHeader role={adminRole}/>} mlAlert={<MLArrivalsAlert show onOpen={null}/>} working={<DashWorking div="performance"/>}
-        onOpenCar={openCar} onGo={goSection}/>;
-    }
 
     if(adminRole==="painter"){
       const finVehIds=new Set(vehicles.filter(v=>v.enteredAtFinishing&&v.status!=="delivered").map(v=>v.id));
@@ -22556,7 +22634,30 @@ function MainApp() {
       </div>}
 
       {/* ══ HOME DASHBOARD ══ */}
-      {navSection==="home"&&<DashHome/>}
+      {navSection==="home"&&(adminRole==="supervisor"
+        ?<ChiefHome vehicles={vehicles} tasks={tasks} employees={employees} purchaseOrders={purchaseOrders}
+          header={<DashHeader role={adminRole}/>} mlAlert={<MLArrivalsAlert show onOpen={null}/>}
+          renderCard={chiefCard} onToggleTask={toggleT} onSetStatus={setVehicleStatus} onOpenCar={chiefOpenCar} onGo={goSection}/>
+        :<DashHome/>)}
+      {/* ══ MEUS CARROS (Chefe de Oficina) ══ */}
+      {navSection==="meus"&&adminRole==="supervisor"&&(()=>{
+        const me=employees.find(e=>e.id===chiefMeId());
+        if(!me) return <><TabHeader color={B.orange} title="Meus carros" subtitle="Os carros em que você é mecânico"/>
+          <div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16,padding:16,fontSize:13,color:B.gray400}}>Escolha quem você é no Início para ver os seus carros.</div></>;
+        const mv=vehicles.filter(v=>(v.mechanicIds||[v.employeeId]).includes(me.id)&&v.enteredAt&&v.status!=="delivered").sort((a,b)=>Number(a.sortOrder||0)-Number(b.sortOrder||0));
+        const wv=me.working_vehicle_id&&!workStale(me,vehicles)?mv.find(v=>v.id===me.working_vehicle_id):null;
+        const act=mv.filter(v=>v!==wv&&v.status!=="paused"&&v.status!=="ready"), pz=mv.filter(v=>v.status==="paused"), rd=mv.filter(v=>v.status==="ready");
+        return <>
+          <TabHeader color={B.orange} title="Meus carros" subtitle={`${me.name} · ${mv.length} carro${mv.length!==1?"s":""}`}/>
+          {mv.length===0&&<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:16,padding:16,fontSize:13,color:B.gray400}}>Nenhum carro com você.</div>}
+          <div style={{display:"flex",flexDirection:"column",gap:0}}>
+            {wv&&<><WorkLabel/>{chiefCard(wv,me,dashFocus===wv.id)}</>}
+            {act.map(v=>chiefCard(v,me,dashFocus===v.id))}
+            <PausedFold count={pz.length} forceOpen={pz.some(v=>v.id===dashFocus)}>{pz.map(v=>chiefCard(v,me,dashFocus===v.id))}</PausedFold>
+            {rd.length>0&&<><div style={{fontSize:10.5,fontWeight:700,letterSpacing:1.6,textTransform:"uppercase",color:B.gray400,margin:"16px 2px 10px"}}>Prontos</div>{rd.map(v=>chiefCard(v,me,dashFocus===v.id))}</>}
+          </div>
+        </>;
+      })()}
 
       {/* ══ MAIS ══ */}
       {navSection==="mais"&&<MaisPage/>}

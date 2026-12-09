@@ -15103,6 +15103,9 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
   },[]);
 
   const [showPartners,setShowPartners]=useState(false);
+  const [showQuick,setShowQuick]=useState(false);
+  const [showQuickPhoto,setShowQuickPhoto]=useState(false);
+  const [showQuickPO,setShowQuickPO]=useState(false);
   const requestPush=async()=>{
     const ok=await registerPushSubscription(employee.id);
     setPushStatus(ok?"granted":"denied");
@@ -15263,9 +15266,14 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
 
   const homeView=<>
     <div style={{margin:"2px 2px 22px"}}><OscLogo h={22}/></div>
-    <div style={{margin:"4px 2px 18px"}}>
-      <div style={{fontSize:22,fontWeight:300,color:B.white,letterSpacing:-.2}}>{hello}, <span style={{fontWeight:600}}>{firstName}</span></div>
-      <div style={{fontSize:12,color:B.gray400,marginTop:2}}>{today}</div>
+    <div style={{margin:"4px 2px 18px",display:"flex",alignItems:"center",gap:12}}>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:22,fontWeight:300,color:B.white,letterSpacing:-.2}}>{hello}, <span style={{fontWeight:600}}>{firstName}</span></div>
+        <div style={{fontSize:12,color:B.gray400,marginTop:2}}>{today}</div>
+      </div>
+      <button onClick={()=>setShowQuick(true)} aria-label="Ações rápidas" style={{width:40,height:40,borderRadius:12,background:`${accentColor}18`,border:`1px solid ${accentColor}33`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0}}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={accentColor} strokeWidth="2.2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
     </div>
     {pushStatus==="asking"&&<div style={{...card,background:`${accentColor}12`,borderColor:`${accentColor}44`,padding:"12px 14px",marginBottom:18,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
       <span style={{fontSize:18,color:accentColor,display:"flex"}}><Ic n="bell"/></span>
@@ -15388,6 +15396,15 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
         <PartnersTab employees={employees} canSeeValues={false} actor={employee.name}/>
       </div>
     </div>}
+  {showQuick&&<QuickActionSheet adminRole="mechanic" theme={theme} onClose={()=>setShowQuick(false)} onPhotos={()=>setShowQuickPhoto(true)} onPedidoOS={()=>setShowQuickPO(true)}/>}
+  {showQuickPO&&<QuickPartOrderModal vehicles={allV} tasks={tasks} clients={clients} division={isFD?"finishing":"performance"} onClose={()=>setShowQuickPO(false)} onCreate={po=>onAddPurchaseOrder(po)}/>}
+  {showQuickPhoto&&<QuickPhotoModal vehicles={allV} tasks={tasks} division={isFD?"finishing":"performance"} onClose={()=>setShowQuickPhoto(false)}
+    onAddPhotos={async(vid,div,urls,taskId)=>{
+      const v=vehicles.find(x=>x.id===vid); if(!v) return;
+      const key=div==="finishing"?"photosFinishing":"photos";
+      const norm=(v[key]||[]).map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
+      await onUpdateVehicle(vid,{[key]:[...norm,...urls.map(url=>({url,taskId:taskId||null,caption:""}))]});
+    }}/>}
   </div>);
 }
 
@@ -15710,7 +15727,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.364";
+const APP_VERSION = "2026.12.09.365";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -16218,9 +16235,84 @@ function FuelQuickModal({vehicles,tasks,onClose,onAddFuel}) {
 
 // ─── Quick Task Modal ─────────────────────────────────────────────────────────
 
+// Ação rápida: pedido de peça para um serviço de um carro em andamento (sem valores — serve a chefes e mecânicos)
+function QuickPartOrderModal({vehicles,tasks,clients=[],division=null,onClose,onCreate}) {
+  const inPerf=v=>!!v.enteredAt||tasks.some(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance");
+  const inFin=v=>!!v.enteredAtFinishing||tasks.some(t=>t.vehicleId===v.id&&t.division==="finishing");
+  const activeVehicles=vehicles.filter(v=>v.status!=="delivered"&&(division==="finishing"?inFin(v):division==="performance"?inPerf(v):(!!v.enteredAt||!!v.enteredAtFinishing)));
+  const [vehicleId,setVehicleId]=useState(activeVehicles.length===1?activeVehicles[0].id:"");
+  const [search,setSearch]=useState("");
+  const [form,setForm]=useState({partName:"",description:"",taskId:"",quantity:"1"});
+  const [saving,setSaving]=useState(false);
+  const q=search.toLowerCase();
+  const cliName=v=>(clients.find(c=>c.id===v.clientId)?.name||"");
+  const filtered=activeVehicles.filter(v=>!q||vehTitle(v).toLowerCase().includes(q)||String(v.plate||"").toLowerCase().includes(q)||cliName(v).toLowerCase().includes(q));
+  const vTasks=tasks.filter(t=>t.vehicleId===vehicleId&&!t.done&&(division==="finishing"?t.division==="finishing":division==="performance"?(t.division||"performance")==="performance":true));
+  const ok=!!vehicleId&&!!form.partName.trim()&&!saving;
+  const submit=async()=>{
+    if(!ok) return;
+    setSaving(true);
+    try{
+      await onCreate({vehicleId,taskId:form.taskId||null,partName:form.partName.trim(),description:form.description.trim(),quantity:parseInt(form.quantity)||1,photoUrl:""});
+      onClose();
+    }catch(e){ alert("Erro ao criar pedido: "+(e?.message||e)); setSaving(false); }
+  };
+  const inp={padding:"9px 12px",borderRadius:9,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none",boxSizing:"border-box"};
+  const lbl={fontSize:11,color:B.gray400,fontWeight:700,marginBottom:6,textTransform:"uppercase",letterSpacing:.5};
+  return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={onClose}>
+    <div style={{background:B.gray900,borderRadius:18,maxWidth:420,width:"100%",border:`1px solid ${B.amber}44`,overflow:"hidden",maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
+      <div style={{padding:"16px 20px",borderBottom:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+        <div style={{width:36,height:36,borderRadius:10,background:`${B.amber}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,color:B.amber}}><Ic n="cart"/></div>
+        <div style={{flex:1}}><div style={{fontWeight:800,fontSize:14,color:B.white}}>Pedir peça</div><div style={{fontSize:11,color:B.gray400}}>Para um serviço de um carro em andamento</div></div>
+        <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",color:B.gray400,fontSize:18}}><Ic n="x"/></button>
+      </div>
+      <div style={{padding:16,display:"flex",flexDirection:"column",gap:12,overflowY:"auto"}}>
+        <div>
+          <div style={lbl}>Veículo</div>
+          {activeVehicles.length>3&&<div style={{position:"relative",marginBottom:6}}>
+            <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por modelo, placa ou cliente…" style={{...inp,width:"100%",paddingLeft:32}}/>
+            <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:B.gray500}}><Ic n="search"/></span>
+          </div>}
+          {activeVehicles.length===0
+            ?<div style={{fontSize:13,color:B.gray500,padding:"10px",textAlign:"center"}}>Nenhuma OS em andamento</div>
+            :<div style={{maxHeight:170,overflowY:"auto",display:"flex",flexDirection:"column",gap:4}}>
+              {filtered.map(v=>{const sel=vehicleId===v.id, cn=cliName(v);
+                return(<button key={v.id} onClick={()=>{setVehicleId(v.id);setForm(p=>({...p,taskId:""}));}} style={{width:"100%",textAlign:"left",padding:"8px 12px",borderRadius:8,background:sel?`${B.amber}22`:B.gray800,border:`1px solid ${sel?B.amber:B.gray700}`,cursor:"pointer",display:"flex",alignItems:"center",gap:10}}>
+                  {v.photo?<img src={v.photo} style={{width:32,height:32,borderRadius:6,objectFit:"cover",flexShrink:0}}/>:<span style={{fontSize:18,flexShrink:0,color:B.gray400}}><Ic n="car"/></span>}
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontWeight:700,fontSize:12,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v} stack/><PlateTag v={v}/></div>
+                    {cn&&<div style={{fontSize:10,color:B.gray400}}>{cn}</div>}
+                  </div>
+                  {sel&&<span style={{color:B.amber,fontSize:14,flexShrink:0}}><Ic n="done"/></span>}
+                </button>);})}
+            </div>}
+        </div>
+        {vehicleId&&vTasks.length>0&&<div>
+          <div style={lbl}>Serviço</div>
+          <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+            {vTasks.map(t=>{const on=form.taskId===t.id;return <button key={t.id} onClick={()=>setForm(p=>({...p,taskId:on?"":t.id}))} style={{padding:"5px 11px",borderRadius:7,border:`1px solid ${on?B.amber+"88":B.gray600}`,background:on?B.amber+"22":"none",color:on?B.amber:B.gray300,cursor:"pointer",fontSize:11.5,fontWeight:on?700:500}}>{t.label}</button>;})}
+          </div>
+        </div>}
+        <div style={{display:"flex",gap:8}}>
+          <input value={form.partName} onChange={e=>setForm(p=>({...p,partName:e.target.value}))} placeholder="Nome da peça *" style={{...inp,flex:1,minWidth:0}}/>
+          <input value={form.quantity} onChange={e=>setForm(p=>({...p,quantity:e.target.value}))} type="number" min="1" inputMode="numeric" placeholder="Qtd" style={{...inp,width:64}}/>
+        </div>
+        <textarea value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} placeholder="Descrição / especificações (opcional)" rows={2} style={{...inp,fontSize:12,resize:"none",fontFamily:"inherit"}}/>
+        <button onClick={submit} disabled={!ok}
+          style={{padding:"12px",borderRadius:10,background:ok?B.amber:B.gray700,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:ok?"pointer":"not-allowed"}}>
+          {saving?"Salvando…":"Criar pedido"}
+        </button>
+      </div>
+    </div>
+  </div>);
+}
+
 // Ação rápida: fotos em qualquer carro com OS aberta, sem abrir o carro
-function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
-  const activeVehicles=vehicles.filter(v=>v.enteredAt||v.enteredAtFinishing||tasks.some(t=>t.vehicleId===v.id));
+function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos,division=null}) {
+  // division: limita a uma divisão (chefe de pintura = finishing; chefe de oficina e mecânico da Performance = performance)
+  const inPerf=v=>!!v.enteredAt||tasks.some(t=>t.vehicleId===v.id&&(t.division||"performance")==="performance");
+  const inFin=v=>!!v.enteredAtFinishing||tasks.some(t=>t.vehicleId===v.id&&t.division==="finishing");
+  const activeVehicles=vehicles.filter(v=>division==="finishing"?inFin(v):division==="performance"?inPerf(v):(inPerf(v)||inFin(v)));
   const [selectedId,setSelectedId]=useState(activeVehicles.length===1?activeVehicles[0].id:"");
   const [div,setDiv]=useState("");
   const [taskId,setTaskId]=useState("");
@@ -16229,8 +16321,8 @@ function QuickPhotoModal({vehicles,tasks,onClose,onAddPhotos}) {
   const [sent,setSent]=useState(0);
   const camRef=useRef(null), galRef=useRef(null);
   const sel=activeVehicles.find(v=>v.id===selectedId);
-  const hasPerf=!!sel&&(!!sel.enteredAt||tasks.some(t=>t.vehicleId===sel.id&&(t.division||"performance")==="performance"));
-  const hasFin=!!sel&&(!!sel.enteredAtFinishing||tasks.some(t=>t.vehicleId===sel.id&&t.division==="finishing"));
+  const hasPerf=!!sel&&division!=="finishing"&&inPerf(sel);
+  const hasFin=!!sel&&division!=="performance"&&inFin(sel);
   const both=hasPerf&&hasFin;
   const curDiv=both?div:(hasFin&&!hasPerf?"finishing":"performance");
   const divTasks=sel?tasks.filter(t=>t.vehicleId===sel.id&&!t.warranty&&(curDiv==="finishing"?t.division==="finishing":(t.division||"performance")==="performance")):[];
@@ -18741,7 +18833,7 @@ function QuickActionSheet({onClose,adminRole,onFuel,onTask,onMat,onPay,onPhotos,
       {icon:<Ico d={["M9 11l3 3L22 4","M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"]} c={B.green}/>,  color:B.green,  label:"Nova tarefa",     onClick:()=>{onClose();onTask();}},
       {icon:<Ico d={["M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z","M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"]} c={B.purple}/>, color:B.purple, label:"Fotos", onClick:()=>{onClose();onPhotos();}},
       {icon:<Ico d={["M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z","M3.27 6.96 12 12.01 20.73 6.96","M12 22.08V12"]} c={B.purple}/>, color:B.purple, label:"Lançar material",onClick:()=>{onClose();onMat();}},
-      {icon:<Ico d={["M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z","M3 6h18","M16 10a4 4 0 0 1-8 0"]} c={B.blue}/>, color:B.blue, label:"Pedido p/ OS", onClick:()=>{onClose();onPedidoOS();}},
+      {icon:<Ico d={["M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z","M3 6h18","M16 10a4 4 0 0 1-8 0"]} c={B.blue}/>, color:B.blue, label:"Pedir peça", onClick:()=>{onClose();onPedidoOS();}},
       {icon:<Ico d={["M20 7h-9","M14 17H5","M17 3l4 4-4 4","M7 13l-4 4 4 4"]} c={B.purple}/>, color:B.purple, label:"Peças do carro", onClick:()=>{onClose();onPecasVeiculo();}},
       {icon:<Ico d={["M5 8h14M5 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5 8v10a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v4M19 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM19 8v10a1 1 0 0 0-1 1h-4"]} c={B.amber}/>, color:B.amber, label:"Mat. sortidos", onClick:()=>{onClose();onMatSortidos();}},
     ]},
@@ -18750,13 +18842,18 @@ function QuickActionSheet({onClose,adminRole,onFuel,onTask,onMat,onPay,onPhotos,
       {icon:<Ico d={["M3 22V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14","M3 22h14","M17 8h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2","M7 14v-4","M11 14v-4"]} c={B.amber}/>, color:B.amber, label:"Combustível",    onClick:()=>{onClose();onFuel();}},
     ]}]:[]),
   ];
+  // Chefes e mecânicos: só as ações sem valores e que fazem parte do dia a dia deles
+  const LIMITED=["Fotos","Pedir peça"];
+  const groups=(isChief(adminRole)||adminRole==="mechanic")
+    ?GROUPS.map(g=>({...g,actions:g.actions.filter(a=>LIMITED.includes(a.label))})).filter(g=>g.actions.length)
+    :GROUPS;
   return(
     <div style={{position:"fixed",inset:0,zIndex:300,display:"flex",flexDirection:"column",justifyContent:wide?"center":"flex-end",alignItems:wide?"center":"stretch"}} onClick={onClose}>
       <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,.55)",backdropFilter:"blur(8px)",WebkitBackdropFilter:"blur(8px)"}}/>
       <div style={{position:"relative",background:bg,backdropFilter:"blur(48px) saturate(2)",WebkitBackdropFilter:"blur(48px) saturate(2)",border,borderRadius:wide?24:"24px 24px 0 0",padding:wide?"6px 24px 12px":"6px 16px",paddingBottom:wide?undefined:"calc(32px + env(safe-area-inset-bottom))",boxShadow:wide?"0 24px 80px rgba(0,0,0,.45)":shadow,width:wide?"100%":undefined,maxWidth:wide?480:undefined,maxHeight:"92vh",overflowY:"auto"}} onClick={e=>e.stopPropagation()}>
         <div style={{width:36,height:4,borderRadius:99,background:handleColor,margin:"10px auto 18px"}}/>
         <div style={{fontSize:11,fontWeight:800,color:labelColor,textTransform:"uppercase",letterSpacing:1.2,textAlign:"center",marginBottom:18}}>Ações rápidas</div>
-        {GROUPS.map(g=>(
+        {groups.map(g=>(
           <div key={g.label} style={{marginBottom:16}}>
             <div style={{fontSize:9,fontWeight:800,color:`${g.color}99`,textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>{g.label}</div>
             <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
@@ -22444,7 +22541,7 @@ function MainApp() {
         return {emp,vts:vts.length,tDone,tTotal};
       }).filter(m=>m.vts>0||m.tTotal>0);
       return(<div>
-        <DashHeader role={adminRole}/>
+        <DashHeader role={adminRole} onQuick={()=>setShowQuickSheet(true)}/>
         <MLArrivalsAlert show onOpen={null}/>
         <SL2 label="Operação atual"/>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:4}}>
@@ -22807,7 +22904,7 @@ function MainApp() {
       {/* ══ HOME DASHBOARD ══ */}
       {navSection==="home"&&(adminRole==="supervisor"
         ?<ChiefHome vehicles={vehicles} tasks={tasks} employees={employees} purchaseOrders={purchaseOrders}
-          header={<DashHeader role={adminRole}/>} mlAlert={<MLArrivalsAlert show onOpen={null}/>}
+          header={<DashHeader role={adminRole} onQuick={()=>setShowQuickSheet(true)}/>} mlAlert={<MLArrivalsAlert show onOpen={null}/>}
           renderCard={chiefCard} onToggleTask={toggleT} onSetStatus={setVehicleStatus} onOpenCar={chiefOpenCar} onGo={goSection}/>
         :<DashHome/>)}
       {/* ══ MEUS CARROS (Chefe de Oficina) ══ */}
@@ -23452,7 +23549,7 @@ function MainApp() {
       setVeh(p=>p.map(x=>x.id===vid?{...x,fuels}:x));
       try{ await db.updateVehicle(vid,{fuels}); toast_(`Combustível lançado`); }catch(e){errToast(e);}
     }}/>}
-    {quickPhotoModal&&<QuickPhotoModal vehicles={vehicles} tasks={tasks} onClose={()=>setQuickPhotoModal(false)} onAddPhotos={async(vid,div,urls,taskId)=>{
+    {quickPhotoModal&&<QuickPhotoModal vehicles={vehicles} tasks={tasks} division={adminRole==="painter"?"finishing":adminRole==="supervisor"?"performance":null} onClose={()=>setQuickPhotoModal(false)} onAddPhotos={async(vid,div,urls,taskId)=>{
       const v=vehicles.find(x=>x.id===vid); if(!v) return;
       const key=div==="finishing"?"photosFinishing":"photos";
       const norm=(v[key]||[]).map(p=>typeof p==="string"?{url:p,taskId:null,caption:""}:p);
@@ -23514,85 +23611,17 @@ function MainApp() {
     />}
 
     {/* Quick: Pedido de material em OS ativa */}
-    {showQuickPedidoOS&&(()=>{
-      const QuickPedidoModal=()=>{
-        const [vehicleId,setVehicleId]=useState("");
-        const [search,setSearch]=useState("");
-        const [form,setForm]=useState({partName:"",description:"",taskId:"",quantity:"1"});
-        const [saving,setSaving]=useState(false);
-        const activeVehicles=vehicles.filter(v=>v.enteredAt||v.enteredAtFinishing);
-        const filtered=activeVehicles.filter(v=>!search||vehTitle(v).toLowerCase().includes(search.toLowerCase())||(v.plate||"").toLowerCase().includes(search.toLowerCase())||(clients.find(c=>c.id===v.clientId)?.name||"").toLowerCase().includes(search.toLowerCase()));
-        const vTasks=tasks.filter(t=>t.vehicleId===vehicleId);
-        const submit=async()=>{
-          if(!vehicleId||!form.partName.trim()) return;
-          setSaving(true);
-          try{
-            const r=await db.addPurchaseOrder({vehicleId,taskId:form.taskId||null,partName:form.partName.trim(),description:form.description.trim(),quantity:parseInt(form.quantity)||1,photoUrl:""});
-            setPurchaseOrders(prev=>[r,...prev]);
-            const v=vehicles.find(x=>x.id===vehicleId);
-            db.sendPushToAdmins(`Pedido — ${vehTitle(v)||"Veículo"}`,form.partName,"/?").catch(()=>{});
-            toast_(`Pedido "${form.partName}" criado`);
-            setShowQuickPedidoOS(false);
-          }catch(e){errToast(e);}
-          setSaving(false);
-        };
-        return(<div style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center"}} onClick={()=>setShowQuickPedidoOS(false)}>
-          <div style={{background:B.gray900,borderRadius:18,maxWidth:420,width:"100%",border:`1px solid ${B.amber}44`,overflow:"hidden",maxHeight:"min(90vh, 100%)",display:"flex",flexDirection:"column"}} onClick={e=>e.stopPropagation()}>
-            <div style={{padding:"16px 20px",borderBottom:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
-              <div style={{width:36,height:36,borderRadius:10,background:`${B.amber}22`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}><Ic n="cart"/></div>
-              <div style={{flex:1}}><div style={{fontWeight:800,fontSize:14,color:B.white}}>Novo pedido de peça</div><div style={{fontSize:11,color:B.gray400}}>Para uma OS em andamento</div></div>
-              <button onClick={()=>setShowQuickPedidoOS(false)} style={{background:"none",border:"none",cursor:"pointer",color:B.gray400,fontSize:18}}><Ic n="x"/></button>
-            </div>
-            <div style={{padding:16,display:"flex",flexDirection:"column",gap:10,overflowY:"auto"}}>
-              {/* Vehicle search */}
-              <div>
-                <div style={{fontSize:11,color:B.gray400,fontWeight:700,marginBottom:6,textTransform:"uppercase",letterSpacing:.5}}>Veículo</div>
-                <div style={{position:"relative",marginBottom:6}}>
-                  <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar por modelo, placa ou cliente…"
-                    style={{width:"100%",padding:"8px 12px 8px 32px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none",boxSizing:"border-box"}}/>
-                  <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:B.gray500}}><Ic n="search"/></span>
-                </div>
-                {activeVehicles.length===0
-                  ?<div style={{fontSize:13,color:B.gray500,padding:"10px",textAlign:"center"}}>Nenhuma OS em andamento</div>
-                  :<div style={{maxHeight:160,overflowY:"auto",display:"flex",flexDirection:"column",gap:4}}>
-                    {filtered.map(v=>{
-                      const cli=clients.find(c=>c.id===v.clientId);
-                      const sel=vehicleId===v.id;
-                      return(<button key={v.id} onClick={()=>setVehicleId(v.id)} style={{width:"100%",textAlign:"left",padding:"8px 12px",borderRadius:8,background:sel?`${B.amber}22`:B.gray800,border:`1px solid ${sel?B.amber:B.gray700}`,cursor:"pointer",display:"flex",alignItems:"center",gap:8}}>
-                        {v.photo?<img src={v.photo} style={{width:32,height:32,borderRadius:6,objectFit:"cover",flexShrink:0}}/>:<span style={{fontSize:18,flexShrink:0}}><Ic n="car"/></span>}
-                        <div style={{flex:1,minWidth:0}}>
-                          <div style={{fontWeight:700,fontSize:12,color:B.white,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><VehName v={v} stack/><PlateTag v={v}/></div>
-                          {cli&&<div style={{fontSize:10,color:B.gray400}}>{cli.name}</div>}
-                        </div>
-                        {v.osNumber&&<span style={{fontSize:10,fontWeight:800,color:B.orange,flexShrink:0}}>{fmtOS(v.osNumber)}</span>}
-                        {sel&&<span style={{color:B.amber,fontSize:14,flexShrink:0}}><Ic n="done"/></span>}
-                      </button>);
-                    })}
-                  </div>}
-              </div>
-              <input value={form.partName} onChange={e=>setForm(p=>({...p,partName:e.target.value}))} placeholder="Nome da peça *"
-                style={{padding:"9px 12px",borderRadius:9,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none"}}/>
-              <textarea value={form.description} onChange={e=>setForm(p=>({...p,description:e.target.value}))} placeholder="Descrição / especificações (opcional)" rows={2}
-                style={{padding:"9px 12px",borderRadius:9,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:12,outline:"none",resize:"none",fontFamily:"inherit"}}/>
-              <div style={{display:"flex",gap:8}}>
-                <select value={form.taskId} onChange={e=>setForm(p=>({...p,taskId:e.target.value}))} disabled={!vehicleId}
-                  style={{flex:1,padding:"9px 12px",borderRadius:9,border:`1px solid ${B.gray600}`,background:B.gray800,color:form.taskId?B.white:B.gray500,fontSize:12,outline:"none"}}>
-                  <option value="">Serviço relacionado (opcional)</option>
-                  {vTasks.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
-                <input value={form.quantity} onChange={e=>setForm(p=>({...p,quantity:e.target.value}))} type="number" min="1" placeholder="Qtd"
-                  style={{width:70,padding:"9px 12px",borderRadius:9,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:13,outline:"none"}}/>
-              </div>
-              <button onClick={submit} disabled={!vehicleId||!form.partName.trim()||saving}
-                style={{padding:"12px",borderRadius:10,background:vehicleId&&form.partName.trim()?B.amber:B.gray700,border:"none",color:B.white,fontWeight:800,fontSize:14,cursor:vehicleId&&form.partName.trim()?"pointer":"not-allowed"}}>
-                {saving?"Salvando…":"Criar pedido"}
-              </button>
-            </div>
-          </div>
-        </div>);
-      };
-      return <QuickPedidoModal/>;
-    })()}
+    {showQuickPedidoOS&&<QuickPartOrderModal vehicles={vehicles} tasks={tasks} clients={clients}
+      division={adminRole==="painter"?"finishing":adminRole==="supervisor"?"performance":null}
+      onClose={()=>setShowQuickPedidoOS(false)}
+      onCreate={async po=>{
+        const r=await db.addPurchaseOrder(po);
+        setPurchaseOrders(prev=>[r,...prev]);
+        const v=vehicles.find(x=>x.id===po.vehicleId);
+        const tl=po.taskId?(tasks.find(t=>t.id===po.taskId)||{}).label:"";
+        db.sendPushToAdmins(`Pedido — ${vehTitle(v)||"Veículo"}`,`${po.partName}${po.quantity>1?` · ${po.quantity}x`:""}${tl?` · ${tl}`:""}`,"/?").catch(()=>{});
+        toast_(`Pedido "${po.partName}" criado`);
+      }}/>}
 
     {/* Quick: Adicionar peças ao estoque de um veículo */}
     {showQuickPecasVeiculo&&(()=>{

@@ -4,6 +4,14 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Chefes e mecânicos agora têm ações rápidas (botão + no Início) com Fotos e Pedir peça, só dos carros da sua divisão e sem valores"
+      },
+      {
+        "type": "feat",
+        "text": "Ações rápidas: \"Pedido p/ OS\" virou \"Pedir peça\", com os serviços do carro em botões para ligar o pedido à tarefa"
+      },
+      {
+        "type": "feat",
         "text": "Fotos rápidas: as fotos escolhidas aparecem numa pré-visualização, dá para remover alguma, e só vão para o carro ao tocar em Enviar"
       },
       {

@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-10",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "A receber do Início: projeção de caixa. Marque os carros que vão ser entregues e veja quanto falta receber de cada OS e o total (só gestor)"
+      }
+    ]
+  },
+  {
     "date": "2026-12-09",
     "changes": [
       {

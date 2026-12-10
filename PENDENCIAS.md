@@ -377,3 +377,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] Chefe de Pintura ainda com o painel antigo (Aleph quer ver o da oficina antes)
 - [ ] Testado só no preview com dados simulados; não no celular real
 
+
+## Projeção de caixa (2026-12-10)
+- [x] v2026.12.10.368: "Projeção de caixa" no painel A receber do Início (só gestor; admin e chefes têm outro Início). Lista as OSs abertas com saldo (prontos primeiro, já marcados), saldo = total − pago de `computeReceivables`/`openOsAccount` (sem conta nova); Performance + Finishing somadas, com o saldo de cada divisão quando as duas devem; etiqueta "condição combinada"; crédito do cliente abate até o valor escolhido dele; OS fechadas e vendas a prazo ficam fora (mostradas no rodapé). Atalhos Prontos/Todos/Nenhum. Decisão do Aleph: **sem data prevista e sem salvar a seleção** (sem migration). Função `receivablesProjection`
+- Testado: casos de borda com as funções reais extraídas do App.jsx (OS sem pagamento, quitada fica fora, condição combinada, P+F no mesmo carro com Performance pronta e Finishing em serviço, crédito do cliente; soma bate com "Previsão a entrar") e build. **Não testado no app ao vivo** nem no tema claro
+- [ ] Se quiser depois: data prevista de entrega por carro e agrupar por semana (precisa de coluna nova)

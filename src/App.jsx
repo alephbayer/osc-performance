@@ -1393,13 +1393,19 @@ function computeReceivables(vehicles,tasks,payments,osHistory,clients,clientCred
   // OS abertas
   vehicles.forEach(v=>{
     if(!(v.enteredAt||v.enteredAtFinishing)) return;
-    const {perfTasks,finTasks,total,paid}=openOsAccount(v,tasks,payments,defaultRate);
+    const {perfTasks,finTasks,total,paid,perfBal,finBal}=openOsAccount(v,tasks,payments,defaultRate);
     const terms=termsSchedule(v,total,tasks,paid);
     const invested=terms?terms.scheduled:Math.min(total,(v.enteredAt?executedValue(perfTasks,defaultRate,v.osDiscountPct,vehicleExtras(v),true):0)+(v.enteredAtFinishing?executedValue(finTasks,defaultRate,v.osDiscountPctFinishing,0,true):0));
     const collect=Math.max(0,invested-paid), receive=Math.max(0,total-paid);
     if(receive<0.01&&collect<0.01) return;
     const c=get(v.clientId);
-    c.items.push({key:"v"+v.id,kind:"open",label:`${vehTitle(v)||""} ${v.plate?`· ${v.plate}`:""}`.trim(),total,invested,paid,collect,receive});
+    // Para a projeção de caixa: saldo por divisão e situação de cada OS aberta
+    const r2=n=>Math.round(n*100)/100;
+    const divReady=(st,ts)=>st==="ready"||(ts.length>0&&ts.every(t=>t.done));
+    const divs=[...(v.enteredAt?[{d:"performance",bal:r2(Math.max(0,perfBal)),ready:divReady(v.status,perfTasks)}]:[]),
+      ...(v.enteredAtFinishing?[{d:"finishing",bal:r2(Math.max(0,finBal)),ready:divReady(v.statusFinishing,finTasks)}]:[])];
+    c.items.push({key:"v"+v.id,kind:"open",vid:v.id,label:`${vehTitle(v)||""} ${v.plate?`· ${v.plate}`:""}`.trim(),total,invested,paid,collect,receive,
+      divs,ready:vehicleWorkReady(v,tasks),terms:!!terms});
     c.collect+=collect; c.receive+=receive;
   });
   // OS fechadas com saldo
@@ -1429,15 +1435,79 @@ function computeReceivables(vehicles,tasks,payments,osHistory,clients,clientCred
   // crédito do cliente abate o saldo dele
   Object.values(byClient).forEach(c=>{
     const cr=(c.id==="_none"||String(c.id).startsWith("_s"))?0:(clientCredits||[]).filter(x=>x.clientId===c.id).reduce((s,x)=>s+Number(x.amount),0);
-    c.credit=Math.min(cr,c.receive);
+    c.creditAvail=cr; c.credit=Math.min(cr,c.receive);
     c.collect=Math.max(0,c.collect-cr); c.receive=Math.max(0,c.receive-cr);
   });
   const list=Object.values(byClient).filter(c=>c.receive>=0.01).sort((a,b)=>b.collect-a.collect||b.receive-a.receive);
-  return {list,collect:list.reduce((s,c)=>s+c.collect,0),receive:list.reduce((s,c)=>s+c.receive,0),closed:list.reduce((s,c)=>s+Math.min(c.closed,c.collect),0)};
+  return {all:Object.values(byClient),list,collect:list.reduce((s,c)=>s+c.collect,0),receive:list.reduce((s,c)=>s+c.receive,0),closed:list.reduce((s,c)=>s+Math.min(c.closed,c.collect),0)};
+}
+// ─── Projeção de caixa (gestor): soma o saldo das OSs abertas escolhidas ────────
+// Usa os itens de computeReceivables (saldo = total − pago, mesma conta do A receber). Sem seleção salva:
+// picked=null marca os carros prontos. Crédito do cliente abate até o valor escolhido daquele cliente.
+function receivablesProjection(r,picked){
+  const r2=n=>Math.round(n*100)/100;
+  const rows=[]; let outside=0;
+  (r.all||r.list).forEach(c=>c.items.forEach(it=>{
+    if(it.kind!=="open"){ outside+=it.receive; return; }
+    if(it.receive>=0.01) rows.push({...it,client:c.name,cid:c.id});
+  }));
+  rows.sort((a,b)=>(b.ready?1:0)-(a.ready?1:0)||b.receive-a.receive);
+  const sel=picked||new Set(rows.filter(x=>x.ready).map(x=>x.key));
+  const byCid={};
+  rows.filter(x=>sel.has(x.key)).forEach(x=>{byCid[x.cid]=(byCid[x.cid]||0)+x.receive;});
+  let credit=0;
+  Object.entries(byCid).forEach(([cid,sum])=>{const c=(r.all||r.list).find(y=>String(y.id)===cid);credit+=Math.min(c?.creditAvail||0,sum);});
+  const gross=r2(Object.values(byCid).reduce((a,b)=>a+b,0));
+  return {rows,sel,count:rows.filter(x=>sel.has(x.key)).length,gross,credit:r2(credit),net:r2(gross-credit),
+    all:r2(rows.reduce((a,x)=>a+x.receive,0)),ready:r2(rows.filter(x=>x.ready).reduce((a,x)=>a+x.receive,0)),outside:r2(outside)};
+}
+function CashProjection({r,m}){
+  const [picked,setPicked]=useState(null);
+  const p=receivablesProjection(r,picked);
+  const toggle=k=>{const n=new Set(p.sel); n.has(k)?n.delete(k):n.add(k); setPicked(n);};
+  const pick=f=>setPicked(new Set(p.rows.filter(f).map(x=>x.key)));
+  const chip=(label,on,onClick)=>(<button onClick={onClick} style={{background:"none",border:`1px solid ${on?B.gray400:B.gray700}`,color:on?B.gray200:B.gray500,borderRadius:99,padding:"4px 10px",fontSize:10.5,fontWeight:500,cursor:"pointer",fontFamily:"inherit"}}>{label}</button>);
+  const allOn=p.count===p.rows.length&&p.rows.length>0, noneOn=p.count===0, readyOn=p.rows.every(x=>p.sel.has(x.key)===!!x.ready);
+  const divName={performance:"Performance",finishing:"Finishing"};
+  return (<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
+    <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8}}>
+      <span style={{fontSize:10,letterSpacing:".14em",textTransform:"uppercase",color:B.gray400,fontWeight:500}}>Selecionados · {p.count}</span>
+      <span style={{fontSize:20,fontWeight:600,color:B.white,letterSpacing:-.3,fontVariantNumeric:"tabular-nums"}}>{m(p.net)}</span>
+    </div>
+    {p.credit>0.005&&<div style={{fontSize:10.5,color:B.gray500,textAlign:"right",marginTop:2}}>{m(p.gross)} − {m(p.credit)} de crédito do cliente</div>}
+    <div style={{display:"flex",gap:6,marginTop:10,flexWrap:"wrap"}}>
+      {chip("Prontos",readyOn&&!noneOn,()=>pick(x=>x.ready))}
+      {chip("Todos",allOn,()=>pick(()=>true))}
+      {chip("Nenhum",noneOn,()=>pick(()=>false))}
+    </div>
+    {p.rows.length===0
+      ?<div style={{fontSize:12,color:B.gray500,padding:"12px 0 2px",textAlign:"center"}}>Nenhuma OS aberta com saldo</div>
+      :<div style={{marginTop:8}}>{p.rows.map((x,i)=>{
+        const on=p.sel.has(x.key);
+        const st=x.divs.map(d=>`${x.divs.length>1?divName[d.d]+" ":""}${d.ready?"pronto":"em serviço"}`).join(" · ");
+        const split=x.divs.length>1&&x.divs.every(d=>d.bal>=0.01)?x.divs.map(d=>`${divName[d.d]} ${m(d.bal)}`).join(" + "):null;
+        return (<button key={x.key} onClick={()=>toggle(x.key)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,background:"none",border:"none",borderTop:i?`1px solid ${B.gray700}`:"none",padding:"9px 0",cursor:"pointer",textAlign:"left",fontFamily:"inherit"}}>
+          <span style={{width:16,height:16,borderRadius:4,border:`1.5px solid ${on?B.gray200:B.gray600}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+            {on&&<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={B.gray200} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L19 7"/></svg>}
+          </span>
+          <span style={{flex:1,minWidth:0}}>
+            <span style={{display:"block",fontSize:12.5,fontWeight:500,color:on?B.white:B.gray400,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{x.label||"Veículo"}</span>
+            <span style={{display:"block",fontSize:10.5,color:B.gray500,marginTop:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+              {x.client} · <span style={{color:x.ready?B.green:B.gray500}}>{st}</span>{x.terms?" · condição combinada":""}{split?` · ${split}`:""}
+            </span>
+          </span>
+          <span style={{fontSize:12.5,fontWeight:500,color:on?B.gray200:B.gray500,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{m(x.receive)}</span>
+        </button>);
+      })}</div>}
+    <div style={{fontSize:10,color:B.gray600,marginTop:8,lineHeight:1.45}}>
+      Saldo de cada OS aberta (total − pago), o que falta receber até a entrega. Prontos {m(p.ready)} · todas {m(p.all)}{p.outside>0.005?` · fora da projeção: ${m(p.outside)} de OS fechadas e vendas a prazo`:""}. A seleção não é salva.
+    </div>
+  </div>);
 }
 function ReceivablesPanel({vehicles,tasks,payments,osHistory,clients,clientCredits,defaultRate,hide,sales=[]}) {
   const [open,setOpen]=useState(null);
   const [showAll,setShowAll]=useState(false);
+  const [proj,setProj]=useState(false);
   const r=useMemo(()=>computeReceivables(vehicles,tasks,payments,osHistory,clients,clientCredits,defaultRate,sales),[vehicles,tasks,payments,osHistory,clients,clientCredits,defaultRate,sales]);
   const m=v=>hide?"••••":fmtBRL(v);
   const toExec=Math.max(0,r.receive-r.collect);
@@ -1452,6 +1522,11 @@ function ReceivablesPanel({vehicles,tasks,payments,osHistory,clients,clientCredi
       {box("A cobrar agora",r.collect,B.amber,r.closed>0.005?`${m(r.closed)} de OS fechadas`:"investido − pago")}
       {box("Previsão a entrar",r.receive,B.blue,toExec>0.005?`${m(toExec)} ainda a executar`:"total das OS − pago")}
     </div>
+    <button onClick={()=>setProj(x=>!x)} style={{display:"flex",alignItems:"center",gap:6,background:"none",border:"none",padding:"0 2px 10px",cursor:"pointer",fontSize:11.5,fontWeight:500,color:proj?B.gray200:B.gray400,fontFamily:"inherit"}}>
+      Projeção de caixa
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{transform:proj?"rotate(180deg)":"none",transition:"transform .15s"}}><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    {proj&&<CashProjection r={r} m={m}/>}
     {r.list.length===0
       ?<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"14px 16px",fontSize:13,color:B.gray400,textAlign:"center"}}>Nenhum valor em aberto <Ic n="spark"/></div>
       :<div style={{background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,overflow:"hidden"}}>
@@ -15777,7 +15852,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.09.367";
+const APP_VERSION = "2026.12.10.368";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

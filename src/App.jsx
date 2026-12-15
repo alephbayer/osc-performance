@@ -4641,6 +4641,137 @@ function OpenOSModal({vehicle,employees,onConfirm,onClose,title="Abrir nova OS",
 }
 
 
+// ─── Ficha técnica em imagem (botão "Copiar ficha" no card Dados do veículo) ──
+// Gera um PNG 2x só com dados do carro (sem valores nem cliente) para colar em outro app (ex.: busca de peças)
+const FICHA_FONT="-apple-system,'Helvetica Neue','Inter','Segoe UI',Arial,sans-serif";
+const fichaLoadImg=(src)=>new Promise((res,rej)=>{const i=new Image();i.decoding="async";i.onload=()=>res(i);i.onerror=rej;i.src=src;});
+// Foto via fetch (modo CORS) para não sujar o canvas; se falhar, a ficha sai sem foto
+const fichaLoadPhoto=async(url)=>{
+  if(!url) return null;
+  try{
+    if(/^data:/.test(url)) return await fichaLoadImg(url);
+    const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch(url,{mode:"cors",cache:"no-store",signal:ctl.signal}); clearTimeout(t);
+    if(!r.ok) return null;
+    const ou=URL.createObjectURL(await r.blob());
+    try{return await fichaLoadImg(ou);}finally{setTimeout(()=>URL.revokeObjectURL(ou),1000);}
+  }catch{return null;}
+};
+async function makeVehicleFichaPng(vehicle,{logo=true}={}){
+  const S=2, W=600, P=28;
+  const brand=String(vehicle?.brand||"").trim(), model=vehModelOnly(vehicle).trim();
+  const val=x=>{const s=String(x??"").trim();return s||"—";};
+  const fields=[["Marca",brand,1],["Modelo",model,1],["Ano",vehicle?.year,1],["Cor",vehicle?.color,1],["Placa",String(vehicle?.plate||"").toUpperCase(),1],["Combustível",vehicle?.fuelType,1],["Motorização",vehicle?.engine,2],["Chassi",String(vehicle?.chassis||"").toUpperCase(),2],["Motor nº",vehicle?.engineNumber,2]];
+  const [photo,logoImg]=await Promise.all([fichaLoadPhoto(vehicle?.photo),logo?fichaLoadImg(OSC_GROUP_LOGO_B64).catch(()=>null):null]);
+  const cv=document.createElement("canvas"), ctx=cv.getContext("2d");
+  const font=(sz,w=400)=>`${w} ${sz}px ${FICHA_FONT}`;
+  const spacing=v=>{try{ctx.letterSpacing=v;}catch{}};
+  const wrap=(text,maxW)=>{ // quebra por palavra; palavra longa (chassi) quebra por caractere
+    const out=[]; let line="";
+    String(text).split(/\s+/).forEach(w=>{
+      const t=line?line+" "+w:w;
+      if(ctx.measureText(t).width<=maxW){line=t;return;}
+      if(line) out.push(line);
+      line="";
+      for(const ch of w){ if(ctx.measureText(line+ch).width>maxW){out.push(line);line=ch;} else line+=ch; }
+    });
+    if(line) out.push(line); return out;
+  };
+  // layout (mede antes de desenhar)
+  const HEAD=52, innerW=W-P*2, colGap=24, colW=(innerW-colGap)/2;
+  const photoH=photo?Math.round(innerW*Math.min(.66,Math.max(.5,photo.height/photo.width))):0;
+  const titleTop=HEAD+P+(photo?photoH+22:0);
+  ctx.font=font(24,300); spacing("0px");
+  const title=[brand,model].filter(Boolean).join(" ")||"Veículo";
+  const titleLines=wrap(title,innerW); const sub=[vehicle?.year,vehicle?.color,String(vehicle?.plate||"").toUpperCase()].filter(x=>String(x??"").trim()).join("  ·  ");
+  let y=titleTop+titleLines.length*30+(sub?22:0)+22;
+  const LBL=11, VAL=15, LH=20;
+  const rows=[]; let i=0;
+  ctx.font=font(VAL,400);
+  while(i<fields.length){
+    const f=fields[i];
+    if(f[2]===2){rows.push({y,cells:[{f,x:P,w:innerW,lines:wrap(val(f[1]),innerW)}]});i++;}
+    else{const g=fields[i+1]&&fields[i+1][2]===1?fields[i+1]:null;
+      const cells=[{f,x:P,w:colW,lines:wrap(val(f[1]),colW)}]; if(g) cells.push({f:g,x:P+colW+colGap,w:colW,lines:wrap(val(g[1]),colW)});
+      rows.push({y,cells});i+=g?2:1;}
+    const last=rows[rows.length-1]; y+=16+Math.max(...last.cells.map(c=>c.lines.length))*LH+14;
+  }
+  const H=y+P-6+18;
+  cv.width=W*S; cv.height=Math.round(H*S); ctx.scale(S,S);
+  ctx.textBaseline="alphabetic";
+  // fundo e cabeçalho
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#111111"; ctx.fillRect(0,0,W,HEAD);
+  ctx.fillStyle="#ff6b00"; ctx.fillRect(0,HEAD-2,W,2);
+  if(logoImg){const lh=16; ctx.drawImage(logoImg,P,(HEAD-lh)/2-1,lh*logoImg.width/logoImg.height,lh);}
+  ctx.font=font(10,500); spacing("2px"); ctx.fillStyle="#bdbdbd"; ctx.textAlign="right";
+  ctx.fillText("FICHA TÉCNICA",W-P,HEAD/2+3); ctx.textAlign="left";
+  // foto (recorte central, cantos arredondados)
+  if(photo){
+    const x=P,yy=HEAD+P,w=innerW,h=photoH,r=10;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x+r,yy); ctx.arcTo(x+w,yy,x+w,yy+h,r); ctx.arcTo(x+w,yy+h,x,yy+h,r); ctx.arcTo(x,yy+h,x,yy,r); ctx.arcTo(x,yy,x+w,yy,r); ctx.closePath(); ctx.clip();
+    const sc=Math.max(w/photo.width,h/photo.height), dw=photo.width*sc, dh=photo.height*sc;
+    ctx.drawImage(photo,x+(w-dw)/2,yy+(h-dh)/2,dw,dh); ctx.restore();
+  }
+  // título
+  ctx.font=font(24,300); spacing("0.3px"); ctx.fillStyle="#111111";
+  titleLines.forEach((l,k)=>ctx.fillText(l,P,titleTop+24+k*30));
+  if(sub){ctx.font=font(13,400); spacing("0.5px"); ctx.fillStyle="#777777"; ctx.fillText(sub,P,titleTop+titleLines.length*30+16);}
+  // linha
+  const lineY=rows[0].y-12; ctx.fillStyle="#e6e6e6"; ctx.fillRect(P,lineY,innerW,1);
+  // campos
+  rows.forEach(r=>r.cells.forEach(c=>{
+    ctx.font=font(LBL,500); spacing("1.4px"); ctx.fillStyle="#9a9a9a"; ctx.fillText(c.f[0].toUpperCase(),c.x,r.y+10);
+    ctx.font=font(VAL,400); spacing(c.f[0]==="Chassi"||c.f[0]==="Placa"?"1px":"0.2px"); ctx.fillStyle=val(c.f[1])==="—"?"#b5b5b5":"#151515";
+    c.lines.forEach((l,k)=>ctx.fillText(l,c.x,r.y+16+LH-4+k*LH));
+  }));
+  // rodapé
+  ctx.font=font(9,400); spacing("1.2px"); ctx.fillStyle="#b0b0b0";
+  ctx.fillText("OSC GROUP  ·  "+new Date().toLocaleDateString("pt-BR"),P,H-P+8);
+  spacing("0px");
+  return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error("Falha ao gerar a imagem")),"image/png"));
+}
+function CopyFichaBtn({vehicle}) {
+  const [busy,setBusy]=useState(false);
+  const [msg,setMsg]=useState(null);
+  const clearMsg=useCallback(()=>setMsg(null),[]);
+  const fname=`ficha-${String(vehicle?.plate||"veiculo").toUpperCase().replace(/[^A-Z0-9]/g,"")||"veiculo"}.png`;
+  const fallback=async(blobP)=>{
+    const blob=await blobP;
+    const file=new File([blob],fname,{type:"image/png"});
+    try{
+      if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return "Ficha pronta: escolha onde colar ou salvar";}
+    }catch(e){ if(e?.name==="AbortError") return null; }
+    const u=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=u; a.download=fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+    return "Não deu para copiar; ficha baixada como imagem";
+  };
+  const go=(e)=>{
+    e.stopPropagation();
+    if(busy) return;
+    setBusy(true);
+    // a Promise do blob entra no ClipboardItem ainda dentro do toque (exigência do Safari no iPhone)
+    const blobP=makeVehicleFichaPng(vehicle);
+    let clipP=null;
+    try{ if(navigator.clipboard?.write&&window.ClipboardItem) clipP=navigator.clipboard.write([new ClipboardItem({"image/png":blobP})]); }catch{clipP=null;}
+    (async()=>{
+      let m;
+      try{
+        if(clipP){ try{await clipP; m="Ficha copiada. Cole onde quiser";}catch{ m=await fallback(blobP); } }
+        else m=await fallback(blobP);
+      }catch(err){ m="Não foi possível gerar a ficha"; }
+      setBusy(false); if(m) setMsg(m);
+    })();
+  };
+  return <>
+    <button type="button" onClick={go} disabled={busy} title="Copia uma imagem com a ficha técnica do carro"
+      style={{marginLeft:"auto",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 8px",borderRadius:6,border:`1px solid ${B.gray600}`,background:"transparent",color:B.gray300,cursor:busy?"default":"pointer",fontSize:10.5,fontWeight:500,letterSpacing:.3,fontFamily:"inherit",opacity:busy?.6:1}}>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      {busy?"Gerando…":"Copiar ficha"}
+    </button>
+    {msg&&createPortal(<Toast msg={msg} onDone={clearMsg}/>,document.body)}
+  </>;
+}
+
 // ─── Consulta pela placa (edge function plate-lookup, API Placas) ─────────────
 // Mostra o que veio da consulta ao lado do valor atual; nada é salvo até tocar em "Aplicar".
 // ver = versão FIPE escolhida (nome + motorização); sem ela usa o modelo do Detran e a cilindrada. Marca vai no campo próprio
@@ -7180,7 +7311,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
         </div>
         {/* Vehicle data — inline editable (manager only) */}
         {managerMode&&<div style={{marginBottom:10,padding:"8px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:8}}>
-          <div style={{fontSize:10,color:B.gray400,fontWeight:600,marginBottom:6,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Dados do veículo</div>
+          <div style={{fontSize:10,color:B.gray400,fontWeight:600,marginBottom:6,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Dados do veículo<CopyFichaBtn vehicle={vehicle}/></div>
           <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
             <div style={{flex:"2 1 150px"}}>
               <div style={{fontSize:9,color:B.gray500,marginBottom:2}}>Modelo</div>
@@ -12013,7 +12144,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
 
       {/* Vehicle data — inline editable — always visible */}
       <div style={{marginBottom:14,padding:"8px 12px",background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:8}}>
-        <div style={{fontSize:10,color:B.gray400,fontWeight:600,marginBottom:6,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Dados do veículo</div>
+        <div style={{fontSize:10,color:B.gray400,fontWeight:600,marginBottom:6,display:"flex",alignItems:"center",gap:5}}><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Dados do veículo<CopyFichaBtn vehicle={vehicle}/></div>
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <div style={{flex:"2 1 150px"}}>
             <div style={{fontSize:9,color:B.gray500,marginBottom:2}}>Modelo</div>
@@ -15852,7 +15983,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.10.368";
+const APP_VERSION = "2026.12.15.369";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

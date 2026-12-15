@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-15",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "Dados do veículo: botão Copiar ficha gera uma imagem com a ficha técnica do carro (com a foto) e copia para colar em outro app"
+      }
+    ]
+  },
+  {
     "date": "2026-12-10",
     "changes": [
       {

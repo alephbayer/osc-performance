@@ -9,6 +9,7 @@
 // Financeiro (acertos internos): node scripts/pdf-test.cjs saida.pdf financeiro  (gera saida-perf.pdf e saida-fin.pdf)
 // Conferência de entrega: node scripts/pdf-test.cjs saida.pdf entrega  (gera saida-perf.pdf e saida-fin.pdf)
 // OS fechada da Finishing pelo histórico: node scripts/pdf-test.cjs saida.pdf fechadafd
+// PDF total do histórico (várias OSs fechadas): node scripts/pdf-test.cjs saida.pdf total  (gera saida-misto.pdf e saida-fin.pdf)
 // Depois: pdftoppm -r 70 -png saida.pdf pag   (e olhe cada página)
 const {jsPDF}=require('jspdf');
 const isInternalTask=t=>false;
@@ -201,4 +202,31 @@ async function fechadafd(){
  require("fs").renameSync("fd-031-EDU2J19.pdf",out+".pdf");
  console.log("ok",out+".pdf");
 }
-(process.argv[3]==="fechadafd"?fechadafd():process.argv[3]==="entrega"?entrega():process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});
+async function total(){
+ const out=(process.argv[2]||"total.pdf").replace(/\.pdf$/,"");
+ __ext('function histOsCalc(','histOsCalc');
+ __ext('async function generateHistoryTotalPDF(','generateHistoryTotalPDF');
+ globalThis.importFinal=importFinal; globalThis.taskCost=taskCost; globalThis.isInternalTask=isInternalTask;
+ const company={name:"OSC Group",address:"Estrada da Ilha, 2706 - Galpão 04, Guaratiba",phone:"21966816241",document:"23783927000140"};
+ const vehicle={id:"v",model:"Dodge Challenger SRT8",plate:"EDU2J19",year:2010,color:"Amarelo"};
+ const client={name:"Cliente Teste",phone:"21999999999"};
+ // Onmotor importada (desconto por tarefa), Performance com desconto pós-fechamento e % de MO, Finishing, garantia
+ const h1={id:"h1",legacy_source:"onmotor",legacy_number:"438",division:"performance",entered_at:"2026-05-04T18:01:00Z",delivered_at:"2026-06-02T17:09:00Z",os_discount_pct:0,
+  tasks_snapshot:[{label:"Correção do chicote do eletroventilador",hours:1,ratePerHour:570,rateType:"qty",category:"Elétrica",materials:[]},{label:"Substituição do carburador pelo Demon",hours:1,ratePerHour:700,discount:70,rateType:"qty",category:"Alimentação",materials:[{name:"Abraçadeira inox 8x12",brand:"Wurth",qty:1,cost:2.98,markup:0}]}],
+  total_value:1202.98};
+ const h2={id:"h2",os_number:120,division:"performance",entered_at:"2026-07-01T12:00:00Z",delivered_at:"2026-07-20T12:00:00Z",os_discount_pct:10,discount_note:"Cortesia combinada na entrega",
+  tasks_snapshot:[{label:"Troca de óleo e filtros",hours:1.5,ratePerHour:300,category:"Manutenção",materials:[{name:"Óleo 5W30",brand:"Motul",qty:7,cost:60,markup:50},{name:"Filtro de óleo",qty:1,cost:80,markup:50}]},{label:"Revisão elétrica",hours:2,ratePerHour:420,category:"Elétrica",materials:[]},{label:"Reaperto do coletor",hours:2,warranty:true,materials:[]},{label:"Conferir",hours:0,internal:true,materials:[]}],
+  tows:[{origin:"Barra",destination:"Oficina",value:350}],fuel_cost:120,import_parts:[{name:"Prisioneiros ARP",amount:419.99,rate:5,taxPct:60}],total_value:0};
+ h2.total_value=Math.round((histOsCalc(h2,420).calc-300)*100)/100; // desconto de R$ 300 depois do fechamento
+ const h3={id:"h3",os_number:31,division:"finishing",entered_at:"2026-08-01T12:00:00Z",delivered_at:"2026-09-10T12:00:00Z",os_discount_pct:0,
+  tasks_snapshot:[{label:"Pintura de capô",hours:1,ratePerHour:2200,category:"Pintura",materials:[]},{label:"Polimento técnico",hours:1,ratePerHour:1500,category:"Acabamento / Finalização",materials:[]}],total_value:3700};
+ const pays=[{osHistoryId:"h1",amount:1202.98,method:"pix",paidAt:"2026-06-02"},{osHistoryId:"h2",amount:1000,method:"dinheiro",paidAt:"2026-07-20",note:"sinal"},{osHistoryId:"h3",amount:3700,method:"pix",paidAt:"2026-09-10"},{osHistoryId:"hx",amount:999,method:"pix",paidAt:"2026-09-10"}];
+ const exp=[h1,h2,h3].reduce((s,h)=>s+h.total_value,0);
+ const fs=require("fs"), before=new Set(fs.readdirSync("."));
+ const grab=n=>{ const f=fs.readdirSync(".").find(x=>x.startsWith("resumo-")&&!before.has(x)); fs.renameSync(f,n); before.add(n); };
+ await globalThis.generateHistoryTotalPDF({hs:[h3,h1,h2],vehicle,client,company,defaultRate:420,payments:pays}); grab(out+"-misto.pdf");
+ const h4={...h3,id:"h4",os_number:40,entered_at:"2026-10-01T12:00:00Z",delivered_at:"2026-10-15T12:00:00Z",total_value:2000,discount_note:"",tasks_snapshot:[{label:"Retoque de para-choque",hours:1,ratePerHour:2200,category:"Pintura",materials:[]}]};
+ await globalThis.generateHistoryTotalPDF({hs:[h3,h4],vehicle,client,company,defaultRate:420,payments:pays}); grab(out+"-fin.pdf");
+ console.log("total esperado misto:",exp.toFixed(2),"(saldo",(exp-1202.98-1000-3700).toFixed(2)+")","| fin: 5700.00 (ajuste -200 na FD-040)");
+}
+(process.argv[3]==="total"?total():process.argv[3]==="fechadafd"?fechadafd():process.argv[3]==="entrega"?entrega():process.argv[3]==="financeiro"?financeiro():process.argv[3]==="os"?osComum():process.argv[3]==="orcamento"?orcamento():process.argv[3]==="parcial"?parcial():process.argv[3]==="extrato"?extrato():tests()).catch(e=>{console.error(e);process.exit(1)});

@@ -2220,8 +2220,8 @@ async function renderElegantQuote(o) {
 
   const featList=(o.partial||o.statement)?[]:(ts||[]).filter(t=>t.featured&&specHasContent(t));
   // Carro em serviço (tem número de OS): "Ordem de serviço". Orçamento do submenu Orçamentos (budget) e sem número: "Orçamento de serviços"
-  const isOS=!o.statement&&!o.partial&&!o.budget&&!!String(osLabel||"").trim();
-  const docTitle=o.statement?"Extrato da OS":o.partial?"Cobrança parcial":featList.length?"Proposta de serviços":isOS?"Ordem de serviço":"Orçamento de serviços";
+  const isOS=!o.statement&&!o.partial&&!o.budget&&!o.combined&&!!String(osLabel||"").trim();
+  const docTitle=o.combined?"Resumo de serviços":o.statement?"Extrato da OS":o.partial?"Cobrança parcial":featList.length?"Proposta de serviços":isOS?"Ordem de serviço":"Orçamento de serviços";
   // Prazo: resumo curto (cláusulas até ~60 caracteres) + restante, que vai para "Prazo — condições"
   const prazoSplit=raw=>{
     const lines=String(raw||"").trim().split(/\n+/).map(x=>x.trim()).filter(Boolean);
@@ -2266,6 +2266,13 @@ async function renderElegantQuote(o) {
   txt(`Placa ${vehicle.plate||""}${vehicle.year?`  ·  ${vehicle.year}`:""}${vehicle.color?`  ·  ${vehicle.color}`:""}`,colR,y+17.5,{s:9});
   if(employee?.name&&perf) txt(`Mecânico: ${employee.name}`,colR,y+22.5,{s:9}); // Finishing: operação de equipe, sem responsável no PDF
   y+=30; hair(y); y+=8;
+  // Resumo de várias OSs do histórico (PDF total): números das OSs e período
+  if(o.combined){
+    cap("Ordens de serviço",mx,y,6.5,gray); cap("Período",colR,y,6.5,gray);
+    doc.setFont("helvetica","bold"); doc.setFontSize(9.5); const ol=doc.splitTextToSize((o.combined.labels||[]).join("  ·  "),cw/2-6);
+    ol.forEach((l,i)=>txt(l,mx,y+6+i*4.8,{b:true,s:9.5,c:ink})); txt(o.combined.period||"",colR,y+6,{s:9.5,c:ink});
+    y+=6+(ol.length-1)*4.8+6; hair(y); y+=8;
+  }
   if(o.statement){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); const sn=doc.splitTextToSize(o.closed?`Extrato de OS encerrada${o.closedAt?` em ${o.closedAt}`:""}, com os serviços e valores registrados no fechamento e os pagamentos recebidos até a posição indicada no topo.`:"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.",cw); doc.text(sn,mx,y); y+=sn.length*4+6; }
 
   // Observações
@@ -2516,12 +2523,18 @@ async function renderElegantQuote(o) {
     }
   }
 
+  // PDF total: resumo curto de cada OS incluída (número, período e total gravado)
+  if(o.combined&&(o.combined.rows||[]).length>1){
+    need(20+o.combined.rows.length*6); y+=9; cap("Ordens de serviço incluídas",mx,y,6.5,gray); y+=3; hair(y);
+    o.combined.rows.forEach(r=>{ need(7); y+=5.5; txt(r.label,mx+4,y,{b:true,s:9,c:ink}); if(r.division) txt(r.division,mx+42,y,{s:8,c:gray}); txt(r.period||"",cU-12,y,{s:8.5,al:"right"}); txt(R(r.total),cT,y,{s:9,al:"right"}); y+=2; hair(y); });
+  }
+
   // Totais
   const labOf=l=>l.reduce((s,t)=>s+taskCost(t,defaultRate).labor,0);
   const finLab=perf?labOf(ts.filter(t=>t.division==="finishing")):0;
   const perfLab=labOf(ts)-finLab;
-  const osDiscountAmt=perfLab*Number(osDiscountPct||0)/100+finLab*Number(o.osDiscountPctFin||0)/100;
-  const discLabel=(Number(osDiscountPct||0)>0&&!(finLab>0&&Number(o.osDiscountPctFin||0)>0))?`Desconto sobre mão de obra (${osDiscountPct}%)`:(finLab>0&&Number(o.osDiscountPctFin||0)>0&&!(Number(osDiscountPct||0)>0)?`Desconto sobre mão de obra (${o.osDiscountPctFin}%)`:"Desconto sobre mão de obra");
+  const osDiscountAmt=o.osDiscountFixed!=null?Number(o.osDiscountFixed||0):perfLab*Number(osDiscountPct||0)/100+finLab*Number(o.osDiscountPctFin||0)/100;
+  const discLabel=o.osDiscountFixed!=null?"Desconto sobre mão de obra":(Number(osDiscountPct||0)>0&&!(finLab>0&&Number(o.osDiscountPctFin||0)>0))?`Desconto sobre mão de obra (${osDiscountPct}%)`:(finLab>0&&Number(o.osDiscountPctFin||0)>0&&!(Number(osDiscountPct||0)>0)?`Desconto sobre mão de obra (${o.osDiscountPctFin}%)`:"Desconto sobre mão de obra");
   const grandPre=partsTotal+freightTotal+laborTotal+fuelTotal+towTotal+freightTotal2+importTot-osDiscountAmt;
   // desconto dado depois que a OS foi fechada (histórico): diferença entre o total calculado e o total gravado
   const closingRaw=(o.closingTotal!=null&&isFinite(Number(o.closingTotal)))?Math.round((grandPre-Number(o.closingTotal))*100)/100:0;
@@ -2529,12 +2542,16 @@ async function renderElegantQuote(o) {
   // OS do histórico: o PDF sempre fecha no total gravado no fechamento (diferença vira "Desconto após o fechamento" ou "Ajuste no fechamento")
   const closingDisc=Math.abs(closingRaw)>=0.01?closingRaw:0;
   const grandTotal=grandPre-closingDisc;
+  // PDF total: diferença de cada OS em linha própria (o resíduo de arredondamento vai para a última)
+  const adjRows=Array.isArray(o.closingAdj)?o.closingAdj.filter(a=>Math.abs(Number(a.amount))>=0.01).map(a=>({...a,amount:Number(a.amount)})):null;
+  if(adjRows){ const res=Math.round((closingDisc-adjRows.reduce((s,a)=>s+a.amount,0))*100)/100; if(Math.abs(res)>=0.01){ if(adjRows.length) adjRows[adjRows.length-1].amount+=res; else adjRows.push({label:"",amount:res}); } }
   const bx=W-mx-80;
   const tl=(l,v,neg)=>{ txt(l,bx,y,{s:9,c:neg?red:body}); txt((neg?"– ":"")+R(v),cT,y,{s:9,c:neg?red:body,al:"right"}); y+=6; };
+  const tl2=(l,sub,v,neg)=>{ tl(l,v,neg); if(sub){ y-=1.6; txt(String(sub).toUpperCase(),bx,y,{s:6.5,c:gray}); y+=4.6; } };
   const fm=featList.length>0; const extras=freightTotal>0||fuelTotal>0||towTotal>0||freightTotal2>0||importTot>0||osDiscountAmt>0||Math.abs(closingDisc)>=0.01;
   const showSub=!fm||extras||(partsTotal>0.004&&laborTotal>0.004);
   if(!o.statement){
-    const nSub=(showSub?((!fm&&!o.partial)?2:(partsTotal>0.004?1:0)+(laborTotal>0.004?1:0)):0)+[freightTotal>0,fuelTotal>0,towTotal>0,freightTotal2>0,importTot>0,osDiscountAmt>0,Math.abs(closingDisc)>=0.01].filter(Boolean).length;
+    const nSub=(adjRows?adjRows.length*1.6:0)+(o.combined?(o.combined.rows||[]).length+3:0)+(showSub?((!fm&&!o.partial)?2:(partsTotal>0.004?1:0)+(laborTotal>0.004?1:0)):0)+[freightTotal>0,fuelTotal>0,towTotal>0,freightTotal2>0,importTot>0,osDiscountAmt>0,Math.abs(closingDisc)>=0.01].filter(Boolean).length;
     const nPaid=(payments||[]).filter(p=>Math.abs(Number(p.amount))>=0.005).length;
     const est=(showSub?17:6)+nSub*6+(oneLine?32:24)+(nPaid?42+nPaid*6:0)+(featList.length?110:80);
     if(y>60&&y+est>H-24&&40+est<=H-24){ doc.addPage(); inTable=false; doc.setFillColor(...accent); doc.rect(mx,20,10,0.9,"F"); cap(divisionName,mx,30,7.5,ink); cap([vehicle.model,vehicle.plate].filter(Boolean).join("  ·  "),W-mx,30,7,gray,{align:"right"}); y=34; }
@@ -2547,7 +2564,8 @@ async function renderElegantQuote(o) {
   if(freightTotal2>0) tl("Frete",freightTotal2);
   if(importTot>0) tl("Peças importadas",importTot);
   if(osDiscountAmt>0) tl(discLabel,osDiscountAmt,true);
-  if(closingDisc>=0.01) tl("Desconto após o fechamento",closingDisc,true);
+  if(adjRows) adjRows.forEach(a=>{ if(a.amount>0) tl2("Desconto após o fechamento",a.label,a.amount,true); else tl2("Ajuste no fechamento",a.label,-a.amount); });
+  else if(closingDisc>=0.01) tl("Desconto após o fechamento",closingDisc,true);
   else if(closingDisc<=-0.01) tl("Ajuste no fechamento",-closingDisc);
   if(oneLine){
     if(!showSub&&!extras&&!o.partial) y=Math.min(y,64);
@@ -2561,7 +2579,7 @@ async function renderElegantQuote(o) {
   y+=1; hair(y,ink,0.35,bx,W-mx); y+=9;
   if(o.partial){ cap("Total da cobrança",bx,y,7.5,ink); y+=11; serif(R(grandTotal),cT,y,22,{align:"right"}); y+=11; } else { cap(o.statement?"Total da OS":"Total geral",bx,y,7.5,ink); serif(R(grandTotal),cT,y+1,22,{align:"right"}); y+=12; }
   }
-  if(closingDisc>=0.01&&o.closingNote){ const nl=doc.splitTextToSize(`Desconto concedido após o fechamento da OS: ${o.closingNote}`,80); need(nl.length*3.6+4); doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor(...gray); nl.forEach(l=>{ doc.text(l,W-mx,y-3,{align:"right"}); y+=3.6; }); y+=2; }
+  if((closingDisc>=0.01||(adjRows&&adjRows.length))&&o.closingNote){ const nl=doc.splitTextToSize(o.combined?`Observações do fechamento: ${o.closingNote}`:`Desconto concedido após o fechamento da OS: ${o.closingNote}`,80); need(nl.length*3.6+4); doc.setFont("helvetica","italic"); doc.setFontSize(7.5); doc.setTextColor(...gray); nl.forEach(l=>{ doc.text(l,W-mx,y-3,{align:"right"}); y+=3.6; }); y+=2; }
 
   // Pagamentos
   // Lançamentos negativos (excedente convertido em crédito do cliente) aparecem como dedução do total pago
@@ -2602,7 +2620,7 @@ async function renderElegantQuote(o) {
   if(!o.statement){
   const pgBefore=doc.getNumberOfPages(); need(featList.length?36:24); const freshPg=doc.getNumberOfPages()>pgBefore; y+=6;
   doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray);
-  const fl=doc.splitTextToSize(o.statement?"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":o.partial?"Cobrança parcial referente apenas aos serviços e materiais listados acima. Os demais itens da OS serão cobrados à parte; seus prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":featList.length?"Escopo conforme detalhamento das páginas anteriores. Prazos e valores são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":isOS?"Os prazos e valores desta ordem de serviço são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":"Este orçamento é uma estimativa: prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.",cw);
+  const fl=doc.splitTextToSize(o.combined?"Resumo dos serviços das ordens de serviço listadas acima, com os valores registrados no fechamento de cada uma e os pagamentos recebidos. Os prazos e valores de cada ordem de serviço foram estimativas e podem ter variado conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":o.statement?"Extrato informativo da OS na posição indicada no topo. Não é uma proposta nem substitui o orçamento aprovado. Valores de serviços em andamento e itens marcados como estimados podem mudar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":o.partial?"Cobrança parcial referente apenas aos serviços e materiais listados acima. Os demais itens da OS serão cobrados à parte; seus prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo.":featList.length?"Escopo conforme detalhamento das páginas anteriores. Prazos e valores são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":isOS?"Os prazos e valores desta ordem de serviço são estimativas e podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.":"Este orçamento é uma estimativa: prazos e valores podem variar conforme o andamento do veículo e eventuais intercorrências ou descobertas ao longo do processo; qualquer alteração será previamente comunicada e acordada com o cliente.",cw);
   doc.text(fl,mx,y); y+=fl.length*4+2; if(!featList.length) doc.text(tagline,mx,y);
   if(featList.length){
     need(30); y=(freshPg||y<110)?y+30:Math.max(y+28,H-24-30);
@@ -2681,6 +2699,57 @@ async function generateClosedStatementPDF({h, vehicle, client, company, defaultR
     closingTotal:h.total_value!=null?Number(h.total_value):undefined, closingNote:h.discount_note||"",
     tagline:`${company?.name||"OSC Group"} — Excelência em cada detalhe`,
     fileName:`extrato-${plate}-${(histOsLabel(h)||"os").replace(/ /g,"-")}.pdf`,
+  });
+}
+// PDF total do histórico: várias OSs fechadas do mesmo carro apresentadas como um trabalho só.
+// Cada OS fecha no próprio total gravado; o total geral é a soma desses totais.
+function histOsCalc(h,defaultRate){
+  const arr=x=>Array.isArray(x)?x:[];
+  const fin=(h.division||"performance")==="finishing";
+  const snap=arr(h.tasks_snapshot||h.tasksSnapshot).filter(t=>!isInternalTask(t));
+  const charged=snap.filter(t=>!t.warranty);
+  const gross=charged.reduce((s,t)=>s+taskCost(t,defaultRate).total,0);
+  const lab=(fin?charged:charged.filter(t=>t.division!=="finishing")).reduce((s,t)=>s+taskCost(t,defaultRate).labor,0);
+  const disc=lab*Number(h.os_discount_pct||0)/100;
+  const fuels=fin?[]:[...(Number(h.fuel_cost||0)>0?[{type:"Combustível",date:"",value:Number(h.fuel_cost)}]:[]),...arr(h.fuels).filter(f=>Number(f.value)>0)];
+  const tows=fin?[]:arr(h.tows).filter(t=>Number(t.value)>0);
+  const freights=fin?[]:arr(h.freights).filter(f=>Number(f.value)>0);
+  const importParts=fin?[]:arr(h.import_parts).filter(p=>importFinal(p)>0);
+  const extras=[...fuels,...tows,...freights].reduce((s,x)=>s+Number(x.value||0),0)+importParts.reduce((s,p)=>s+importFinal(p),0);
+  const calc=Math.round((gross+extras-disc)*100)/100;
+  const total=h.total_value!=null&&isFinite(Number(h.total_value))?Number(h.total_value):calc;
+  return {fin,snap,disc,fuels,tows,freights,importParts,calc,total,adj:Math.round((calc-total)*100)/100};
+}
+async function generateHistoryTotalPDF({hs, vehicle, client, company, defaultRate, payments=[]}) {
+  const dOf=h=>new Date(h.entered_at||h.delivered_at||0).getTime();
+  const list=[...(hs||[])].sort((a,b)=>dOf(a)-dOf(b));
+  const fD=v=>v?new Date(v).toLocaleDateString("pt-BR"):"";
+  const cs=list.map(h=>({h,label:histOsLabel(h)||"OS",...histOsCalc(h,defaultRate)}));
+  const allFin=cs.every(c=>c.fin);
+  const ts=cs.flatMap(c=>c.snap);
+  const starts=list.map(h=>h.entered_at||h.delivered_at).filter(Boolean).map(v=>new Date(v).getTime());
+  const ends=list.map(h=>h.delivered_at).filter(Boolean).map(v=>new Date(v).getTime());
+  const p0=starts.length?fD(Math.min(...starts)):"", p1=ends.length?fD(Math.max(...ends)):"";
+  const period=p0&&p1&&p0!==p1?`${p0} a ${p1}`:(p0||p1);
+  const labels=cs.map(c=>c.label);
+  const ids=new Set(list.map(h=>h.id));
+  const pays=(payments||[]).filter(p=>ids.has(p.osHistoryId)).map(p=>{ const c=cs.find(x=>x.h.id===p.osHistoryId); return {...p,note:[cs.length>1?c?.label:"",p.note].filter(Boolean).join(" · ")}; })
+    .sort((a,b)=>String(a.paidAt||"").localeCompare(String(b.paidAt||"")));
+  const notes=cs.filter(c=>c.adj>=0.01&&String(c.h.discount_note||"").trim()).map(c=>`${c.label}: ${String(c.h.discount_note).trim()}`).join("; ");
+  const hv={...vehicle,osNumber:null,osNumberFinishing:null,fuelCost:0,fuels:cs.flatMap(c=>c.fuels),tows:cs.flatMap(c=>c.tows),freights:cs.flatMap(c=>c.freights),importParts:cs.flatMap(c=>c.importParts)};
+  const plate=(vehicle.plate||"").replace(/\s/g,"");
+  return renderElegantQuote({
+    vehicle:hv, ts:ts.filter(t=>!t.warranty), warrantyTs:ts.filter(t=>t.warranty), client, employee:null, company, defaultRate,
+    accent:allFin?[168,85,247]:[221,139,52], accentText:allFin?[130,60,200]:[190,105,25],
+    divisionName: allFin?"OSC Finishing Division":(company?.name||"OSC Group"),
+    osLabel: labels.length<=2?labels.join("  ·  "):`${labels.length} ordens de serviço`,
+    notes:"", checklist:[], perf:!allFin, payments:pays, osDiscountPct:0,
+    osDiscountFixed: Math.round(cs.reduce((s,c)=>s+c.disc,0)*100)/100,
+    closingTotal: Math.round(cs.reduce((s,c)=>s+c.total,0)*100)/100,
+    closingAdj: cs.map(c=>({label:c.label,amount:c.adj})), closingNote: notes,
+    combined:{labels,period,rows:cs.map(c=>({label:c.label,division:c.fin?"Finishing":"Performance",period:[fD(c.h.entered_at),fD(c.h.delivered_at)].filter(Boolean).join(" a "),total:c.total}))},
+    tagline:allFin?"OSC Finishing Division — Excelência em cada detalhe":`${company?.name||"OSC Group"} — Excelência em cada detalhe`,
+    fileName:`resumo-${plate}-${labels.map(l=>l.toLowerCase().replace(/[^a-z0-9]+/g,"")).join("-")}.pdf`,
   });
 }
 async function generateQuotePDF(vehicle, tasks, client, employee, company, defaultRate, tasksOverride, payments=[], closing={}) {
@@ -12038,6 +12107,10 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
   const [entryInput,setEntryInput]=useState(vehicle.enteredAt?new Date(vehicle.enteredAt).toISOString().slice(0,16):"");
   const [clientNotes,setClientNotes]=useState([]);
   const [showClientNotes,setShowClientNotes]=useState(false);
+  // PDF total: marcar várias OSs fechadas e gerar um resumo único (só gestor/administrativo veem esta aba)
+  const [selMode,setSelMode]=useState(false);
+  const [sel,setSel]=useState([]);
+  const [totalPdfBusy,setTotalPdfBusy]=useState(false);
 
   useEffect(()=>{
     db.getClientVehicleNotes(vehicle.id).then(n=>{
@@ -12303,6 +12376,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
                 <div style={{color:B.gray400,marginLeft:"auto"}}>{showHistory?<IChevU s={13}/>:<IChevD s={13}/>}</div>
               </button>
             :<div style={{flex:1,fontSize:10,color:B.gray500,fontWeight:600,textTransform:"uppercase",letterSpacing:.5}}><Ic n="list"/> Primeira OS deste veículo</div>}
+          {sortedHistory.length>1&&showHistory&&<button onClick={()=>{setSelMode(m=>!m);setSel([]);}} title="Marcar OSs para gerar um PDF total" style={{background:"none",border:`1px solid ${selMode?B.gray400:B.gray600}`,borderRadius:7,padding:"4px 10px",cursor:"pointer",color:selMode?B.white:B.gray300,fontSize:11,fontWeight:500,flexShrink:0,whiteSpace:"nowrap",fontFamily:"inherit"}}>{selMode?"Cancelar":"Selecionar"}</button>}
           <button onClick={()=>{
             const url=getPublicLink(vehicle.id,"historico");
             navigator.clipboard?.writeText(url);
@@ -12311,6 +12385,26 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Link histórico
           </button>
         </div>
+        {selMode&&showHistory&&(()=>{
+          const picked=sortedHistory.filter(h=>sel.includes(h.id));
+          const tot=picked.reduce((s,h)=>s+histOsCalc(h,defaultRate).total,0);
+          const all=picked.length===sortedHistory.length;
+          return <div style={{position:"sticky",top:0,zIndex:2,display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",background:B.gray900,border:`1px solid ${B.gray600}`,borderRadius:9,padding:"8px 12px",marginBottom:8}}>
+            <button onClick={()=>setSel(all?[]:sortedHistory.map(h=>h.id))} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:B.gray300,fontSize:11.5,fontFamily:"inherit"}}>{all?"Desmarcar todas":"Marcar todas"}</button>
+            <span style={{fontSize:11.5,color:B.gray400,flex:1}}>{picked.length} selecionada{picked.length!==1?"s":""}{picked.length?` · ${fmtBRL(tot)}`:""}</span>
+            <button disabled={picked.length<2||totalPdfBusy} onClick={async()=>{
+              setTotalPdfBusy(true);
+              try{
+                const last=[...picked].sort((a,b)=>new Date(b.delivered_at||0)-new Date(a.delivered_at||0))[0];
+                const cliT=clients.find(c=>c.id===vehicle.clientId)||clients.find(c=>c.id===(last?.client_id||last?.clientId))||null;
+                await generateHistoryTotalPDF({hs:picked,vehicle:{...vehicle,model:vehTitle(vehicle)},client:cliT,company,defaultRate,payments});
+              }catch(err){alert("Erro ao gerar PDF: "+err.message);}
+              setTotalPdfBusy(false);
+            }} title={picked.length<2?"Marque pelo menos 2 OSs":"Gerar um PDF com todas as OSs marcadas"} style={{display:"flex",alignItems:"center",gap:5,background:picked.length<2?"none":`${B.amber}22`,border:`1px solid ${picked.length<2?B.gray600:B.amber+"55"}`,borderRadius:7,padding:"5px 11px",cursor:picked.length<2?"default":"pointer",color:picked.length<2?B.gray500:B.amber,fontSize:11.5,fontWeight:600,fontFamily:"inherit"}}>
+              <IFileText s={11} c={picked.length<2?B.gray500:B.amber}/>{totalPdfBusy?"PDF…":"PDF total"}
+            </button>
+          </div>;
+        })()}
         {sortedHistory.length>0&&showHistory&&<div style={{display:"flex",flexDirection:"column",gap:8}}>
           {sortedHistory.map(h=>{
             const hTasks=Array.isArray(h.tasks_snapshot)?h.tasks_snapshot:(h.tasksSnapshot||[]);
@@ -12326,8 +12420,12 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
               const h=Math.floor(ms/3600000), m=Math.floor((ms%3600000)/60000);
               return h>24?`${Math.floor(h/24)}d ${h%24}h`:`${h}h ${m}m`;
             };
-            return (<div key={h.id} style={{background:B.gray700,borderRadius:9,padding:"10px 12px"}}>
+            const isSel=sel.includes(h.id);
+            return (<div key={h.id} style={{background:B.gray700,borderRadius:9,padding:"10px 12px",outline:selMode&&isSel?`1px solid ${B.amber}88`:"none"}}>
               <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
+                {selMode&&<button onClick={()=>setSel(p=>p.includes(h.id)?p.filter(x=>x!==h.id):[...p,h.id])} title={isSel?"Desmarcar":"Marcar"} style={{width:18,height:18,borderRadius:5,border:`1.5px solid ${isSel?B.amber:B.gray400}`,background:isSel?`${B.amber}22`:"none",display:"flex",alignItems:"center",justifyContent:"center",padding:0,cursor:"pointer",flexShrink:0}}>
+                  {isSel&&<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={B.amber} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                </button>}
                 <span style={{background:`${B.orange}22`,color:B.orange,borderRadius:5,padding:"0px 7px",fontWeight:800,fontSize:11}}>{histOsLabel(h)||"OS-?"}</span>
                 {(h.division||"performance")==="finishing"
                   ?<span style={{background:FD.bg,color:FD.primary,borderRadius:5,padding:"1px 6px",fontWeight:800,fontSize:9}}>FINISHING</span>
@@ -15983,7 +16081,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.15.369";
+const APP_VERSION = "2026.12.17.370";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

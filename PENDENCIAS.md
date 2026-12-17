@@ -387,3 +387,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Botão "Copiar ficha" no card Dados do veículo (card do carro e página do carro): gera PNG 2x com logo, foto de identificação, marca, modelo, ano, cor, placa, combustível, motorização, chassi e motor nº; sem valores nem cliente. Copia com `ClipboardItem` (Promise do blob dentro do toque); se falhar, abre o compartilhar com o arquivo ou baixa o PNG (v2026.12.15.369)
 - Conferido em navegador fora do app: imagem com foto real do Storage (canvas não suja), sem foto e nome longo. **Não conferido:** a cópia em si (o navegador de teste nega a área de transferência) e nada no iPhone/PWA
 - [ ] **Aleph:** no iPhone, tocar em Copiar ficha e colar no projeto do Claude; dizer se copiou ou caiu no compartilhar
+
+## PDF total do histórico (v2026.12.17.370)
+- [x] Veículos > carro > Histórico de OSs: "Selecionar" (com 2+ OSs), marcar OSs fechadas e "PDF total" (`generateHistoryTotalPDF` + `histOsCalc`). Documento "Resumo de serviços": serviços de todas juntos por categoria, OSs incluídas e período, resumo por OS (divisão, datas, total gravado), desconto de MO somado, "Desconto após o fechamento"/"Ajuste no fechamento" por OS, total = soma dos totais gravados, pagamentos de todas (com a OS na observação) e saldo. Performance + Finishing juntas (cabeçalho OSC Group); só Finishing usa o visual roxo. Teste: `node scripts/pdf-test.cjs saida.pdf total`
+- [ ] Conferir no app ao vivo: modo Selecionar, marcar/desmarcar, gerar o PDF de um carro real (ex.: um com OSs Onmotor)

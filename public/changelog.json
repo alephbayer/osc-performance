@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-17",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "Histórico do carro: Selecionar várias OSs fechadas e gerar um PDF total (Resumo de serviços), com os serviços juntos por categoria, o período, o resumo de cada OS, os pagamentos e o saldo"
+      }
+    ]
+  },
+  {
     "date": "2026-12-15",
     "changes": [
       {

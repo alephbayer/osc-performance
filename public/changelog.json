@@ -3,6 +3,10 @@
     "date": "2026-12-21",
     "changes": [
       {
+        "type": "fix",
+        "text": "Mapa da oficina: ao abrir um carro pelo mapa, fechar a página do carro volta para o mapa, com a busca, os filtros e a posição onde estava"
+      },
+      {
         "type": "feat",
         "text": "Mapa da oficina: tocar num mecânico em \"Equipe agora\" abre a lista de carros da divisão para escolher em qual ele está trabalhando (ou deixar sem carro)"
       },

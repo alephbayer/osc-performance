@@ -7054,7 +7054,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
       renderTask={renderTaskEditor} onAddTask={onAddTask} payments={payments}
       info={pageInfo} actions={pageActions} photosBody={photosBody} onToggleTask={onToggleTask} divSwitch={divSwitch}
       renderFull={()=><VehicleCard {...props} defaultOpen hidePageBtn openPageOnMount={false} pageOnly={false} onAltClose={null}/>}
-      onClose={()=>{setShowPage(false);if(pageOnly&&onAltClose){onAltClose(false);return;}try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body);
+      onClose={()=>{setShowPage(false);mapReturnFire();if(pageOnly&&onAltClose){onAltClose(false);return;}try{const u=new URL(window.location.href);if(u.searchParams.has("carro")){u.searchParams.delete("carro");window.history.replaceState({},"",u.toString());}}catch(e){}}}/>,document.body);
   if(pageOnly) return pageEl||null;
   return (<>
     {orderTarget&&<OrderPartModal target={orderTarget} vehicleId={vehicle.id}
@@ -15777,6 +15777,10 @@ let _chiefPres={at:0,data:null}; // presença do mês em memória por 2 min (o I
 // Mapa da oficina: todos os carros com OS aberta, por divisão e por etapa (em trabalho, em serviço, pausados, prontos).
 // Sem valores para ninguém (é visão de oficina). Carro nas duas divisões aparece nas duas, com selo "P+F".
 // Celular: seções por etapa com cards em 2 colunas. Tela larga: colunas lado a lado.
+// Volta ao mapa: ao abrir um carro pelo mapa (página do carro), o mapa guarda o estado e reabre quando a página fecha
+let _mapSaved=null, _mapReturnPending=false;
+const mapReturnArm=()=>{ _mapReturnPending=true; };
+const mapReturnFire=()=>{ if(!_mapReturnPending) return; _mapReturnPending=false; try{ window.dispatchEvent(new Event("osc-map-return")); }catch{} };
 const MAP_COLS=[{k:"work",l:"Em trabalho",icon:"wrench"},{k:"service",l:"Em serviço",icon:"list"},{k:"paused",l:"Pausados",icon:"pause"},{k:"ready",l:"Prontos",icon:"done"}];
 const mapColColor=k=>k==="work"?B.orange:k==="service"?B.blue:k==="paused"?B.amber:B.green;
 const mapInitials=n=>{ const w=String(n||"").trim().split(/\s+/).filter(Boolean); return ((w[0]||"")[0]||"").toUpperCase()+((w[1]||"")[0]||"").toUpperCase(); };
@@ -15787,10 +15791,14 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
   const [assign,setAssign]=useState(null); // {vid,fd}: folha do carro
   const [pick,setPick]=useState(null); // {empId,fd}: folha do mecânico (escolher o carro dele)
   const [pq,setPq]=useState("");
-  const [q,setQ]=useState("");
-  const [div,setDiv]=useState("all");
-  const [stF,setStF]=useState(null);
-  const [fold,setFold]=useState({});
+  const sv0=useRef(_mapSaved).current;
+  const [q,setQ]=useState(sv0?.q||"");
+  const [div,setDiv]=useState(sv0?.div||"all");
+  const [stF,setStF]=useState(sv0?.stF||null);
+  const [fold,setFold]=useState(sv0?.fold||{});
+  const rootRef=useRef(null);
+  useEffect(()=>{ if(sv0&&rootRef.current) rootRef.current.scrollTop=sv0.scroll||0; _mapSaved=null; },[]);
+  const goCar=(v,fd)=>{ _mapSaved={q,div,stF,fold,scroll:rootRef.current?.scrollTop||0}; onOpenCar(v,fd); };
   const [dense,setDense0]=useState(()=>{ try{ return localStorage.getItem("osc_map_dense")==="1"; }catch{ return false; } });
   const setDense=b=>{ setDense0(b); try{ localStorage.setItem("osc_map_dense",b?"1":"0"); }catch{} };
   const [w,setW]=useState(()=>window.innerWidth);
@@ -15839,7 +15847,7 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
   const uniq=rows=>new Set(rows.map(r=>r.v.id)).size;
   const total=uniq(shownDivs.flatMap(d=>d.all));
   const countCol=k=>shownDivs.reduce((s,d)=>s+d.all.filter(r=>r.col===k).length,0);
-  const open=(r)=>canOpen(r.d.fd)?()=>onOpenCar(r.v,r.d.fd):undefined;
+  const open=(r)=>canOpen(r.d.fd)?()=>goCar(r.v,r.d.fd):undefined;
 
   const glass={background:"rgba(10,10,10,.5)",backdropFilter:"blur(8px)",WebkitBackdropFilter:"blur(8px)",color:"#fff",borderRadius:99,padding:"2px 7px",fontSize:9.5,fontWeight:500,letterSpacing:".04em",display:"inline-flex",alignItems:"center",gap:4,lineHeight:1.5};
   const ctxOf=r=>{ const vt=r.vt; return r.col==="work"?{i:"wrench",c:B.orange,t:`${r.workers.map(e=>first(e.name)).join(", ")}${r.workers.length===1&&r.workers[0].working_since?` · ${hm(r.workers[0].working_since)}`:""}`}
@@ -16068,7 +16076,7 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
       </div>
     </div>,document.body);
   })();
-  return createPortal(<><div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
+  return createPortal(<><div ref={rootRef} style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
     <div style={{position:"sticky",top:0,zIndex:10,background:`${B.black}e8`,backdropFilter:"blur(14px)",WebkitBackdropFilter:"blur(14px)",borderBottom:`1px solid ${B.gray700}`,padding:"calc(env(safe-area-inset-top) + 10px) 14px 10px"}}>
       <div style={{maxWidth:1400,margin:"0 auto",display:"flex",alignItems:"center",gap:10}}>
         <button onClick={onClose} style={{width:82,display:"inline-flex",alignItems:"center",gap:4,background:"none",border:"none",color:B.orange,fontSize:14,cursor:"pointer",fontFamily:"inherit",padding:"6px 6px 6px 0"}}><Ic n="chevL" s={18}/>Voltar</button>
@@ -16113,7 +16121,7 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
           {team.map(({e,v,d})=>{ const asg=!!onAssign&&canAssign(d.fd), can=asg||(v&&canOpen(d.fd));
             const tap=asg?()=>{ const l0=new Set(vehicles.filter(x=>(x.mechanicIds||[]).includes(e.id)).map(x=>x.id)), co={work:0,service:1,paused:2,ready:3};
               const order0=d.all.slice().sort((a,b)=>((b.v.id===v?.id)-(a.v.id===v?.id))||(l0.has(b.v.id)-l0.has(a.v.id))||(co[a.col]-co[b.col])||vehTitle(a.v).localeCompare(vehTitle(b.v),"pt-BR")).map(r=>r.v.id);
-              setPq(""); setPick({empId:e.id,fd:d.fd,linked0:[...l0],order0}); }:v&&canOpen(d.fd)?()=>onOpenCar(v,d.fd):undefined;
+              setPq(""); setPick({empId:e.id,fd:d.fd,linked0:[...l0],order0}); }:v&&canOpen(d.fd)?()=>goCar(v,d.fd):undefined;
             return <div key={e.id} onClick={tap} title={asg?`Escolher o carro de ${first(e.name)}`:undefined} style={{flex:"0 0 auto",width:150,display:"flex",alignItems:"center",gap:9,padding:"9px 10px",borderRadius:12,background:B.gray800,border:v?`1px solid ${B.orange}55`:asg?`1px dashed ${B.gray600}`:`1px solid ${B.gray700}`,cursor:can?"pointer":"default",opacity:v||asg?1:.62}}>
               <MapAvatar name={e.name} size={30} ring={v?B.orange:null}/>
               <div style={{minWidth:0,flex:1}}>
@@ -16440,7 +16448,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.378";
+const APP_VERSION = "2026.12.21.379";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21512,6 +21520,7 @@ function MainApp() {
   const [scrollY,setScrollY]=useState(0);
   const [showQuickSheet,setShowQuickSheet]=useState(false);
   const [showMap,setShowMap]=useState(false);
+  useEffect(()=>{ const f=()=>setShowMap(true); window.addEventListener("osc-map-return",f); return()=>window.removeEventListener("osc-map-return",f); },[]);
   const [showQuickPedidoOS,setShowQuickPedidoOS]=useState(false);
   const [showQuickPecasVeiculo,setShowQuickPecasVeiculo]=useState(false);
   const [showQuickMatSortidos,setShowQuickMatSortidos]=useState(false);
@@ -23649,7 +23658,7 @@ function MainApp() {
         }}}
         onOpenCar={(v,fd)=>{ setShowMap(false);
           // Gestor/admin: página do carro (?carro=). Chefes: card na aba deles, rolando até ele (como no "Em trabalho" do Início)
-          if(adminRole==="owner"||adminRole==="admin"){ try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} goSection("oficina",fd?"finishing":"clients"); return; }
+          if(adminRole==="owner"||adminRole==="admin"){ mapReturnArm(); try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} goSection("oficina",fd?"finishing":"clients"); return; }
           setDashFocus(v.id); goSection("oficina",fd?"finishing":"mechanics");
           setTimeout(()=>{document.querySelector(`[data-veh="${v.id}"]`)?.scrollIntoView({behavior:"smooth",block:"start"});},600);
           setTimeout(()=>setDashFocus(null),1500); }}/>}

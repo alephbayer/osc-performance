@@ -34,6 +34,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Troca rápida de quem está no carro (v2026.12.21.377): tocar nos avatares/"+" do card abre a folha "Quem está neste carro" com os mecânicos da divisão; tocar coloca ou tira (grava `working_vehicle_id`/`working_since` pelo mesmo `workCtx.set` do "Trabalhar neste"; quem estava em outro carro sai de lá); mecânico sem vínculo é vinculado (`addVehicleMechanic`); carro pausado é retomado antes (mesma regra do WorkChip, com os mesmos avisos); carro pronto não aceita. Quem troca: gestor e admin nas duas; Chefe de Oficina só Performance; Chefe de Pintura só Finishing. Testado em página local com troca simulada (sem gravar no banco)
 - [ ] Conferir no app ao vivo: os 4 perfis e o toque que abre o carro (não testados)
 - [x] Mão dupla (v2026.12.21.378): tocar no mecânico em "Equipe agora" abre "Carro de <nome>" com os carros da divisão (vinculados primeiro, busca, quem já está em cada um, pausado retoma, pronto bloqueado, botão "Sem carro"); mesmas regras e funções da folha do carro. Quem não pode trocar continua abrindo o carro. Testado em página local com troca simulada
+- [x] Voltar da página do carro aberta pelo mapa reabre o mapa com busca, filtros, seções e rolagem (v2026.12.21.379; `mapReturnArm`/`mapReturnFire`, só gestor/administrativo, que abrem a página). Só build verificado
+- [ ] Conferir no app: abrir carro pelo mapa (Performance e Finishing), Voltar na página volta ao mapa; abrir a página do carro por outro caminho não deve abrir o mapa
 - [ ] Troca rápida: conferir no app ao vivo que grava (Supabase), aparece no portal do mecânico e que o chefe só troca na própria divisão
 
 ## Página do carro (`VehicleStagesPage`)

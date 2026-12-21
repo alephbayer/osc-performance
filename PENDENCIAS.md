@@ -12,6 +12,12 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] **Aleph:** usar o orçamento prévio nos próximos atendimentos e conferir o catálogo (`analises/catalogo-*.md`); apontar grupos errados
 - [ ] Depois das outras fontes: comparar com tempos de manual; decidir se leva para o app (sugestão de preço no orçamento, alerta de valor fora da faixa, botão iniciar/parar tarefa para medir tempo real)
 
+## Lembrete diário dos mecânicos (2026-12-21)
+- Feito: cron `mech-daily-reminder` (pg_cron, `50 20 * * 1-5` = 17h50 de Brasília) chama `mech_daily_reminder()` (migration 089), que envia pela `send-push` "Fim do dia / Atualize o que você fez hoje." Pula feriados nacionais (`br_holiday`: fixos + Carnaval, Sexta-feira Santa, Corpus Christi). Vai só para quem tem push inscrito, carro em serviço ou pausado (ou carro em trabalho) e não tem falta no dia. Toque abre `/?portal=mecanico&lembrete=1` → OS do carro em trabalho, ou o menu Em serviço.
+- Teste manual: `select mech_daily_reminder(null, true)` (só lista quem receberia) ou `select mech_daily_reminder('<employee_id>')` (envia só para ele, ignora dia e regras).
+- Em aberto: feriados estaduais/municipais não entram; a Finishing considera "carro ativo" qualquer carro na Finishing (não há atribuição por pintor). Victor Hugo e Henrique Morais não têm push inscrito no portal, então não recebem.
+- Achado de passagem: `appointment-reminders` lê colunas que não batem com o banco (`push_subscriptions.client_id`/`subscription`) e provavelmente nunca enviou nada.
+
 ## Carro em trabalho e pausados
 - [x] Campo "carro em trabalho" por mecânico (`employees.working_vehicle_id`, migration 082; `mech_load` devolve o campo). Botão "Trabalhar neste"/"Em trabalho" no card; carro no topo da lista e no cabeçalho do mecânico (OS agrupada, aba Mecânicos, portal do mecânico) (v2026.12.02.324)
 - [x] Pausar/Retomar visível para todos (antes só gestor, no menu ···); no portal do mecânico grava status e tempo pausado da divisão dele e avisa os admins. Seção Pausados fechada por padrão (abre sozinha na busca ou com ?carro=)

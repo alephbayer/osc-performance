@@ -15572,6 +15572,12 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
     setTab0(t); try{ sessionStorage.setItem(MP_TAB_KEY,t); }catch{}
     setFocus({id:v.id,k:Date.now()});
   };
+  // Lembrete do fim do dia (?lembrete=1): abre a OS do carro em trabalho; sem carro em trabalho, o menu Em serviço
+  useEffect(()=>{
+    try{ const u=new URL(window.location.href); if(u.searchParams.get("lembrete")!=="1") return;
+      u.searchParams.delete("lembrete"); window.history.replaceState(null,"",u.pathname+u.search+u.hash); }catch{ return; }
+    if(workV) goVehicle(workV); else { setTab0("service"); try{ sessionStorage.setItem(MP_TAB_KEY,"service"); }catch{} }
+  },[]);
   useEffect(()=>{ if(!focus) return; const id=focus.id;
     const tm=setTimeout(()=>document.getElementById(`mv-${id}`)?.scrollIntoView({behavior:"smooth",block:"start"}),60);
     return()=>clearTimeout(tm); },[focus?.k]);
@@ -16502,7 +16508,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.381";
+const APP_VERSION = "2026.12.21.382";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

@@ -3,6 +3,10 @@
     "date": "2026-12-21",
     "changes": [
       {
+        "type": "feat",
+        "text": "Veículo: fotos da chave e da bateria (câmera ou galeria) com campo para o modelo e a data da bateria. Ficam em Fotos e em Dados do veículo, para toda a equipe, e não aparecem para o cliente"
+      },
+      {
         "type": "fix",
         "text": "Mapa da oficina: ao abrir um carro pelo mapa, fechar a página do carro volta para o mapa, com a busca, os filtros e a posição onde estava"
       },

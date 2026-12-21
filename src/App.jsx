@@ -4413,6 +4413,53 @@ function UploadBtn({onFile,onFiles,label="Adicionar foto",accept="image/*",style
 }
 
 // ─── PhotoGallery ─────────────────────────────────────────────────────────────
+// Fotos da chave e da bateria: registro interno do veículo (não entram nas fotos da OS, linha do tempo nem portal do cliente)
+function VehicleKeyBattery({vehicle,onUpdateVehicle,compact=false}){
+  const [view,setView]=useState(null);
+  const [busy,setBusy]=useState("");
+  const camRef={key:useRef(),battery:useRef()}, galRef={key:useRef(),battery:useRef()};
+  const fieldOf={key:"keyPhotoUrl",battery:"batteryPhotoUrl"};
+  const send=async(k,file)=>{
+    if(!file) return;
+    setBusy(k);
+    try{ const url=await resizeAndUpload(file,`vehicles/${vehicle.id}/registro`,1400,0.8); await onUpdateVehicle(vehicle.id,{[fieldOf[k]]:url}); }
+    catch(err){ alert("Não foi possível enviar a foto: "+(err?.message||err)); }
+    setBusy("");
+  };
+  const camIc=<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>;
+  const galIc=<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>;
+  const btn={display:"inline-flex",alignItems:"center",justifyContent:"center",width:30,height:30,borderRadius:8,border:`1px solid ${B.gray600}`,background:"transparent",color:B.gray300,cursor:"pointer",padding:0};
+  const slot=(k,label)=>{
+    const url=vehicle[fieldOf[k]]||"", sz=compact?64:76;
+    return <div key={k} style={{flex:"1 1 150px",minWidth:0}}>
+      <div style={{fontSize:9,color:B.gray500,marginBottom:4,letterSpacing:".06em",textTransform:"uppercase"}}>{label}</div>
+      <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+        {url
+          ?<img src={url} alt={label} onClick={()=>setView({url,label})} style={{width:sz,height:sz,objectFit:"cover",borderRadius:8,border:`1px solid ${B.gray600}`,cursor:"zoom-in",flexShrink:0}}/>
+          :<div onClick={()=>!busy&&camRef[k].current?.click()} style={{width:sz,height:sz,borderRadius:8,border:`1px dashed ${B.gray600}`,display:"flex",alignItems:"center",justifyContent:"center",color:B.gray500,cursor:"pointer",flexShrink:0,fontSize:10}}>{busy===k?"Enviando…":camIc}</div>}
+        <div style={{display:"flex",flexDirection:"column",gap:6,minWidth:0,flex:1}}>
+          <div style={{display:"flex",gap:6}}>
+            <button type="button" title="Tirar foto" disabled={!!busy} onClick={()=>camRef[k].current?.click()} style={btn}>{camIc}</button>
+            <button type="button" title="Escolher da galeria" disabled={!!busy} onClick={()=>galRef[k].current?.click()} style={btn}>{galIc}</button>
+            {url&&<button type="button" title="Remover foto" disabled={!!busy} onClick={()=>{if(window.confirm(`Remover a foto da ${label.toLowerCase()}?`)) onUpdateVehicle(vehicle.id,{[fieldOf[k]]:null});}} style={btn}><IX s={13}/></button>}
+          </div>
+          {busy===k&&url&&<div style={{fontSize:10,color:B.gray500}}>Enviando…</div>}
+          {k==="battery"&&<div style={{fontSize:12}}><InlineEdit value={vehicle.batteryInfo||""} onSave={v=>onUpdateVehicle(vehicle.id,{batteryInfo:v.trim()})} placeholder="Modelo e data"/></div>}
+        </div>
+      </div>
+      <input ref={camRef[k]} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];e.target.value="";send(k,f);}}/>
+      <input ref={galRef[k]} type="file" accept="image/*" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];e.target.value="";send(k,f);}}/>
+    </div>;
+  };
+  return <>
+    <div style={{display:"flex",gap:14,flexWrap:"wrap"}}>{slot("key","Chave")}{slot("battery","Bateria")}</div>
+    {view&&createPortal(<div onClick={()=>setView(null)} style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.95)",zIndex:9800,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:10}}>
+      <ZoomImg src={view.url} alt={view.label} style={{maxWidth:"95vw",maxHeight:"min(85vh, 100%)",objectFit:"contain",borderRadius:8}}/>
+      <div style={{color:B.gray300,fontSize:12,letterSpacing:".06em",textTransform:"uppercase"}}>{view.label}{view.label==="Bateria"&&vehicle.batteryInfo?` · ${vehicle.batteryInfo}`:""}</div>
+      <button onClick={()=>setView(null)} style={{position:"fixed",top:16,right:16,background:"rgba(255,255,255,.1)",border:"none",borderRadius:99,padding:10,cursor:"pointer"}}><IX s={18} c={B.white}/></button>
+    </div>,document.body)}
+  </>;
+}
 function PhotoGallery({photos=[],onAdd,onAddMany,onRemove,onUpdate,readOnly=false,maxH=140,tasks=[]}) {
   const [lightbox,setLB]=useState(null);
   const [editIdx,setEditIdx]=useState(null);
@@ -7045,6 +7092,10 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
             {vehicle.photo&&<button onClick={()=>onUpdateVehicle(vehicle.id,{photo:null})} style={{background:"none",border:"none",cursor:"pointer",color:B.gray500,fontSize:12}}><IX s={13}/></button>}
           </div>
         </div>
+        <div style={{marginTop:10,borderTop:`1px solid ${B.gray700}`,paddingTop:10}}>
+          <div style={{fontSize:11,color:B.gray300,fontWeight:600,marginBottom:6}}>Chave e bateria <span style={{color:B.gray500,fontWeight:400}}>· registro interno</span></div>
+          <VehicleKeyBattery vehicle={vehicle} onUpdateVehicle={onUpdateVehicle} compact/>
+        </div>
   </>);
   // Página do carro: alterna entre Performance e Finishing quando o carro tem OS aberta nas duas (só gestor/administrativo)
   const otherOpen=isFD?!!(vehicle.enteredAt&&vehicle.osNumber):!!(vehicle.enteredAtFinishing&&vehicle.osNumberFinishing);
@@ -7423,6 +7474,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
             </div>
           </div>
           <PlateLookup plate={vehicle.plate} current={{brand:vehicle.brand,model:vehModelOnly(vehicle),engine:vehicle.engine,year:vehicle.year,color:vehicle.color,fuelType:vehicle.fuelType,chassis:vehicle.chassis,engineNumber:vehicle.engineNumber}} onApply={p=>onUpdateVehicle(vehicle.id,p)}/>
+          <div style={{marginTop:10,paddingTop:8,borderTop:`1px solid ${B.gray700}`}}><VehicleKeyBattery vehicle={vehicle} onUpdateVehicle={onUpdateVehicle}/></div>
         </div>}
         {vts.length>=4&&<div style={{display:"flex",alignItems:"center",gap:10,margin:"2px 0 6px"}}><div style={{position:"relative",flex:1,minWidth:0}}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={B.gray500} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{position:"absolute",left:11,top:"50%",transform:"translateY(-50%)",pointerEvents:"none"}}><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -12260,6 +12312,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
           </div>
         </div>
         <PlateLookup plate={vehicle.plate} current={{brand:vehicle.brand,model:vehModelOnly(vehicle),engine:vehicle.engine,year:vehicle.year,color:vehicle.color,fuelType:vehicle.fuelType,chassis:vehicle.chassis,engineNumber:vehicle.engineNumber}} onApply={p=>onUpdateVehicle(vehicle.id,p)}/>
+        <div style={{marginTop:10,paddingTop:8,borderTop:`1px solid ${B.gray700}`}}><VehicleKeyBattery vehicle={vehicle} onUpdateVehicle={onUpdateVehicle}/></div>
         {/* Identification photo */}
         <div style={{marginTop:10,display:"flex",alignItems:"center",gap:10}}>
           {vehicle.photo
@@ -16448,7 +16501,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.379";
+const APP_VERSION = "2026.12.21.380";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

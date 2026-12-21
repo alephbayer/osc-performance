@@ -108,6 +108,9 @@ const mapVehicleIn = (v) => ({
   engine: v.engine || '',
   chassis: v.chassis || '',
   engineNumber: v.engine_number || '',
+  keyPhotoUrl: v.key_photo_url || '',
+  batteryPhotoUrl: v.battery_photo_url || '',
+  batteryInfo: v.battery_info || '',
   fuelType: v.fuel_type || '',
   enteredAt: v.entered_at || null,
   deliveredAt: v.delivered_at || null,
@@ -169,6 +172,9 @@ const mapVehicleOut = (v) => ({
   ...(v.engine ? { engine: v.engine } : {}),
   ...(v.chassis ? { chassis: v.chassis } : {}),
   ...(v.engineNumber ? { engine_number: v.engineNumber } : {}),
+  ...(v.keyPhotoUrl ? { key_photo_url: v.keyPhotoUrl } : {}),
+  ...(v.batteryPhotoUrl ? { battery_photo_url: v.batteryPhotoUrl } : {}),
+  ...(v.batteryInfo ? { battery_info: v.batteryInfo } : {}),
   ...(v.fuelType ? { fuel_type: v.fuelType } : {}),
 });
 // Link público (?v=/?vh=): tarefas sem o custo do terceirizado (outsourced_cost) e retrato das OSs sem ele
@@ -583,6 +589,9 @@ export const db = {
     if ("engine"                 in patch) dbPatch.engine                   = patch.engine || null;
     if ("chassis"                in patch) dbPatch.chassis                  = patch.chassis || null;
     if ("engineNumber"           in patch) dbPatch.engine_number            = patch.engineNumber || null;
+    if ("keyPhotoUrl"            in patch) dbPatch.key_photo_url            = patch.keyPhotoUrl || null;
+    if ("batteryPhotoUrl"        in patch) dbPatch.battery_photo_url        = patch.batteryPhotoUrl || null;
+    if ("batteryInfo"            in patch) dbPatch.battery_info             = patch.batteryInfo || null;
     if ("fuelType"               in patch) dbPatch.fuel_type                = patch.fuelType || null;
     if ("photo"                  in patch) dbPatch.photo                    = patch.photo;
     if ("photos"                 in patch) dbPatch.photos                   = patch.photos;

@@ -159,7 +159,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] OS-193 ficou com itens do motor 6 cilindros original (rebuild, retífica, montagem no cofre, bomba elétrica de R$ 180 na linha de combustível) junto com o V8: o Aleph decidiu manter tudo (2026-12-21)
 - [x] OS-193: kit de polias Art Billits (R$ 11.529,10) lançado no V8; alternador 200A e compressor 7H15 removidos (vêm no kit); peças do cliente em tarefa interna de controle; faltantes do V8 como materiais estimados
 - [x] OS-193 revisada (2026-12-21): tarefas do motor 6 cilindros na categoria "Motor 6 cilindros" (rebuild, pintura, usinagem, retífica, montagem no cofre), cada uma com aviso de que o motor fica guardado com o cliente; descrições sem origem de preço; damper preenchido (R$ 1.890); direção hidráulica. Backup das tarefas na tabela `_bkp_os193_tasks_20261221`
-- [ ] **Aleph:** OS-193: decidir se cobra a mão de obra de "Montagem do motor e câmbio no cofre" (R$ 1.260), que era do 6 cilindros (a linha de combustível serve ao V8 e ficou em Alimentação); e se "Adaptação do alternador novo" (R$ 630) e o "suporte do compressor 7H15" do ar ainda valem com o kit de polias do V8
+- [x] OS-193: montagem no cofre (6 cilindros) com mão de obra zerada e peças mantidas; bomba de R$ 180 e filtro de R$ 50 tirados da linha de combustível (repetiam a bomba elétrica)
+- [ ] **Aleph:** OS-193: ver se "Adaptação do alternador novo" (R$ 630) e o "suporte do compressor 7H15" do ar ainda valem com o kit de polias do V8
 - [ ] **Aleph:** OS-193: pôr o telefone do cliente, marcar o que já foi feito e atribuir mecânico
 - Objetivo do Aleph: histórico dos carros centralizado no sistema (mais importante que a precisão dos pagamentos antigos)
 

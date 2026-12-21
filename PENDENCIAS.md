@@ -158,7 +158,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] OS-193: 3 tarefas novas estimadas a partir de outros carros (C10 com V8 383, Charger R/T prata, Cobra): adaptação do V8 e câmbio (R$ 12.000 + cardan), bomba de combustível elétrica (6 h + materiais do Charger/Cobra, markup padrão) e linha de freio nova (10 h + tubos e conexões). Materiais marcados como estimados
 - [x] OS-193 ficou com itens do motor 6 cilindros original (rebuild, retífica, montagem no cofre, bomba elétrica de R$ 180 na linha de combustível) junto com o V8: o Aleph decidiu manter tudo (2026-12-21)
 - [x] OS-193: kit de polias Art Billits (R$ 11.529,10) lançado no V8; alternador 200A e compressor 7H15 removidos (vêm no kit); peças do cliente em tarefa interna de controle; faltantes do V8 como materiais estimados
-- [ ] **Aleph:** OS-193: confirmar se o damper original 2 canais (rebuild) serve no kit de polias; o kit não traz damper e pede bomba d'água longa (as duas bombas lançadas foram mantidas)
+- [ ] **Aleph:** OS-193: damper V8 do Mercado Livre lançado no V8 com custo 0 (ML bloqueou a leitura do preço): preencher o valor. Direção passa a ser hidráulica (bomba e reservatório vêm no kit de polias); coluna elétrica Toyota removida
 - [ ] **Aleph:** OS-193: pôr o telefone do cliente, marcar o que já foi feito e atribuir mecânico
 - Objetivo do Aleph: histórico dos carros centralizado no sistema (mais importante que a precisão dos pagamentos antigos)
 

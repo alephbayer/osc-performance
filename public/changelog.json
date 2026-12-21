@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Mapa da oficina: tocar nos mecânicos do card abre \"Quem está neste carro\" para colocar, trocar ou tirar quem está trabalhando, sem ir até a pessoa"
+      },
+      {
+        "type": "feat",
         "text": "Mapa da oficina redesenhado: botão Voltar, totais por etapa (tocar filtra), Tudo/Performance/Finishing, equipe agora, cards com foto, dias de OS, próxima tarefa, peças aguardando e modo lista compacta"
       },
       {

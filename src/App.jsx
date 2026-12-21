@@ -15783,7 +15783,8 @@ const mapInitials=n=>{ const w=String(n||"").trim().split(/\s+/).filter(Boolean)
 function MapAvatar({name,size=22,ring=null,style}){
   return <span title={name} style={{width:size,height:size,borderRadius:99,background:B.gray700,color:B.gray200,fontSize:size*.4,fontWeight:600,letterSpacing:".02em",display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,border:`1.5px solid ${ring||B.gray800}`,boxSizing:"border-box",...style}}>{mapInitials(name)}</span>;
 }
-function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenCar,canOpen}){
+function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenCar,canOpen,canAssign=()=>false,onAssign=null}){
+  const [assign,setAssign]=useState(null); // {vid,fd}
   const [q,setQ]=useState("");
   const [div,setDiv]=useState("all");
   const [stF,setStF]=useState(null);
@@ -15791,9 +15792,10 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
   const [dense,setDense0]=useState(()=>{ try{ return localStorage.getItem("osc_map_dense")==="1"; }catch{ return false; } });
   const setDense=b=>{ setDense0(b); try{ localStorage.setItem("osc_map_dense",b?"1":"0"); }catch{} };
   const [w,setW]=useState(()=>window.innerWidth);
-  useEffect(()=>{ const k=e=>{ if(e.key==="Escape") onClose(); }; const r=()=>setW(window.innerWidth);
+  useEffect(()=>{ const k=e=>{ if(e.key==="Escape"){ if(assignRef.current) setAssign(null); else onClose(); } }; const r=()=>setW(window.innerWidth);
     window.addEventListener("keydown",k); window.addEventListener("resize",r); const ov=document.body.style.overflow; document.body.style.overflow="hidden";
     return()=>{ window.removeEventListener("keydown",k); window.removeEventListener("resize",r); document.body.style.overflow=ov; }; },[]);
+  const assignRef=useRef(null); assignRef.current=assign;
   const wide=w>=1000;
   const ell={overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"};
   const cap={fontSize:9.5,fontWeight:600,letterSpacing:".14em",textTransform:"uppercase"};
@@ -15841,11 +15843,14 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
       :r.col==="paused"?{i:"pause",c:B.amber,t:r.pausedDays!=null?(r.pausedDays===0?"Pausado hoje":`Pausado há ${dTxt(r.pausedDays)}`):"Pausado"}
       :r.col==="ready"?{i:"done",c:B.green,t:r.conf.total?`Conferência ${r.conf.n} de ${r.conf.total}`:"Pronto"}
       :r.next?{i:"chevR",c:B.gray500,t:r.next.label||"Próxima tarefa"}:vt.length?{i:"done",c:B.gray500,t:"Tarefas concluídas"}:{i:"list",c:B.gray500,t:"Sem tarefas lançadas"}; };
-  const avatars=(r,size)=><div style={{display:"flex",flexShrink:0,alignItems:"center",isolation:"isolate"}}>
+  const avatars=(r,size)=>{ const can=!!onAssign&&canAssign(r.d.fd);
+    return <div onClick={can?e=>{e.stopPropagation();setAssign({vid:r.v.id,fd:r.d.fd,here0:r.workers.map(x=>x.id),linked0:r.mechs.map(x=>x.id)});}:undefined} title={can?"Quem está neste carro":undefined}
+      style={{display:"flex",flexShrink:0,alignItems:"center",isolation:"isolate",cursor:can?"pointer":"inherit",padding:can?"3px 4px 3px 0":0,margin:can?"-3px -4px -3px 0":0}}>
     {r.mechs.length?r.mechs.slice(0,3).map((e,i)=><MapAvatar key={e.id} name={e.name} size={size} ring={r.workers.some(x=>x.id===e.id)?B.orange:null} style={{marginLeft:i?-3:0,zIndex:3-i}}/>)
-      :<span style={{fontSize:10,color:B.gray500}}>sem mecânico</span>}
+      :!can&&<span style={{fontSize:10,color:B.gray500}}>sem mecânico</span>}
     {r.mechs.length>3&&<span style={{fontSize:9.5,color:B.gray400,marginLeft:4}}>+{r.mechs.length-3}</span>}
-  </div>;
+    {can&&<span style={{width:size,height:size,borderRadius:99,border:`1.2px dashed ${B.gray500}`,color:B.gray400,display:"inline-flex",alignItems:"center",justifyContent:"center",marginLeft:r.mechs.length?4:0,boxSizing:"border-box",flexShrink:0}}><svg width={size*.5} height={size*.5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg></span>}
+  </div>; };
   const progress=(r,cc,minW)=>{ const {vt,dn}=r, pct=vt.length?Math.round(dn/vt.length*100):0; if(!vt.length) return null;
     return <><div style={{flex:1,minWidth:minW,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${pct}%`,height:"100%",borderRadius:99,background:pct===100?B.green:cc}}/></div>
       <span style={{fontSize:10,color:B.gray400,whiteSpace:"nowrap"}}>{dn}/{vt.length}</span></>; };
@@ -15949,7 +15954,62 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
   const team=shownDivs.flatMap(d=>d.team.map(t=>({...t,d}))).sort((a,b)=>(!!b.v-!!a.v)||(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
   const busy=team.filter(t=>t.v).length;
   const segBtn=(k,l,n)=>{ const on=div===k; return <button key={k} onClick={()=>setDiv(k)} style={{flex:1,padding:"8px 6px",borderRadius:9,border:"none",background:on?B.gray800:"transparent",boxShadow:on?"0 1px 3px rgba(0,0,0,.12)":"none",color:on?B.white:B.gray400,fontSize:12,fontWeight:on?600:400,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:6,whiteSpace:"nowrap"}}>{l}<span style={{fontSize:10.5,color:on?B.gray400:B.gray500}}>{n}</span></button>; };
-  return createPortal(<div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
+  const sheet=(()=>{ if(!assign||!onAssign) return null;
+    const d=data.find(x=>x.fd===assign.fd), r=d&&d.all.find(x=>x.v.id===assign.vid); if(!r) return null;
+    const v=r.v, st=assign.fd?(v.statusFinishing||"active"):(v.status||"active"), blocked=st==="ready"||st==="delivered";
+    const linked=new Set(r.mechs.map(e=>e.id));
+    const people=employees.filter(e=>e.active!==false&&(assign.fd?e.division==="finishing":e.division!=="finishing")).map(e=>{
+      const cur=e.working_vehicle_id&&!workStale(e,vehicles)?vehicles.find(x=>x.id===e.working_vehicle_id)||null:null;
+      return {e,cur,here:cur?.id===v.id,linked:linked.has(e.id)};
+    });
+    // Ordem fixa enquanto a folha está aberta (quem estava no carro, vinculados, livres, nome)
+    const h0=new Set(assign.here0||[]), l0=new Set(assign.linked0||[]);
+    people.sort((a,b)=>(h0.has(b.e.id)-h0.has(a.e.id))||(l0.has(b.e.id)-l0.has(a.e.id))||(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
+    const here=people.filter(p=>p.here);
+    const toggle=p=>{ if(p.here) onAssign.set(p.e.id,null,v,assign.fd,false); else if(!blocked) onAssign.set(p.e.id,v.id,v,assign.fd,!p.linked); };
+    return createPortal(<div onClick={()=>setAssign(null)} style={{position:"fixed",inset:0,zIndex:9600,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.6)",display:"flex",alignItems:wide?"center":"flex-end",justifyContent:"center",fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:18,width:"100%",maxWidth:440,maxHeight:"100%",display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 24px 60px rgba(0,0,0,.35)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:11,padding:"14px 16px",borderBottom:`1px solid ${B.gray700}`}}>
+          <div style={{width:52,height:38,borderRadius:7,overflow:"hidden",flexShrink:0,background:`linear-gradient(135deg,${d.c}26,${d.c}08)`,display:"flex",alignItems:"center",justifyContent:"center"}}>
+            {v.photo?<img src={v.photo} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<Ic n="car" s={18} c={d.c} style={{opacity:.5}}/>}
+          </div>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{...cap,color:B.gray400}}>Quem está neste carro</div>
+            <div style={{display:"flex",alignItems:"center",gap:6,marginTop:3,minWidth:0}}>
+              {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={8.5}/>}
+              <span style={{fontSize:13,minWidth:0,...ell}}><VehName v={v}/></span>
+            </div>
+          </div>
+          <button onClick={()=>setAssign(null)} aria-label="Fechar" style={{width:32,height:32,borderRadius:9,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray400,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="x" s={14}/></button>
+        </div>
+        {(blocked||st==="paused")&&<div style={{margin:"12px 16px 0",padding:"9px 11px",borderRadius:10,fontSize:11,lineHeight:1.45,background:blocked?`${B.green}14`:`${B.amber}14`,color:blocked?B.green:B.amber,display:"flex",gap:7,alignItems:"flex-start"}}>
+          <Ic n={blocked?"done":"pause"} s={12} style={{marginTop:1}}/><span>{blocked?"Carro pronto: não pode ficar em trabalho.":"Carro pausado: colocar alguém retoma o carro."}</span>
+        </div>}
+        <div style={{overflowY:"auto",padding:"6px 8px 8px"}}>
+          {people.map(p=>{ const dis=!p.here&&blocked;
+            return <div key={p.e.id} onClick={dis?undefined:()=>toggle(p)} style={{display:"flex",alignItems:"center",gap:11,padding:"10px 8px",borderRadius:11,cursor:dis?"default":"pointer",opacity:dis?.45:1,background:p.here?`${B.orange}12`:"transparent"}}>
+              <MapAvatar name={p.e.name} size={32} ring={p.here?B.orange:null}/>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:13.5,color:B.white,...ell}}>{p.e.name}</div>
+                <div style={{fontSize:10.5,color:p.here?B.orange:B.gray500,marginTop:2,...ell}}>
+                  {p.here?"Neste carro":p.cur?<>Em {vehModelOnly(p.cur)||vehTitle(p.cur)||p.cur.plate}</>:"Livre"}
+                  {!p.linked&&!p.here&&<span style={{color:B.gray600}}> · sem vínculo</span>}
+                </div>
+              </div>
+              <span style={{width:22,height:22,borderRadius:99,flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",border:`1.5px solid ${p.here?B.orange:B.gray600}`,background:p.here?B.orange:"transparent"}}>
+                {p.here&&<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>}
+              </span>
+            </div>; })}
+          {!people.length&&<div style={{fontSize:12,color:B.gray500,textAlign:"center",padding:"20px 0"}}>Nenhum mecânico nesta divisão</div>}
+        </div>
+        <div style={{display:"flex",gap:8,padding:"12px 16px calc(12px + env(safe-area-inset-bottom))",borderTop:`1px solid ${B.gray700}`}}>
+          <button disabled={!here.length} onClick={()=>here.forEach(p=>onAssign.set(p.e.id,null,v,assign.fd,false))} style={{flex:1,padding:"11px 0",borderRadius:11,background:"transparent",border:`1px solid ${B.gray600}`,color:here.length?B.gray300:B.gray600,fontSize:13,cursor:here.length?"pointer":"default",fontFamily:"inherit"}}>Tirar todos</button>
+          <button onClick={()=>setAssign(null)} style={{flex:1,padding:"11px 0",borderRadius:11,background:B.orange,border:"none",color:"#fff",fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Pronto</button>
+        </div>
+      </div>
+    </div>,document.body);
+  })();
+  return createPortal(<><div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
     <div style={{position:"sticky",top:0,zIndex:10,background:`${B.black}e8`,backdropFilter:"blur(14px)",WebkitBackdropFilter:"blur(14px)",borderBottom:`1px solid ${B.gray700}`,padding:"calc(env(safe-area-inset-top) + 10px) 14px 10px"}}>
       <div style={{maxWidth:1400,margin:"0 auto",display:"flex",alignItems:"center",gap:10}}>
         <button onClick={onClose} style={{width:82,display:"inline-flex",alignItems:"center",gap:4,background:"none",border:"none",color:B.orange,fontSize:14,cursor:"pointer",fontFamily:"inherit",padding:"6px 6px 6px 0"}}><Ic n="chevL" s={18}/>Voltar</button>
@@ -16003,7 +16063,7 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
       </div>}
       {shownDivs.map(divBlock)}
     </div>
-  </div>,document.body);
+  </div>{sheet}</>,document.body);
 }
 function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,renderCard,onToggleTask,onSetStatus,onOpenCar,onGo}){
   const workCtx=React.useContext(WorkCtx);
@@ -16318,7 +16378,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.376";
+const APP_VERSION = "2026.12.21.377";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -23517,6 +23577,14 @@ function MainApp() {
 
       {showMap&&<WorkshopMap vehicles={vehicles} tasks={tasks} employees={employees} purchaseOrders={purchaseOrders} onClose={()=>setShowMap(false)}
         canOpen={fd=>adminRole==="owner"||adminRole==="admin"||(adminRole==="supervisor"&&!fd)||(adminRole==="painter"&&fd)}
+        canAssign={fd=>adminRole==="owner"||adminRole==="admin"||(adminRole==="supervisor"&&!fd)||(adminRole==="painter"&&fd)}
+        onAssign={{set:async(empId,vid,v,fd,link)=>{
+          // Mesmo caminho do botão "Trabalhar neste": carro pausado sai da pausa antes; mecânico novo é vinculado ao carro
+          if(vid){ const st=fd?(v.statusFinishing||"active"):v.status;
+            if(st==="paused") await (fd?setVehicleStatusFinishing:setVehicleStatus)(v.id,"active");
+            if(link) await addVehicleMechanic(v.id,empId); }
+          await workCtx.set(empId,vid);
+        }}}
         onOpenCar={(v,fd)=>{ setShowMap(false);
           // Gestor/admin: página do carro (?carro=). Chefes: card na aba deles, rolando até ele (como no "Em trabalho" do Início)
           if(adminRole==="owner"||adminRole==="admin"){ try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} goSection("oficina",fd?"finishing":"clients"); return; }

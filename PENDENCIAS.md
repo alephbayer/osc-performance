@@ -293,6 +293,11 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] Conferir no app ao vivo a conversão de orçamento aprovado (com veículo novo) em veículo: os campos extras devem ir para o cadastro
 - Parceiros (`partner_jobs`) guardam placa/modelo/cor do serviço do parceiro, não é cadastro de veículo: não mexido
 
+## Fotos da chave e da bateria (2026-12-21)
+- [x] Componente `VehicleKeyBattery` (v2026.12.21.380, migration 088: `vehicles.key_photo_url`, `battery_photo_url`, `battery_info`): fotos por câmera ou galeria, miniatura que abre em tela cheia, trocar e remover, texto livre para o modelo e a data da bateria. Fica em Fotos do card/página do carro (toda a equipe, inclusive mecânico e chefes, decisão do Aleph) e em Dados do veículo (card do gestor e página do veículo). Não entra nas fotos da OS, na linha do tempo nem no portal ou no link do cliente
+- [ ] **Aleph:** testar no app ao vivo, principalmente pelo portal do mecânico e pelo celular (câmera)
+- Limite conhecido: como chassi e motor nº, as URLs ficam em `vehicles`, que a chave pública consegue ler; a interface do cliente não as mostra
+
 ## Orçamentos (Agendamentos > Orçamentos, sessão dedicada, 2026-11-30)
 - Mapa: `QuotesTab` (criação/edição/lista), `PublicQuoteView`/`PublicQuoteRoot` (link `?q=`), aba Orçamentos do `ClientPortal`, conversão em `onConvertQuoteToAppointment` (só vira agendamento). Valor: `quoteItemTotal`/`quoteTotal` (M.O. + peças com markup). Orçamento não tem PDF
 - [x] v2026.11.30.294: observações internas não aparecem mais no `?q=` nem no portal e não vão para o agendamento na conversão (o portal mostra as observações do agendamento); valor de cada item no `?q=` e no portal inclui as peças com markup (antes o `?q=` mostrava só M.O. e o portal somava sem markup); escolha Performance/Finishing (antes só Performance; `updateQuote` grava `division`); veículo novo para cliente já cadastrado; excluir pede confirmação; conversão relê o orçamento do banco, reaproveita cliente criado pela aprovação no `?q=` ou com o mesmo celular, e não converte duas vezes

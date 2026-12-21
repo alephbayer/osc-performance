@@ -161,7 +161,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] OS-193 revisada (2026-12-21): tarefas do motor 6 cilindros na categoria "Motor 6 cilindros" (rebuild, pintura, usinagem, retífica, montagem no cofre), cada uma com aviso de que o motor fica guardado com o cliente; descrições sem origem de preço; damper preenchido (R$ 1.890); direção hidráulica. Backup das tarefas na tabela `_bkp_os193_tasks_20261221`
 - [x] OS-193: montagem no cofre (6 cilindros) com mão de obra zerada e peças mantidas; bomba de R$ 180 e filtro de R$ 50 tirados da linha de combustível (repetiam a bomba elétrica)
 - [x] OS-193: "Adaptação do alternador novo" zerada (alternador e suporte vêm no kit de polias)
-- [ ] **Aleph:** OS-193: ver se o "suporte do compressor 7H15" citado no ar ainda vale com o kit de polias do V8
+- [x] OS-193: ar-condicionado sem a frase do suporte do compressor 7H15 (compressor e suporte vêm no kit de polias)
 - [ ] **Aleph:** OS-193: pôr o telefone do cliente, marcar o que já foi feito e atribuir mecânico
 - Objetivo do Aleph: histórico dos carros centralizado no sistema (mais importante que a precisão dos pagamentos antigos)
 

@@ -165,6 +165,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] OS-193: montagem no cofre (6 cilindros) com mão de obra zerada e peças mantidas; bomba de R$ 180 e filtro de R$ 50 tirados da linha de combustível (repetiam a bomba elétrica)
 - [x] OS-193: "Adaptação do alternador novo" zerada (alternador e suporte vêm no kit de polias)
 - [x] OS-193: ar-condicionado sem a frase do suporte do compressor 7H15 (compressor e suporte vêm no kit de polias)
+- [x] OS-193: última revisão (2026-12-21): coletor 6x2 movido para o grupo Motor 6 cilindros; alternador zerado virou tarefa interna; tarefa nova de direção hidráulica (R$ 3.950 de serviço, caixa C10 R$ 3.200 informada pelo Aleph, linhas e fluido estimados). Freio de mão: só conferência dos cabos, sem material
 - [ ] **Aleph:** OS-193: pôr o telefone do cliente, marcar o que já foi feito e atribuir mecânico
 - Objetivo do Aleph: histórico dos carros centralizado no sistema (mais importante que a precisão dos pagamentos antigos)
 

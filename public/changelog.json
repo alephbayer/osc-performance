@@ -3,6 +3,10 @@
     "date": "2026-12-21",
     "changes": [
       {
+        "type": "fix",
+        "text": "Mapa da oficina usa a mesma fonte do resto do app"
+      },
+      {
         "type": "feat",
         "text": "Mapa da oficina: botão no Início abre todos os carros com OS aberta na Performance e na Finishing, em colunas (em trabalho, em serviço, pausados, prontos), sem valores"
       },

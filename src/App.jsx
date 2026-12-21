@@ -15835,7 +15835,7 @@ function WorkshopMap({vehicles,tasks,employees,onClose,onOpenCar,canOpen}){
       </div>}
     </div>;
   };
-  return createPortal(<div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,overflowY:"auto",padding:"calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 24px)",boxSizing:"border-box"}}>
+  return createPortal(<div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",padding:"calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 24px)",boxSizing:"border-box"}}>
     <div style={{maxWidth:1280,margin:"0 auto"}}>
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
         <div style={{flex:1,minWidth:0}}>
@@ -16183,7 +16183,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.374";
+const APP_VERSION = "2026.12.21.375";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

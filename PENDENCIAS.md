@@ -35,8 +35,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] Conferir no app ao vivo: os 4 perfis e o toque que abre o carro (não testados)
 - [x] Mão dupla (v2026.12.21.378): tocar no mecânico em "Equipe agora" abre "Carro de <nome>" com os carros da divisão (vinculados primeiro, busca, quem já está em cada um, pausado retoma, pronto bloqueado, botão "Sem carro"); mesmas regras e funções da folha do carro. Quem não pode trocar continua abrindo o carro. Testado em página local com troca simulada
 - [x] Voltar da página do carro aberta pelo mapa reabre o mapa com busca, filtros, seções e rolagem (v2026.12.21.379; `mapReturnArm`/`mapReturnFire`, só gestor/administrativo, que abrem a página). Só build verificado
-- [ ] Conferir no app: abrir carro pelo mapa (Performance e Finishing), Voltar na página volta ao mapa; abrir a página do carro por outro caminho não deve abrir o mapa
-- [ ] Troca rápida: conferir no app ao vivo que grava (Supabase), aparece no portal do mecânico e que o chefe só troca na própria divisão
+- [x] Aleph testou no app (2026-12-21): abrir carro pelo mapa e Voltar retorna ao mapa; troca rápida funcionando
+- [ ] Ainda conferir: chefe só troca na própria divisão; troca aparece no portal do mecânico
 
 ## Página do carro (`VehicleStagesPage`)
 - [x] Pacote 1 a 5 (v2026.12.02.338): situação no topo (status, em trabalho, conferência, mecânicos, cliente, dias de OS aberta); barra fixa embaixo com Pronto/Reabrir, Entregar (gestor), Conferir, Fotos (folha com a galeria), Pausar/Retomar, Conta e PDF (gestor/administrativo); círculo para concluir/reabrir a tarefa com confirmação (terceirizada não, para o gestor); botão "Abrir página do carro" também para os chefes (sem valores); modos Tarefas, Categorias e Linha do tempo ("Blocos" saiu, "OS completa" virou link). Modais do card (conferência, entrega) passam por cima da página. Conferido no preview local (celular): gestor e chefe de oficina, abrir fotos e conferência. **Não conferido:** clicar ações que gravam (Pronto, Pausar, Entregar, concluir tarefa), Finishing, chefe de pintura, Conta e PDF pela barra

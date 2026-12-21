@@ -3,6 +3,10 @@
     "date": "2026-12-21",
     "changes": [
       {
+        "type": "feat",
+        "text": "Mapa da oficina: botão no Início abre todos os carros com OS aberta na Performance e na Finishing, em colunas (em trabalho, em serviço, pausados, prontos), sem valores"
+      },
+      {
         "type": "fix",
         "text": "PDF: título e descrição do serviço usam a largura toda (não ficam mais espremidos quando há peças) e sem espaço sobrando depois de textos em várias linhas"
       },

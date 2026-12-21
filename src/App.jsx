@@ -2459,8 +2459,8 @@ async function renderElegantQuote(o) {
       const mats=(t.materials||[]).filter(m=>m.name);
       doc.setFont("helvetica","bold"); doc.setFontSize(9.5);
       const label=(t.outsourced?"[Terceirizado] ":"")+t.label+(o.statement&&!o.closed?(t.done?"  (concluído)":"  (em andamento)"):"");
-      const nl=doc.splitTextToSize(label,mats.length?cQ-mx-30:cT-mx-36);
-      let dl=[]; if(t.description){doc.setFont("helvetica","italic");doc.setFontSize(8);dl=doc.splitTextToSize(t.description,cQ-mx-30);}
+      const nl=doc.splitTextToSize(label,cT-mx-36);
+      let dl=[]; if(t.description){doc.setFont("helvetica","italic");doc.setFontSize(8);dl=doc.splitTextToSize(t.description,cT-mx-36);}
       const matLines=mats.map(m=>{
         const qty=Number(m.qty||1), fr=Number(m.freight||0);
         const nm=`${m.name}${m.brand?` · ${m.brand}`:""}${m.imported?" (importado)":""}${m.fromStock?" (estoque)":""}${m.estimated?" [est.]":""}`;
@@ -2473,10 +2473,10 @@ async function renderElegantQuote(o) {
       need(Math.min(h,60));
       y+=5.5;
       doc.setFont("helvetica","bold"); doc.setFontSize(9.5); doc.setTextColor(...(t.outsourced?accentText:ink));
-      doc.text(nl,mx+4,y);
+      doc.text(nl,mx+4,y,{lineHeightFactor:4.1/(9.5*0.3528)});
       if(c.total>0.004&&!oneLine) serif(R(c.total),cT,y+0.4,11.5,{align:"right"});
-      y+=(nl.length-1)*4.5;
-      if(dl.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); y+=4; doc.text(dl,mx+4,y); y+=(dl.length-1)*4; }
+      y+=(nl.length-1)*4.1;
+      if(dl.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); y+=4; doc.text(dl,mx+4,y,{lineHeightFactor:3.6/(8*0.3528)}); y+=(dl.length-1)*3.6; }
       if(hasLabor){
         need(6); y+=4.6; const isQty=t.rateType==="qty";
         txt("Mão de obra",mx+8,y,{s:8.5}); txt(isQty?`${nf(t.hours).replace(",00","")}x`:`${nf(t.hours)} h`,cQ,y,{s:8.5,al:"right"}); txt(R(rate),cU,y,{s:8.5,al:"right"}); txt(R(c.laborGross),cT,y,{s:8.5,al:"right"});
@@ -2487,9 +2487,9 @@ async function renderElegantQuote(o) {
         need(lines.length*4.6+(fr>0?4.6:0)+1.5);
         y+=4.6;
         const unit=m.fromStock?Number(m.cost||0):Number(m.cost||0)*(1+(m.markup!=null?Number(m.markup):(m.quoteOnly?0:50))/100);
-        txt(lines,mx+8,y,{s:8.5});
+        doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(...body); doc.text(lines,mx+8,y,{lineHeightFactor:3.9/(8.5*0.3528)});
         txt(String(qty),cQ,y,{s:8.5,al:"right"}); txt(R(unit),cU,y,{s:8.5,al:"right"}); txt(R(m.noCharge?0:unit*qty),cT,y,{s:8.5,al:"right"});
-        y+=(lines.length-1)*4.6;
+        y+=(lines.length-1)*3.9;
         if(fr>0){ y+=4.6; txt("Frete da peça",mx+8,y,{s:8.5}); txt(R(fr),cT,y,{s:8.5,al:"right"}); }
       });
       y+=3.2; hair(y);
@@ -16083,7 +16083,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.372";
+const APP_VERSION = "2026.12.21.373";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

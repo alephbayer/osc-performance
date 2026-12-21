@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "PDF: título e descrição do serviço usam a largura toda (não ficam mais espremidos quando há peças) e sem espaço sobrando depois de textos em várias linhas"
+      },
+      {
+        "type": "fix",
         "text": "PDF: descrição longa de pagamento recebido quebra em linhas e não passa mais por cima do valor"
       },
       {

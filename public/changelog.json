@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "fix",
+        "text": "PDF: descrição longa de pagamento recebido quebra em linhas e não passa mais por cima do valor"
+      },
+      {
+        "type": "fix",
         "text": "PDF: lista de materiais longa continua na página seguinte, sem passar por cima do rodapé"
       }
     ]

@@ -2589,7 +2589,7 @@ async function renderElegantQuote(o) {
   if(paid.some(p=>Number(p.amount)>0)){
     const totalPaid=paid.reduce((s,p)=>s+Number(p.amount),0), balance=grandTotal-totalPaid;
     need(40); y+=6; cap("Pagamentos recebidos",mx,y,6.5,gray); y+=3; hair(y); y+=5.5;
-    paid.forEach(p=>{ need(7); const d=p.paidAt?payDate(p.paidAt).toLocaleDateString("pt-BR"):""; txt(d,mx+4,y,{s:9}); const neg=Number(p.amount)<0; txt(neg?"Excedente convertido em crédito do cliente":[payMethodLabel(p.method),p.note].filter(Boolean).join(" · "),mx+34,y,{s:9,c:neg?gray:undefined}); txt(neg?`- ${R(-Number(p.amount))}`:R(p.amount),cT,y,{s:9,c:neg?gray:green,al:"right"}); y+=6; });
+    paid.forEach(p=>{ need(7); const d=p.paidAt?payDate(p.paidAt).toLocaleDateString("pt-BR"):""; txt(d,mx+4,y,{s:9}); const neg=Number(p.amount)<0; const desc=neg?"Excedente convertido em crédito do cliente":[payMethodLabel(p.method),p.note].filter(Boolean).join(" · "); doc.setFont("helvetica","normal"); doc.setFontSize(9); const dls=doc.splitTextToSize(desc,cT-mx-34-32); need(dls.length*4.4+3); dls.forEach((l,li)=>txt(l,mx+34,y+li*4.4,{s:9,c:neg?gray:undefined})); txt(neg?`- ${R(-Number(p.amount))}`:R(p.amount),cT,y,{s:9,c:neg?gray:green,al:"right"}); y+=6+(dls.length-1)*4.4; });
     y+=1; hair(y); y+=7; need(24);
     txt("Total pago",bx,y,{s:9}); txt(R(totalPaid),cT,y,{s:9,al:"right"}); y+=7;
     if(balance>0.005){ cap("Saldo em aberto",bx,y,7,accentText); serif(R(balance),cT,y+0.5,15,{align:"right"}); }
@@ -16083,7 +16083,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.371";
+const APP_VERSION = "2026.12.21.372";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

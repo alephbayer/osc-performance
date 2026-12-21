@@ -3,6 +3,10 @@
     "date": "2026-12-21",
     "changes": [
       {
+        "type": "feat",
+        "text": "Mapa da oficina redesenhado: botão Voltar, totais por etapa (tocar filtra), Tudo/Performance/Finishing, equipe agora, cards com foto, dias de OS, próxima tarefa, peças aguardando e modo lista compacta"
+      },
+      {
         "type": "fix",
         "text": "Mapa da oficina usa a mesma fonte do resto do app"
       },

@@ -14208,6 +14208,9 @@ function SettingsPanel({defaultRate,onSaveRate,company,onSaveCompany,onClose}) {
 // Ícones de traço do app inteiro (substituem emojis). Use <Ic n="..."/> no meio do texto: herda tamanho e cor.
 const PV_IC={
   check:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l3 3 5-6"/>',
+  chevL:'<path d="M15 18l-6-6 6-6"/>',
+  chevR:'<path d="M9 18l6-6-6-6"/>',
+  grid:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
   board:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
   box:'<rect x="3" y="3" width="18" height="18" rx="4"/>',
   done:'<path d="M20 6L9 17l-5-5"/>',
@@ -15772,23 +15775,42 @@ function MechanicPortal({employee,vehicles,tasks,employees,clients,stock,onAddTa
 const CHIEF_EMP_KEY="osc_chief_emp";
 let _chiefPres={at:0,data:null}; // presença do mês em memória por 2 min (o Início remonta a cada atualização)
 // Mapa da oficina: todos os carros com OS aberta, por divisão e por etapa (em trabalho, em serviço, pausados, prontos).
-// Sem valores para ninguém (é visão de oficina). Carro nas duas divisões aparece nas duas faixas, com selo "P+F".
-function WorkshopMap({vehicles,tasks,employees,onClose,onOpenCar,canOpen}){
+// Sem valores para ninguém (é visão de oficina). Carro nas duas divisões aparece nas duas, com selo "P+F".
+// Celular: seções por etapa com cards em 2 colunas. Tela larga: colunas lado a lado.
+const MAP_COLS=[{k:"work",l:"Em trabalho",icon:"wrench"},{k:"service",l:"Em serviço",icon:"list"},{k:"paused",l:"Pausados",icon:"pause"},{k:"ready",l:"Prontos",icon:"done"}];
+const mapColColor=k=>k==="work"?B.orange:k==="service"?B.blue:k==="paused"?B.amber:B.green;
+const mapInitials=n=>{ const w=String(n||"").trim().split(/\s+/).filter(Boolean); return ((w[0]||"")[0]||"").toUpperCase()+((w[1]||"")[0]||"").toUpperCase(); };
+function MapAvatar({name,size=22,ring=null,style}){
+  return <span title={name} style={{width:size,height:size,borderRadius:99,background:B.gray700,color:B.gray200,fontSize:size*.4,fontWeight:600,letterSpacing:".02em",display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,border:`1.5px solid ${ring||B.gray800}`,boxSizing:"border-box",...style}}>{mapInitials(name)}</span>;
+}
+function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenCar,canOpen}){
   const [q,setQ]=useState("");
-  useEffect(()=>{ const k=e=>{ if(e.key==="Escape") onClose(); }; window.addEventListener("keydown",k); const ov=document.body.style.overflow; document.body.style.overflow="hidden";
-    return()=>{ window.removeEventListener("keydown",k); document.body.style.overflow=ov; }; },[]);
+  const [div,setDiv]=useState("all");
+  const [stF,setStF]=useState(null);
+  const [fold,setFold]=useState({});
+  const [dense,setDense0]=useState(()=>{ try{ return localStorage.getItem("osc_map_dense")==="1"; }catch{ return false; } });
+  const setDense=b=>{ setDense0(b); try{ localStorage.setItem("osc_map_dense",b?"1":"0"); }catch{} };
+  const [w,setW]=useState(()=>window.innerWidth);
+  useEffect(()=>{ const k=e=>{ if(e.key==="Escape") onClose(); }; const r=()=>setW(window.innerWidth);
+    window.addEventListener("keydown",k); window.addEventListener("resize",r); const ov=document.body.style.overflow; document.body.style.overflow="hidden";
+    return()=>{ window.removeEventListener("keydown",k); window.removeEventListener("resize",r); document.body.style.overflow=ov; }; },[]);
+  const wide=w>=1000;
   const ell={overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"};
+  const cap={fontSize:9.5,fontWeight:600,letterSpacing:".14em",textTransform:"uppercase"};
   const first=n=>(n||"").split(" ")[0];
   const perfOpen=v=>!!v.enteredAt&&v.status!=="delivered";
   const finOpen=v=>!!v.enteredAtFinishing&&v.status!=="delivered"&&v.statusFinishing!=="delivered";
   const qn=q.trim().toLowerCase();
-  const match=v=>!qn||[v.plate,v.brand,v.model,v.color].some(x=>String(x||"").toLowerCase().includes(qn));
+  const match=v=>!qn||[v.plate,v.brand,v.model,v.color,v.year].some(x=>String(x||"").toLowerCase().includes(qn));
   const days=iso=>iso?Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/86400000)):null;
-  const COLS=[{k:"work",l:"Em trabalho",c:B.orange},{k:"service",l:"Em serviço",c:B.blue},{k:"paused",l:"Pausados",c:B.amber},{k:"ready",l:"Prontos",c:B.green}];
-  const divs=[{fd:false,name:"OSC Performance",c:B.orange,open:perfOpen},{fd:true,name:"OSC Finishing Division",c:FD.primary,open:finOpen}].map(d=>{
+  const dTxt=n=>n==null?"":n===0?"hoje":`${n} dia${n!==1?"s":""}`;
+  const hm=iso=>{ if(!iso) return ""; const d=new Date(iso); return d.toDateString()===new Date().toDateString()?`desde ${d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`:`desde ${d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}`; };
+  const waitingParts=v=>(purchaseOrders||[]).filter(o=>o.vehicleId===v.id&&o.status!=="received").length;
+  const DIVS=[{k:"perf",fd:false,name:"OSC Performance",short:"Performance",c:B.orange,open:perfOpen},{k:"fin",fd:true,name:"OSC Finishing Division",short:"Finishing",c:FD.primary,open:finOpen}];
+  const data=DIVS.map(d=>{
     const st=v=>d.fd?(v.statusFinishing||"active"):(v.status||"active");
     const emps=employees.filter(e=>e.active!==false&&(d.fd?e.division==="finishing":e.division!=="finishing"));
-    const list=vehicles.filter(v=>d.open(v)&&match(v)).map(v=>{
+    const all=vehicles.filter(d.open).map(v=>{
       const vt=tasks.filter(t=>t.vehicleId===v.id&&(t.division||"performance")===(d.fd?"finishing":"performance"));
       const workers=emps.filter(e=>e.working_vehicle_id===v.id&&!workStale(e,vehicles));
       const ids=new Set([...(v.mechanicIds||[]),...(v.mechanicIdsFinishing||[]),...(v.employeeId?[v.employeeId]:[])]);
@@ -15797,76 +15819,189 @@ function WorkshopMap({vehicles,tasks,employees,onClose,onOpenCar,canOpen}){
       const col=s==="ready"?"ready":s==="paused"?"paused":workers.length?"work":"service";
       const dc=(v.deliveryCheck&&typeof v.deliveryCheck==="object")?v.deliveryCheck:{};
       const cl=vt.filter(t=>!t.warranty);
-      return {v,vt,dn:vt.filter(t=>t.done).length,workers,mechs,col,both:perfOpen(v)&&finOpen(v),
+      const next=vt.filter(t=>!t.done).sort((a,b)=>(a.sortOrder??1e9)-(b.sortOrder??1e9))[0]||null;
+      return {v,d,vt,dn:vt.filter(t=>t.done).length,workers,mechs,col,next,both:perfOpen(v)&&finOpen(v),
+        inShop:days(d.fd?v.enteredAtFinishing:v.enteredAt),
         pausedDays:days(d.fd?(v.pausedAtFinishing||v.pausedAt):v.pausedAt),conf:{n:cl.filter(t=>t.done&&dc[t.id]).length,total:cl.length},
-        os:d.fd?(v.osNumberFinishing?fmtOSFD(v.osNumberFinishing):""):(v.osNumber?fmtOS(v.osNumber):"")};
-    }).sort((a,b)=>String(a.v.enteredAt||"").localeCompare(String(b.v.enteredAt||"")));
-    return {...d,list};
+        parts:waitingParts(v),os:d.fd?(v.osNumberFinishing?fmtOSFD(v.osNumberFinishing):""):(v.osNumber?fmtOS(v.osNumber):"")};
+    });
+    const sorter=(a,b)=>a.col==="work"&&b.col==="work"?first(a.workers[0]?.name).localeCompare(first(b.workers[0]?.name),"pt-BR"):String((d.fd?a.v.enteredAtFinishing:a.v.enteredAt)||"").localeCompare(String((d.fd?b.v.enteredAtFinishing:b.v.enteredAt)||""));
+    const team=emps.map(e=>({e,v:e.working_vehicle_id&&!workStale(e,vehicles)?vehicles.find(x=>x.id===e.working_vehicle_id)||null:null}))
+      .sort((a,b)=>(!!b.v-!!a.v)||(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
+    return {...d,all:all.sort(sorter),list:all.filter(r=>match(r.v)).sort(sorter),team};
   });
-  const total=new Set(divs.flatMap(d=>d.list.map(r=>r.v.id))).size;
-  const card=(r,d)=>{
-    const {v,vt,dn}=r, pct=vt.length?Math.round(dn/vt.length*100):0;
-    const can=canOpen(d.fd);
-    const sub=r.col==="work"?r.workers.map(e=>first(e.name)).join(", ")
-      :r.col==="paused"?(r.pausedDays!=null?(r.pausedDays===0?"pausado hoje":`pausado há ${r.pausedDays} dia${r.pausedDays!==1?"s":""}`):"pausado")
-      :r.col==="ready"?(r.conf.total?`conferência ${r.conf.n}/${r.conf.total}`:"pronto")
-      :r.mechs.map(e=>first(e.name)).join(", ")||"sem mecânico";
-    return <div key={v.id} onClick={can?()=>onOpenCar(v,d.fd):undefined} style={{background:B.gray800,border:`1px solid ${r.col==="work"?`${B.orange}66`:B.gray700}`,borderRadius:12,padding:10,cursor:can?"pointer":"default",display:"flex",flexDirection:"column",gap:7}}>
-      <div style={{display:"flex",gap:9,alignItems:"center"}}>
-        {v.photo
-          ?<img src={v.photo} alt="" style={{width:52,height:38,borderRadius:6,objectFit:"cover",border:`1px solid ${B.gray600}`,flexShrink:0}}/>
-          :<div style={{width:52,height:38,borderRadius:6,background:`${d.c}1c`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="car" s={18} c={d.c}/></div>}
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{display:"flex",alignItems:"center",gap:5,minWidth:0}}>
-            {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9}/>}
-            {r.both&&<span title="Com OS aberta na Performance e na Finishing" style={{fontSize:9,fontWeight:600,letterSpacing:".08em",color:B.gray300,border:`1px solid ${B.gray600}`,borderRadius:4,padding:"1px 4px",flexShrink:0}}>P+F</span>}
-          </div>
-          <div style={{fontSize:12,color:B.white,marginTop:3,...ell}}><VehName v={v}/></div>
+  const shownDivs=data.filter(d=>div==="all"||d.k===div);
+  const uniq=rows=>new Set(rows.map(r=>r.v.id)).size;
+  const total=uniq(shownDivs.flatMap(d=>d.all));
+  const countCol=k=>shownDivs.reduce((s,d)=>s+d.all.filter(r=>r.col===k).length,0);
+  const open=(r)=>canOpen(r.d.fd)?()=>onOpenCar(r.v,r.d.fd):undefined;
+
+  const glass={background:"rgba(10,10,10,.5)",backdropFilter:"blur(8px)",WebkitBackdropFilter:"blur(8px)",color:"#fff",borderRadius:99,padding:"2px 7px",fontSize:9.5,fontWeight:500,letterSpacing:".04em",display:"inline-flex",alignItems:"center",gap:4,lineHeight:1.5};
+  const ctxOf=r=>{ const vt=r.vt; return r.col==="work"?{i:"wrench",c:B.orange,t:`${r.workers.map(e=>first(e.name)).join(", ")}${r.workers.length===1&&r.workers[0].working_since?` · ${hm(r.workers[0].working_since)}`:""}`}
+      :r.col==="paused"?{i:"pause",c:B.amber,t:r.pausedDays!=null?(r.pausedDays===0?"Pausado hoje":`Pausado há ${dTxt(r.pausedDays)}`):"Pausado"}
+      :r.col==="ready"?{i:"done",c:B.green,t:r.conf.total?`Conferência ${r.conf.n} de ${r.conf.total}`:"Pronto"}
+      :r.next?{i:"chevR",c:B.gray500,t:r.next.label||"Próxima tarefa"}:vt.length?{i:"done",c:B.gray500,t:"Tarefas concluídas"}:{i:"list",c:B.gray500,t:"Sem tarefas lançadas"}; };
+  const avatars=(r,size)=><div style={{display:"flex",flexShrink:0,alignItems:"center",isolation:"isolate"}}>
+    {r.mechs.length?r.mechs.slice(0,3).map((e,i)=><MapAvatar key={e.id} name={e.name} size={size} ring={r.workers.some(x=>x.id===e.id)?B.orange:null} style={{marginLeft:i?-3:0,zIndex:3-i}}/>)
+      :<span style={{fontSize:10,color:B.gray500}}>sem mecânico</span>}
+    {r.mechs.length>3&&<span style={{fontSize:9.5,color:B.gray400,marginLeft:4}}>+{r.mechs.length-3}</span>}
+  </div>;
+  const progress=(r,cc,minW)=>{ const {vt,dn}=r, pct=vt.length?Math.round(dn/vt.length*100):0; if(!vt.length) return null;
+    return <><div style={{flex:1,minWidth:minW,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${pct}%`,height:"100%",borderRadius:99,background:pct===100?B.green:cc}}/></div>
+      <span style={{fontSize:10,color:B.gray400,whiteSpace:"nowrap"}}>{dn}/{vt.length}</span></>; };
+  const row=r=>{
+    const {v,d}=r, cc=mapColColor(r.col), onClick=open(r), ctx=ctxOf(r);
+    return <div key={`${d.k}-${v.id}`} onClick={onClick} style={{display:"flex",alignItems:"center",gap:11,padding:"9px 12px",background:B.gray800,border:`1px solid ${r.col==="work"?`${B.orange}88`:B.gray700}`,borderRadius:12,cursor:onClick?"pointer":"default",minWidth:0}}>
+      <div style={{position:"relative",width:58,height:42,borderRadius:8,overflow:"hidden",flexShrink:0,background:`linear-gradient(135deg,${d.c}26,${d.c}08)`,display:"flex",alignItems:"center",justifyContent:"center"}}>
+        {v.photo?<img src={v.photo} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>:<Ic n="car" s={20} c={d.c} style={{opacity:.5}}/>}
+      </div>
+      <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:3}}>
+        <div style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+          {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={8.5}/>}
+          <span style={{fontSize:12.5,color:B.white,minWidth:0,flex:1,...ell}}><VehName v={v}/></span>
+          {r.both&&<span style={{fontSize:9,color:B.gray400,border:`1px solid ${B.gray600}`,borderRadius:4,padding:"0 4px",flexShrink:0}}>P+F</span>}
         </div>
+        <div style={{display:"flex",alignItems:"center",gap:5,fontSize:10.5,color:r.col==="service"?B.gray400:ctx.c,minWidth:0}}>
+          <Ic n={ctx.i} s={10.5} c={ctx.c}/><span style={{flex:1,minWidth:0,...ell}}>{ctx.t}</span>
+          {r.parts>0&&<span style={{display:"inline-flex",alignItems:"center",gap:3,color:B.amber,flexShrink:0}}><Ic n="pkg" s={10}/>{r.parts}</span>}
+          {r.inShop!=null&&<span style={{color:B.gray500,flexShrink:0}}>{dTxt(r.inShop)}</span>}
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>{avatars(r,16)}{progress(r,cc,30)}</div>
       </div>
-      <div style={{display:"flex",alignItems:"center",gap:6,fontSize:10.5,color:B.gray400,minWidth:0}}>
-        {r.col==="work"&&<IWrench s={10} c={B.orange}/>}
-        <span style={{flex:1,minWidth:0,...ell}}>{sub}</span>
-        {r.os&&<span style={{color:B.gray500,flexShrink:0}}>{r.os}</span>}
-      </div>
-      {vt.length>0&&<div style={{display:"flex",alignItems:"center",gap:7}}>
-        <div style={{flex:1,height:3,borderRadius:99,background:B.gray700,overflow:"hidden"}}><div style={{width:`${pct}%`,height:"100%",background:pct===100?B.green:d.c}}/></div>
-        <span style={{fontSize:10,color:B.gray400,whiteSpace:"nowrap"}}>{dn}/{vt.length}</span>
-      </div>}
     </div>;
   };
-  return createPortal(<div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",padding:"calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 24px)",boxSizing:"border-box"}}>
-    <div style={{maxWidth:1280,margin:"0 auto"}}>
-      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+  const card=r=>{
+    const {v,d,vt}=r, cc=mapColColor(r.col), onClick=open(r), ctx=ctxOf(r);
+    return <div key={`${d.k}-${v.id}`} onClick={onClick} style={{background:B.gray800,border:`1px solid ${r.col==="work"?`${B.orange}88`:B.gray700}`,borderRadius:14,overflow:"hidden",cursor:onClick?"pointer":"default",display:"flex",flexDirection:"column",minWidth:0,boxShadow:r.col==="work"?`0 0 0 1px ${B.orange}22, 0 6px 22px ${B.orange}1f`:"0 1px 2px rgba(0,0,0,.06)"}}>
+      <div style={{position:"relative",aspectRatio:wide?"16/9":"4/3",background:`linear-gradient(135deg,${d.c}26,${d.c}08)`,overflow:"hidden"}}>
+        {v.photo?<img src={v.photo} alt="" loading="lazy" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>
+          :<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="car" s={wide?40:34} c={d.c} style={{opacity:.5}}/></div>}
+        {v.photo&&<div style={{position:"absolute",inset:0,background:"linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 55%,rgba(0,0,0,.5) 100%)"}}/>}
+        <div style={{position:"absolute",top:7,left:7,right:7,display:"flex",gap:4,alignItems:"center"}}>
+          {r.inShop!=null&&<span style={glass} title="Tempo de OS aberta"><Ic n="clock" s={10}/>{dTxt(r.inShop)}</span>}
+          <span style={{flex:1}}/>
+          {r.both&&<span style={glass} title="Com OS aberta na Performance e na Finishing">P+F</span>}
+        </div>
+        <div style={{position:"absolute",left:7,right:7,bottom:7,display:"flex",alignItems:"flex-end",gap:4}}>
+          {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={9}/>}
+          <span style={{flex:1}}/>
+          {r.parts>0&&<span style={{...glass,background:"rgba(245,158,11,.88)"}} title="Peças pedidas ainda não recebidas"><Ic n="pkg" s={10}/>{r.parts}</span>}
+        </div>
+      </div>
+      <div style={{padding:"9px 10px 10px",display:"flex",flexDirection:"column",gap:6,flex:1,minWidth:0}}>
+        <div style={{minWidth:0}}>
+          <div style={{fontSize:12.5,color:B.white,lineHeight:1.3,...ell}}><VehName v={v}/></div>
+          <div style={{display:"flex",alignItems:"center",gap:6,marginTop:2,minWidth:0}}>
+            <CarSpecs vehicle={{color:v.color,year:v.year}} style={{fontSize:10,flexWrap:"nowrap",minWidth:0,...ell}}/>
+            <span style={{flex:1}}/>
+            {r.os&&<span style={{fontSize:10,color:B.gray500,flexShrink:0}}>{r.os}</span>}
+          </div>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:5,fontSize:10.5,color:r.col==="service"?B.gray400:ctx.c,minWidth:0}}>
+          <Ic n={ctx.i} s={11} c={ctx.c}/><span style={{flex:1,minWidth:0,...ell}}>{ctx.t}</span>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8,marginTop:"auto"}}>{avatars(r,20)}{progress(r,cc,0)}</div>
+      </div>
+    </div>;
+  };
+  const secHead=(d,c,n,isOpen,toggle)=><div onClick={toggle} style={{display:"flex",alignItems:"center",gap:8,margin:"18px 2px 10px",cursor:toggle?"pointer":"default",userSelect:"none"}}>
+    <Ic n={c.icon} s={12} c={mapColColor(c.k)}/>
+    <span style={{...cap,color:mapColColor(c.k)}}>{c.l}</span>
+    <span style={{fontSize:11,color:B.gray500}}>{n}</span>
+    <div style={{flex:1,height:1,background:`${mapColColor(c.k)}2e`}}/>
+    {toggle&&<span style={{display:"inline-flex",transform:isOpen?"rotate(90deg)":"none",transition:"transform .2s",color:B.gray500}}><Ic n="chevR" s={12}/></span>}
+  </div>;
+  const cols=MAP_COLS.filter(c=>!stF||c.k===stF);
+  const divBlock=d=>{
+    const nAll=d.list.length;
+    return <section key={d.k} style={{marginTop:div==="all"?30:18}}>
+      {div==="all"&&<div style={{display:"flex",alignItems:"center",gap:10,padding:"0 2px"}}>
+        <span style={{width:3,height:22,borderRadius:2,background:d.c}}/>
         <div style={{flex:1,minWidth:0}}>
-          <div style={{fontSize:10,fontWeight:600,letterSpacing:".16em",textTransform:"uppercase",color:B.gray500}}>Mapa da oficina</div>
-          <div style={{fontSize:13,color:B.gray300,marginTop:3}}>{total} carro{total!==1?"s":""} com OS aberta</div>
+          <div style={{...cap,fontSize:10.5,color:B.white,letterSpacing:".18em"}}>{d.name}</div>
+          <div style={{fontSize:11,color:B.gray500,marginTop:2}}>{nAll} carro{nAll!==1?"s":""}</div>
         </div>
-        <button onClick={onClose} aria-label="Fechar" style={{width:36,height:36,borderRadius:10,background:B.gray800,border:`1px solid ${B.gray700}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:B.gray300,flexShrink:0}}><Ic n="x" s={16}/></button>
-      </div>
-      <div style={{display:"flex",alignItems:"center",gap:8,background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:10,padding:"0 12px",marginBottom:18}}>
-        <Ic n="search" s={14} c={B.gray500}/>
-        <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Placa ou modelo" style={{flex:1,background:"none",border:"none",outline:"none",color:B.white,fontSize:13,padding:"10px 0",fontFamily:"inherit"}}/>
-      </div>
-      {divs.map(d=><div key={d.name} style={{marginBottom:26}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,margin:"0 2px 10px"}}>
-          <span style={{width:6,height:6,borderRadius:99,background:d.c}}/>
-          <span style={{fontSize:10,fontWeight:600,letterSpacing:".16em",textTransform:"uppercase",color:B.gray300}}>{d.name}</span>
-          <span style={{fontSize:11,color:B.gray500}}>{d.list.length}</span>
-          <div style={{flex:1,height:1,background:B.gray700}}/>
-        </div>
-        <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:4,WebkitOverflowScrolling:"touch"}}>
-          {COLS.map(c=>{ const items=d.list.filter(r=>r.col===c.k);
-            return <div key={c.k} style={{flex:"1 0 210px",minWidth:210,background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:14,padding:8,display:"flex",flexDirection:"column",gap:8,alignSelf:"flex-start"}}>
-              <div style={{display:"flex",alignItems:"center",gap:6,padding:"2px 4px"}}>
-                <span style={{width:5,height:5,borderRadius:99,background:c.c}}/>
-                <span style={{fontSize:10,fontWeight:600,letterSpacing:".12em",textTransform:"uppercase",color:B.gray400,flex:1}}>{c.l}</span>
-                <span style={{fontSize:11,color:items.length?c.c:B.gray600}}>{items.length}</span>
+      </div>}
+      {wide
+        ?<div style={{display:"grid",gridTemplateColumns:`repeat(${cols.length},minmax(0,1fr))`,gap:12,marginTop:14,alignItems:"start"}}>
+          {cols.map(c=>{ const items=d.list.filter(r=>r.col===c.k);
+            return <div key={c.k} style={{background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:16,padding:10,display:"flex",flexDirection:"column",gap:10,position:"relative",overflow:"hidden"}}>
+              <div style={{position:"absolute",top:0,left:0,right:0,height:2,background:mapColColor(c.k),opacity:.7}}/>
+              <div style={{display:"flex",alignItems:"center",gap:7,padding:"4px 4px 0"}}>
+                <Ic n={c.icon} s={12} c={mapColColor(c.k)}/>
+                <span style={{...cap,color:B.gray300,flex:1}}>{c.l}</span>
+                <span style={{fontSize:12,color:items.length?mapColColor(c.k):B.gray600}}>{items.length}</span>
               </div>
-              {items.length?items.map(r=>card(r,d)):<div style={{fontSize:11,color:B.gray600,textAlign:"center",padding:"10px 0"}}>Nenhum</div>}
+              {items.length?items.map(dense?row:card):<div style={{fontSize:11,color:B.gray600,textAlign:"center",padding:"16px 0"}}>Nenhum carro</div>}
             </div>; })}
         </div>
-      </div>)}
+        :cols.map(c=>{ const items=d.list.filter(r=>r.col===c.k); if(!items.length) return null;
+          const key=`${d.k}-${c.k}`, defOpen=c.k!=="paused"||!!stF||!!qn, isOpen=fold[key]??defOpen;
+          return <div key={c.k}>
+            {secHead(d,c,items.length,isOpen,()=>setFold(f=>({...f,[key]:!isOpen})))}
+            {isOpen&&(dense?<div style={{display:"flex",flexDirection:"column",gap:8}}>{items.map(row)}</div>
+              :<div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10}}>{items.map(card)}</div>)}
+          </div>; })}
+      {!wide&&nAll>0&&cols.every(c=>!d.list.some(r=>r.col===c.k))&&<div style={{fontSize:12,color:B.gray500,textAlign:"center",padding:"18px 0"}}>Nenhum carro nesta etapa</div>}
+      {nAll===0&&<div style={{fontSize:12,color:B.gray500,textAlign:"center",padding:"18px 0"}}>{qn?"Nenhum carro encontrado":"Nenhum carro com OS aberta"}</div>}
+    </section>;
+  };
+  const team=shownDivs.flatMap(d=>d.team.map(t=>({...t,d}))).sort((a,b)=>(!!b.v-!!a.v)||(a.e.name||"").localeCompare(b.e.name||"","pt-BR"));
+  const busy=team.filter(t=>t.v).length;
+  const segBtn=(k,l,n)=>{ const on=div===k; return <button key={k} onClick={()=>setDiv(k)} style={{flex:1,padding:"8px 6px",borderRadius:9,border:"none",background:on?B.gray800:"transparent",boxShadow:on?"0 1px 3px rgba(0,0,0,.12)":"none",color:on?B.white:B.gray400,fontSize:12,fontWeight:on?600:400,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:6,whiteSpace:"nowrap"}}>{l}<span style={{fontSize:10.5,color:on?B.gray400:B.gray500}}>{n}</span></button>; };
+  return createPortal(<div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
+    <div style={{position:"sticky",top:0,zIndex:10,background:`${B.black}e8`,backdropFilter:"blur(14px)",WebkitBackdropFilter:"blur(14px)",borderBottom:`1px solid ${B.gray700}`,padding:"calc(env(safe-area-inset-top) + 10px) 14px 10px"}}>
+      <div style={{maxWidth:1400,margin:"0 auto",display:"flex",alignItems:"center",gap:10}}>
+        <button onClick={onClose} style={{width:82,display:"inline-flex",alignItems:"center",gap:4,background:"none",border:"none",color:B.orange,fontSize:14,cursor:"pointer",fontFamily:"inherit",padding:"6px 6px 6px 0"}}><Ic n="chevL" s={18}/>Voltar</button>
+        <div style={{flex:1,textAlign:"center",...cap,fontSize:10,color:B.gray400,letterSpacing:".18em"}}>Mapa da oficina</div>
+        <div style={{width:82,display:"flex",justifyContent:"flex-end"}}>
+          <div style={{display:"flex",gap:2,background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:9,padding:2}}>
+            {[[false,"grid","Cards com foto"],[true,"list","Lista compacta"]].map(([b,ic,t])=><button key={ic} onClick={()=>setDense(b)} title={t} aria-label={t} style={{width:30,height:26,borderRadius:7,border:"none",background:dense===b?B.gray800:"transparent",boxShadow:dense===b?"0 1px 2px rgba(0,0,0,.12)":"none",color:dense===b?B.white:B.gray500,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={ic} s={14}/></button>)}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style={{maxWidth:1400,margin:"0 auto",padding:"20px 14px calc(env(safe-area-inset-bottom) + 40px)",boxSizing:"border-box"}}>
+      <div style={{...cap,fontSize:10,color:B.gray500,letterSpacing:".16em"}}>{new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"})}</div>
+      <div style={{fontSize:24,fontWeight:300,letterSpacing:"-.01em",color:B.white,margin:"6px 0 18px"}}>{total} carro{total!==1?"s":""} na oficina</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:8}}>
+        {MAP_COLS.map(c=>{ const n=countCol(c.k), on=stF===c.k, cc=mapColColor(c.k);
+          return <button key={c.k} onClick={()=>setStF(on?null:c.k)} style={{position:"relative",overflow:"hidden",textAlign:"left",background:on?`${cc}14`:B.gray800,border:`1px solid ${on?`${cc}88`:B.gray700}`,borderRadius:14,padding:wide?"14px 16px":"11px 10px 10px",cursor:"pointer",fontFamily:"inherit",minWidth:0}}>
+            <div style={{position:"absolute",top:0,left:0,right:0,height:2,background:cc,opacity:on?1:.6}}/>
+            <Ic n={c.icon} s={wide?15:13} c={cc}/>
+            <div style={{fontSize:wide?28:22,fontWeight:300,color:B.white,letterSpacing:"-.02em",lineHeight:1.1,marginTop:wide?8:6}}>{n}</div>
+            <div style={{fontSize:wide?10.5:9,color:on?cc:B.gray400,marginTop:3,...ell}}>{c.l}</div>
+          </button>; })}
+      </div>
+      <div style={{display:"flex",flexDirection:wide?"row":"column",gap:10,marginTop:12}}>
+        <div style={{display:"flex",gap:3,background:B.gray900,padding:3,borderRadius:12,border:`1px solid ${B.gray700}`,flex:wide?"0 0 420px":"none"}}>
+          {segBtn("all","Tudo",uniq(data.flatMap(d=>d.all)))}
+          {data.map(d=>segBtn(d.k,d.short,d.all.length))}
+        </div>
+        <div style={{flex:1,display:"flex",alignItems:"center",gap:8,background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:12,padding:"0 12px"}}>
+          <Ic n="search" s={14} c={B.gray500}/>
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar placa, marca ou modelo" style={{flex:1,minWidth:0,background:"none",border:"none",outline:"none",color:B.white,fontSize:13,padding:"10px 0",fontFamily:"inherit"}}/>
+          {q&&<button onClick={()=>setQ("")} aria-label="Limpar" style={{background:"none",border:"none",color:B.gray500,cursor:"pointer",padding:2,display:"flex"}}><Ic n="x" s={14}/></button>}
+        </div>
+      </div>
+      {team.length>0&&!qn&&<div style={{marginTop:22}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,margin:"0 2px 10px"}}>
+          <span style={{...cap,color:B.gray400}}>Equipe agora</span>
+          <span style={{fontSize:11,color:B.gray500}}>{busy} de {team.length} em um carro</span>
+          <div style={{flex:1,height:1,background:B.gray700}}/>
+        </div>
+        <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:4,margin:"0 -14px",padding:"0 14px 4px",scrollbarWidth:"none"}}>
+          {team.map(({e,v,d})=>{ const can=v&&canOpen(d.fd);
+            return <div key={e.id} onClick={can?()=>onOpenCar(v,d.fd):undefined} style={{flex:"0 0 auto",width:150,display:"flex",alignItems:"center",gap:9,padding:"9px 10px",borderRadius:12,background:B.gray800,border:`1px solid ${v?`${B.orange}55`:B.gray700}`,cursor:can?"pointer":"default",opacity:v?1:.62}}>
+              <MapAvatar name={e.name} size={30} ring={v?B.orange:null}/>
+              <div style={{minWidth:0,flex:1}}>
+                <div style={{fontSize:12,color:B.white,...ell}}>{first(e.name)}{div==="all"&&<span style={{display:"inline-block",width:5,height:5,borderRadius:99,background:d.c,marginLeft:5,verticalAlign:"middle"}}/>}</div>
+                <div style={{fontSize:10,color:v?B.gray300:B.gray500,marginTop:1,...ell}}>{v?<>{v.plate?`${v.plate} · `:""}{vehModelOnly(v)||vehTitle(v)}</>:"Sem carro marcado"}</div>
+              </div>
+            </div>; })}
+        </div>
+      </div>}
+      {shownDivs.map(divBlock)}
     </div>
   </div>,document.body);
 }
@@ -16183,7 +16318,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.375";
+const APP_VERSION = "2026.12.21.376";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -23380,7 +23515,7 @@ function MainApp() {
         <button onClick={()=>setAdminPushStatus("denied")} style={{padding:"6px 10px",borderRadius:7,background:"none",border:`1px solid ${B.gray600}`,color:B.gray400,fontSize:11,cursor:"pointer",flexShrink:0}}>Agora não</button>
       </div>}
 
-      {showMap&&<WorkshopMap vehicles={vehicles} tasks={tasks} employees={employees} onClose={()=>setShowMap(false)}
+      {showMap&&<WorkshopMap vehicles={vehicles} tasks={tasks} employees={employees} purchaseOrders={purchaseOrders} onClose={()=>setShowMap(false)}
         canOpen={fd=>adminRole==="owner"||adminRole==="admin"||(adminRole==="supervisor"&&!fd)||(adminRole==="painter"&&fd)}
         onOpenCar={(v,fd)=>{ setShowMap(false);
           // Gestor/admin: página do carro (?carro=). Chefes: card na aba deles, rolando até ele (como no "Em trabalho" do Início)

@@ -36,6 +36,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Mão dupla (v2026.12.21.378): tocar no mecânico em "Equipe agora" abre "Carro de <nome>" com os carros da divisão (vinculados primeiro, busca, quem já está em cada um, pausado retoma, pronto bloqueado, botão "Sem carro"); mesmas regras e funções da folha do carro. Quem não pode trocar continua abrindo o carro. Testado em página local com troca simulada
 - [x] Voltar da página do carro aberta pelo mapa reabre o mapa com busca, filtros, seções e rolagem (v2026.12.21.379; `mapReturnArm`/`mapReturnFire`, só gestor/administrativo, que abrem a página). Só build verificado
 - [x] Aleph testou no app (2026-12-21): abrir carro pelo mapa e Voltar retorna ao mapa; troca rápida funcionando
+- [x] Segundo carro aberto pelo mapa caía na aba da Performance: a página só abre na montagem do card (`openPageOnMount` + `?carro=`) e a aba já estava montada. Agora a aba Performance/Finishing remonta a cada carro aberto pelo mapa (`carNav`) e toque duplo é ignorado (v2026.12.21.381). Só build verificado
 - [ ] Ainda conferir: chefe só troca na própria divisão; troca aparece no portal do mecânico
 
 ## Página do carro (`VehicleStagesPage`)

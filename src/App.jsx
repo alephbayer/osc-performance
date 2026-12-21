@@ -15851,7 +15851,8 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
   const [fold,setFold]=useState(sv0?.fold||{});
   const rootRef=useRef(null);
   useEffect(()=>{ if(sv0&&rootRef.current) rootRef.current.scrollTop=sv0.scroll||0; _mapSaved=null; },[]);
-  const goCar=(v,fd)=>{ _mapSaved={q,div,stF,fold,scroll:rootRef.current?.scrollTop||0}; onOpenCar(v,fd); };
+  const goingRef=useRef(false);
+  const goCar=(v,fd)=>{ if(goingRef.current) return; goingRef.current=true; _mapSaved={q,div,stF,fold,scroll:rootRef.current?.scrollTop||0}; onOpenCar(v,fd); };
   const [dense,setDense0]=useState(()=>{ try{ return localStorage.getItem("osc_map_dense")==="1"; }catch{ return false; } });
   const setDense=b=>{ setDense0(b); try{ localStorage.setItem("osc_map_dense",b?"1":"0"); }catch{} };
   const [w,setW]=useState(()=>window.innerWidth);
@@ -16501,7 +16502,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.380";
+const APP_VERSION = "2026.12.21.381";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -21573,6 +21574,8 @@ function MainApp() {
   const [scrollY,setScrollY]=useState(0);
   const [showQuickSheet,setShowQuickSheet]=useState(false);
   const [showMap,setShowMap]=useState(false);
+  // Abrir carro pelo mapa remonta a aba (a página do carro só abre na montagem do card, via ?carro=)
+  const [carNav,setCarNav]=useState(0);
   useEffect(()=>{ const f=()=>setShowMap(true); window.addEventListener("osc-map-return",f); return()=>window.removeEventListener("osc-map-return",f); },[]);
   const [showQuickPedidoOS,setShowQuickPedidoOS]=useState(false);
   const [showQuickPecasVeiculo,setShowQuickPecasVeiculo]=useState(false);
@@ -23711,7 +23714,7 @@ function MainApp() {
         }}}
         onOpenCar={(v,fd)=>{ setShowMap(false);
           // Gestor/admin: página do carro (?carro=). Chefes: card na aba deles, rolando até ele (como no "Em trabalho" do Início)
-          if(adminRole==="owner"||adminRole==="admin"){ mapReturnArm(); try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} goSection("oficina",fd?"finishing":"clients"); return; }
+          if(adminRole==="owner"||adminRole==="admin"){ mapReturnArm(); try{const u=new URL(window.location.href);u.searchParams.set("carro",v.id);window.history.replaceState({},"",u.toString());}catch(err){} setCarNav(n=>n+1); goSection("oficina",fd?"finishing":"clients"); return; }
           setDashFocus(v.id); goSection("oficina",fd?"finishing":"mechanics");
           setTimeout(()=>{document.querySelector(`[data-veh="${v.id}"]`)?.scrollIntoView({behavior:"smooth",block:"start"});},600);
           setTimeout(()=>setDashFocus(null),1500); }}/>}
@@ -23799,7 +23802,7 @@ function MainApp() {
       </>}
 
       {/* ══ CLIENTS ══ */}
-      {tab==="clients"&&allowedTabs.includes("clients")&&<>
+      {tab==="clients"&&allowedTabs.includes("clients")&&<React.Fragment key={`perf-${carNav}`}>
         <TabHeader color={B.orange} title="OSC Performance" subtitle={`OS em andamento · Taxa: ${fmtBRL(defaultRate)}/h`}/>
         {(()=>{
           const allActive=vehicles.filter(v=>
@@ -23993,10 +23996,10 @@ function MainApp() {
             onAddPurchaseOrder={async p=>{try{const r=await db.addPurchaseOrder(p);setPurchaseOrders(prev=>[r,...prev]);db.sendPushToAdmins(`${p.status==="ready_to_buy"?"Pedido pronto para compra":"Pedido"} — ${vehTitle(vehicles.find(x=>x.id===p.vehicleId))||"Veículo"}`,`${p.partName}${(p.quantity||1)>1?` · ${p.quantity}x`:""}${p.taskId?` · ${(tasks.find(t=>t.id===p.taskId)||{}).label||""}`:""}`,"/?",p.status==="ready_to_buy").catch(()=>{});}catch(err){errToast(err);}}}
             />}</>;
         })()}
-      </>}
+      </React.Fragment>}
 
       {/* ══ FINISHING DIVISION ══ */}
-      {tab==="finishing"&&allowedTabs.includes("finishing")&&<>
+      {tab==="finishing"&&allowedTabs.includes("finishing")&&<React.Fragment key={`fin-${carNav}`}>
         <TabHeader color={FD.primary} title="OSC Finishing Division" subtitle="OS em andamento · Pintura, Funilaria e Acabamento"/>
         {/* Search */}
         <div style={{display:"flex",gap:8,marginBottom:14,alignItems:"center"}}>
@@ -24069,7 +24072,7 @@ function MainApp() {
             {restF.map(v=>mkFin(v))}
           </div>;
         })()}
-      </>}
+      </React.Fragment>}
 
       {/* ══ STOCK ══ */}
       {tab==="stock"&&allowedTabs.includes("stock")&&<>

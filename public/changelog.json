@@ -3,6 +3,10 @@
     "date": "2026-12-21",
     "changes": [
       {
+        "type": "fix",
+        "text": "Mapa da oficina: abrir um segundo carro pelo mapa agora abre a página dele (antes caía na aba da OSC Performance)"
+      },
+      {
         "type": "feat",
         "text": "Veículo: fotos da chave e da bateria (câmera ou galeria) com campo para o modelo e a data da bateria. Ficam em Fotos e em Dados do veículo, para toda a equipe, e não aparecem para o cliente"
       },

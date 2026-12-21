@@ -15784,7 +15784,9 @@ function MapAvatar({name,size=22,ring=null,style}){
   return <span title={name} style={{width:size,height:size,borderRadius:99,background:B.gray700,color:B.gray200,fontSize:size*.4,fontWeight:600,letterSpacing:".02em",display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0,border:`1.5px solid ${ring||B.gray800}`,boxSizing:"border-box",...style}}>{mapInitials(name)}</span>;
 }
 function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenCar,canOpen,canAssign=()=>false,onAssign=null}){
-  const [assign,setAssign]=useState(null); // {vid,fd}
+  const [assign,setAssign]=useState(null); // {vid,fd}: folha do carro
+  const [pick,setPick]=useState(null); // {empId,fd}: folha do mecânico (escolher o carro dele)
+  const [pq,setPq]=useState("");
   const [q,setQ]=useState("");
   const [div,setDiv]=useState("all");
   const [stF,setStF]=useState(null);
@@ -15792,10 +15794,11 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
   const [dense,setDense0]=useState(()=>{ try{ return localStorage.getItem("osc_map_dense")==="1"; }catch{ return false; } });
   const setDense=b=>{ setDense0(b); try{ localStorage.setItem("osc_map_dense",b?"1":"0"); }catch{} };
   const [w,setW]=useState(()=>window.innerWidth);
-  useEffect(()=>{ const k=e=>{ if(e.key==="Escape"){ if(assignRef.current) setAssign(null); else onClose(); } }; const r=()=>setW(window.innerWidth);
+  useEffect(()=>{ const k=e=>{ if(e.key==="Escape"){ if(assignRef.current) setAssign(null); else if(pickRef.current) setPick(null); else onClose(); } }; const r=()=>setW(window.innerWidth);
     window.addEventListener("keydown",k); window.addEventListener("resize",r); const ov=document.body.style.overflow; document.body.style.overflow="hidden";
     return()=>{ window.removeEventListener("keydown",k); window.removeEventListener("resize",r); document.body.style.overflow=ov; }; },[]);
   const assignRef=useRef(null); assignRef.current=assign;
+  const pickRef=useRef(null); pickRef.current=pick;
   const wide=w>=1000;
   const ell={overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"};
   const cap={fontSize:9.5,fontWeight:600,letterSpacing:".14em",textTransform:"uppercase"};
@@ -16009,6 +16012,62 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
       </div>
     </div>,document.body);
   })();
+  const pickSheet=(()=>{ if(!pick||!onAssign) return null;
+    const d=data.find(x=>x.fd===pick.fd), e=employees.find(x=>x.id===pick.empId); if(!d||!e) return null;
+    const cur=e.working_vehicle_id&&!workStale(e,vehicles)?e.working_vehicle_id:null;
+    const l0=new Set(pick.linked0||[]), pqn=pq.trim().toLowerCase();
+    const ix=new Map((pick.order0||[]).map((id,k)=>[id,k]));
+    const rows=d.all.filter(r=>!pqn||[r.v.plate,r.v.brand,r.v.model,r.v.color].some(x=>String(x||"").toLowerCase().includes(pqn)))
+      .slice().sort((a,b)=>(ix.get(a.v.id)??1e9)-(ix.get(b.v.id)??1e9));
+    const choose=r=>{ const v=r.v, st=pick.fd?(v.statusFinishing||"active"):(v.status||"active");
+      if(v.id===cur){ onAssign.set(e.id,null,v,pick.fd,false); return; }
+      if(st==="ready"||st==="delivered") return;
+      onAssign.set(e.id,v.id,v,pick.fd,!(v.mechanicIds||[]).includes(e.id)); };
+    const curV=cur?vehicles.find(x=>x.id===cur):null;
+    return createPortal(<div onClick={()=>setPick(null)} style={{position:"fixed",inset:0,zIndex:9600,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.6)",display:"flex",alignItems:wide?"center":"flex-end",justifyContent:"center",fontFamily:"'Inter','Segoe UI',sans-serif",color:B.white}}>
+      <div onClick={ev=>ev.stopPropagation()} style={{background:B.gray900,border:`1px solid ${B.gray700}`,borderRadius:18,width:"100%",maxWidth:440,maxHeight:"100%",display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 24px 60px rgba(0,0,0,.35)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:11,padding:"14px 16px",borderBottom:`1px solid ${B.gray700}`}}>
+          <MapAvatar name={e.name} size={38} ring={cur?B.orange:null}/>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{...cap,color:B.gray400}}>Carro de {first(e.name)}</div>
+            <div style={{fontSize:13,marginTop:3,color:curV?B.white:B.gray500,...ell}}>{curV?<VehName v={curV}/>:"Nenhum carro agora"}</div>
+          </div>
+          <button onClick={()=>setPick(null)} aria-label="Fechar" style={{width:32,height:32,borderRadius:9,background:B.gray800,border:`1px solid ${B.gray700}`,color:B.gray400,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="x" s={14}/></button>
+        </div>
+        <div style={{padding:"12px 16px 4px"}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,background:B.gray800,border:`1px solid ${B.gray700}`,borderRadius:10,padding:"0 11px"}}>
+            <Ic n="search" s={13} c={B.gray500}/>
+            <input value={pq} onChange={ev=>setPq(ev.target.value)} placeholder="Buscar placa ou modelo" style={{flex:1,minWidth:0,background:"none",border:"none",outline:"none",color:B.white,fontSize:13,padding:"9px 0",fontFamily:"inherit"}}/>
+          </div>
+        </div>
+        <div style={{overflowY:"auto",padding:"6px 8px 8px"}}>
+          {rows.map(r=>{ const v=r.v, on=v.id===cur, st=pick.fd?(v.statusFinishing||"active"):(v.status||"active"), dis=!on&&(st==="ready"||st==="delivered");
+            const others=r.workers.filter(x=>x.id!==e.id).map(x=>first(x.name));
+            const sub=dis?"Pronto":[st==="paused"?"Pausado · retoma ao escolher":null,others.length?`Com ${others.join(", ")}`:null,!l0.has(v.id)&&!on?"sem vínculo":null].filter(Boolean).join(" · ")||(r.col==="service"?"Em serviço":"");
+            return <div key={v.id} onClick={dis?undefined:()=>choose(r)} style={{display:"flex",alignItems:"center",gap:11,padding:"8px 8px",borderRadius:11,cursor:dis?"default":"pointer",opacity:dis?.45:1,background:on?`${B.orange}12`:"transparent"}}>
+              <div style={{width:52,height:38,borderRadius:7,overflow:"hidden",flexShrink:0,background:`linear-gradient(135deg,${d.c}26,${d.c}08)`,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                {v.photo?<img src={v.photo} alt="" loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<Ic n="car" s={18} c={d.c} style={{opacity:.5}}/>}
+              </div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                  {v.plate&&<Plate plate={v.plate} black={!!v.blackPlate} fs={8.5}/>}
+                  <span style={{fontSize:12.5,minWidth:0,...ell}}><VehName v={v}/></span>
+                </div>
+                <div style={{fontSize:10.5,color:on?B.orange:st==="paused"?B.amber:B.gray500,marginTop:3,...ell}}>{on?"Trabalhando neste":sub}</div>
+              </div>
+              <span style={{width:22,height:22,borderRadius:99,flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",border:`1.5px solid ${on?B.orange:B.gray600}`,background:on?B.orange:"transparent"}}>
+                {on&&<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>}
+              </span>
+            </div>; })}
+          {!rows.length&&<div style={{fontSize:12,color:B.gray500,textAlign:"center",padding:"20px 0"}}>{pqn?"Nenhum carro encontrado":"Nenhum carro com OS aberta"}</div>}
+        </div>
+        <div style={{display:"flex",gap:8,padding:"12px 16px calc(12px + env(safe-area-inset-bottom))",borderTop:`1px solid ${B.gray700}`}}>
+          <button disabled={!curV} onClick={()=>curV&&onAssign.set(e.id,null,curV,pick.fd,false)} style={{flex:1,padding:"11px 0",borderRadius:11,background:"transparent",border:`1px solid ${B.gray600}`,color:curV?B.gray300:B.gray600,fontSize:13,cursor:curV?"pointer":"default",fontFamily:"inherit"}}>Sem carro</button>
+          <button onClick={()=>setPick(null)} style={{flex:1,padding:"11px 0",borderRadius:11,background:B.orange,border:"none",color:"#fff",fontSize:13,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Pronto</button>
+        </div>
+      </div>
+    </div>,document.body);
+  })();
   return createPortal(<><div style={{position:"fixed",inset:0,zIndex:9500,background:B.black,color:B.white,fontFamily:"'Inter','Segoe UI',sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
     <div style={{position:"sticky",top:0,zIndex:10,background:`${B.black}e8`,backdropFilter:"blur(14px)",WebkitBackdropFilter:"blur(14px)",borderBottom:`1px solid ${B.gray700}`,padding:"calc(env(safe-area-inset-top) + 10px) 14px 10px"}}>
       <div style={{maxWidth:1400,margin:"0 auto",display:"flex",alignItems:"center",gap:10}}>
@@ -16051,19 +16110,22 @@ function WorkshopMap({vehicles,tasks,employees,purchaseOrders=[],onClose,onOpenC
           <div style={{flex:1,height:1,background:B.gray700}}/>
         </div>
         <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:4,margin:"0 -14px",padding:"0 14px 4px",scrollbarWidth:"none"}}>
-          {team.map(({e,v,d})=>{ const can=v&&canOpen(d.fd);
-            return <div key={e.id} onClick={can?()=>onOpenCar(v,d.fd):undefined} style={{flex:"0 0 auto",width:150,display:"flex",alignItems:"center",gap:9,padding:"9px 10px",borderRadius:12,background:B.gray800,border:`1px solid ${v?`${B.orange}55`:B.gray700}`,cursor:can?"pointer":"default",opacity:v?1:.62}}>
+          {team.map(({e,v,d})=>{ const asg=!!onAssign&&canAssign(d.fd), can=asg||(v&&canOpen(d.fd));
+            const tap=asg?()=>{ const l0=new Set(vehicles.filter(x=>(x.mechanicIds||[]).includes(e.id)).map(x=>x.id)), co={work:0,service:1,paused:2,ready:3};
+              const order0=d.all.slice().sort((a,b)=>((b.v.id===v?.id)-(a.v.id===v?.id))||(l0.has(b.v.id)-l0.has(a.v.id))||(co[a.col]-co[b.col])||vehTitle(a.v).localeCompare(vehTitle(b.v),"pt-BR")).map(r=>r.v.id);
+              setPq(""); setPick({empId:e.id,fd:d.fd,linked0:[...l0],order0}); }:v&&canOpen(d.fd)?()=>onOpenCar(v,d.fd):undefined;
+            return <div key={e.id} onClick={tap} title={asg?`Escolher o carro de ${first(e.name)}`:undefined} style={{flex:"0 0 auto",width:150,display:"flex",alignItems:"center",gap:9,padding:"9px 10px",borderRadius:12,background:B.gray800,border:v?`1px solid ${B.orange}55`:asg?`1px dashed ${B.gray600}`:`1px solid ${B.gray700}`,cursor:can?"pointer":"default",opacity:v||asg?1:.62}}>
               <MapAvatar name={e.name} size={30} ring={v?B.orange:null}/>
               <div style={{minWidth:0,flex:1}}>
                 <div style={{fontSize:12,color:B.white,...ell}}>{first(e.name)}{div==="all"&&<span style={{display:"inline-block",width:5,height:5,borderRadius:99,background:d.c,marginLeft:5,verticalAlign:"middle"}}/>}</div>
-                <div style={{fontSize:10,color:v?B.gray300:B.gray500,marginTop:1,...ell}}>{v?<>{v.plate?`${v.plate} · `:""}{vehModelOnly(v)||vehTitle(v)}</>:"Sem carro marcado"}</div>
+                <div style={{fontSize:10,color:v?B.gray300:B.gray500,marginTop:1,...ell}}>{v?<>{v.plate?`${v.plate} · `:""}{vehModelOnly(v)||vehTitle(v)}</>:asg?"Escolher carro":"Sem carro marcado"}</div>
               </div>
             </div>; })}
         </div>
       </div>}
       {shownDivs.map(divBlock)}
     </div>
-  </div>{sheet}</>,document.body);
+  </div>{sheet}{pickSheet}</>,document.body);
 }
 function ChiefHome({vehicles,tasks,employees,purchaseOrders=[],header,mlAlert,renderCard,onToggleTask,onSetStatus,onOpenCar,onGo}){
   const workCtx=React.useContext(WorkCtx);
@@ -16378,7 +16440,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.377";
+const APP_VERSION = "2026.12.21.378";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

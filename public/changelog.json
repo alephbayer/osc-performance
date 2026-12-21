@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "Mapa da oficina: tocar num mecânico em \"Equipe agora\" abre a lista de carros da divisão para escolher em qual ele está trabalhando (ou deixar sem carro)"
+      },
+      {
+        "type": "feat",
         "text": "Mapa da oficina: tocar nos mecânicos do card abre \"Quem está neste carro\" para colocar, trocar ou tirar quem está trabalhando, sem ir até a pessoa"
       },
       {

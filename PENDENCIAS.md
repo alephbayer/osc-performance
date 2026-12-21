@@ -97,6 +97,7 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - Sem poppler neste Mac: para ver PDFs, compilar um conversor PDFKit em Swift (ver nota da sessão) ou `brew install poppler`
 
 - [x] Capa do orçamento (modo Ficha): a página do logo saiu do final e virou a 1ª, com ano, marca e modelo do carro e o nome completo do cliente (cinza, menor). Capa sem número; numeração começa na página seguinte (v2026.12.02.311)
+- [x] Lista de materiais longa atravessava o rodapé (o serviço só garantia 60 mm livres); agora quebra linha a linha com o cabeçalho da tabela (v2026.12.21.371)
 ## Link de acompanhamento do veículo (sessão dedicada, 2026-11-24)
 - Links: `?v=<id>` (acompanhamento, `PublicVehicleView`), `?vh=<id>` (histórico, `PublicVehicleHistoryView`); `?portal=cliente` usa a mesma `PublicVehicleView` com login. Encurtador `shorten-url` só é usado no Portfólio
 - [x] `?v=` e `?vh=` carregam só os dados daquele veículo (`db.loadPublicVehicle` em `supabase.js`, componente `PublicVehicleRoot`): antes baixavam o banco inteiro (todos os clientes, pagamentos, estoque) para o navegador de quem abrisse. Pedidos de peça sem custo/link; funcionário e cliente só id e nome; atualiza a cada 60 s e ao voltar para a aba (antes era realtime). `?vh=` passou a esconder tarefas internas/sem valor, como o `?v=` (v2026.11.24.207)

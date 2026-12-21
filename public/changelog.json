@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-21",
+    "changes": [
+      {
+        "type": "fix",
+        "text": "PDF: lista de materiais longa continua na página seguinte, sem passar por cima do rodapé"
+      }
+    ]
+  },
+  {
     "date": "2026-12-17",
     "changes": [
       {

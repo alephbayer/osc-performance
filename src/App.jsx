@@ -2478,11 +2478,13 @@ async function renderElegantQuote(o) {
       y+=(nl.length-1)*4.5;
       if(dl.length){ doc.setFont("helvetica","italic"); doc.setFontSize(8); doc.setTextColor(...gray); y+=4; doc.text(dl,mx+4,y); y+=(dl.length-1)*4; }
       if(hasLabor){
-        y+=4.6; const isQty=t.rateType==="qty";
+        need(6); y+=4.6; const isQty=t.rateType==="qty";
         txt("Mão de obra",mx+8,y,{s:8.5}); txt(isQty?`${nf(t.hours).replace(",00","")}x`:`${nf(t.hours)} h`,cQ,y,{s:8.5,al:"right"}); txt(R(rate),cU,y,{s:8.5,al:"right"}); txt(R(c.laborGross),cT,y,{s:8.5,al:"right"});
       }
-      if(c.discount>0){ y+=4.6; txt("Desconto",mx+8,y,{s:8.5,c:red}); txt("– "+R(c.discount),cT,y,{s:8.5,c:red,al:"right"}); }
+      if(c.discount>0){ need(6); y+=4.6; txt("Desconto",mx+8,y,{s:8.5,c:red}); txt("– "+R(c.discount),cT,y,{s:8.5,c:red,al:"right"}); }
+      // Lista de materiais longa: quebra de página linha a linha (com o cabeçalho da tabela), sem invadir o rodapé
       matLines.forEach(({m,qty,fr,lines})=>{
+        need(lines.length*4.6+(fr>0?4.6:0)+1.5);
         y+=4.6;
         const unit=m.fromStock?Number(m.cost||0):Number(m.cost||0)*(1+(m.markup!=null?Number(m.markup):(m.quoteOnly?0:50))/100);
         txt(lines,mx+8,y,{s:8.5});
@@ -16081,7 +16083,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.17.370";
+const APP_VERSION = "2026.12.21.371";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

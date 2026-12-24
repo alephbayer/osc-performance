@@ -12,6 +12,14 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] **Aleph:** usar o orçamento prévio nos próximos atendimentos e conferir o catálogo (`analises/catalogo-*.md`); apontar grupos errados
 - [ ] Depois das outras fontes: comparar com tempos de manual; decidir se leva para o app (sugestão de preço no orçamento, alerta de valor fora da faixa, botão iniciar/parar tarefa para medir tempo real)
 
+## Conector da 330i para o claude.ai (2026-12-24)
+- Edge function `car-connector` (servidor MCP, sem JWT, chave própria no cabeçalho `Authorization: Bearer`): só leitura, presa a um carro por id fixo no código (330i Motorsport). Ferramentas: `resumo_do_carro`, `os_atual`, `historico`, `detalhe_da_os`, `pecas`, `pagamentos`, `fotos`, `ver_foto`. Não devolve custo, markup, fornecedor, custo de terceirizado, tarefa interna, rascunho de aprovação, fotos da chave e da bateria nem orçamentos. Sem migration e sem mudança no app
+- Chave: secret `CAR_CONNECTOR_TOKEN` (mínimo 32 caracteres; sem ele tudo responde 401). Trocar = novo valor no Supabase e no conector; revogar = apagar o secret
+- As contas (`taskCost`, tarefa interna, importados, desconto) são cópia das do `App.jsx`: mudou lá, mudar na função
+- Testado: localmente com dados reais (todas as ferramentas, OS de outro carro recusada, chave ausente/errada/curta recusada, só GET presos ao carro) e, na função publicada, 401 sem chave, com chave errada e com a chave pública do app
+- [ ] **Aleph:** gerar a chave, gravar no Supabase e ligar o conector no claude.ai (Personalizar > Conectores > Adicionar conector personalizado, URL `https://lchfmoeyzgbepunetuch.supabase.co/functions/v1/car-connector`, método "API key", envio "Authorization: Bearer")
+- [ ] Testar no projeto da 330i: "o que está aberto na OS atual?" e abrir uma foto (não testado no claude.ai nem com chave válida na função publicada)
+
 ## Lembrete diário dos mecânicos (2026-12-21)
 - Feito: cron `mech-daily-reminder` (pg_cron, `50 20 * * 1-5` = 17h50 de Brasília) chama `mech_daily_reminder()` (migration 089), que envia pela `send-push` "Fim do dia / Atualize o que você fez hoje." Pula feriados nacionais (`br_holiday`: fixos + Carnaval, Sexta-feira Santa, Corpus Christi). Vai só para quem tem push inscrito, carro em serviço ou pausado (ou carro em trabalho) e não tem falta no dia. Toque abre `/?portal=mecanico&lembrete=1` → OS do carro em trabalho, ou o menu Em serviço.
 - Teste manual: `select mech_daily_reminder(null, true)` (só lista quem receberia) ou `select mech_daily_reminder('<employee_id>')` (envia só para ele, ignora dia e regras).

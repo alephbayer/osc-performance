@@ -4413,6 +4413,34 @@ function UploadBtn({onFile,onFiles,label="Adicionar foto",accept="image/*",style
 }
 
 // ─── PhotoGallery ─────────────────────────────────────────────────────────────
+// KM do carro na OS aberta (cada divisão tem a sua); vai para o histórico quando a OS fecha
+const fmtKm=n=>`${Number(n).toLocaleString("pt-BR")} km`;
+function VehicleKmButton({vehicle,isFD=false,onUpdateVehicle,pill=false}){
+  const field=isFD?"osKmFinishing":"osKm", km=vehicle[field];
+  const [open,setOpen]=useState(false), [val,setVal]=useState(""), [last,setLast]=useState(null);
+  const start=e=>{ e.stopPropagation(); setVal(km!=null?String(km):""); setLast(null); setOpen(true); db.lastKm(vehicle.id).then(setLast).catch(()=>{}); };
+  const num=val?parseInt(val,10):null;
+  const save=()=>{ if(num!==(km??null)) onUpdateVehicle(vehicle.id,{[field]:num}); setOpen(false); };
+  const ic=<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 18a9 9 0 1115 0"/><path d="M12 14l4-4.5"/><circle cx="12" cy="14" r="1.2"/></svg>;
+  const c=km!=null?B.gray200:B.gray400;
+  const btn=pill?{padding:"5px 11px",borderRadius:99,fontSize:12}:{padding:"4px 9px",borderRadius:6,fontSize:11};
+  return <>
+    <button type="button" onClick={start} title="KM do carro nesta OS" style={{display:"inline-flex",alignItems:"center",gap:5,background:"none",border:`1px ${km!=null?"solid":"dashed"} ${B.gray600}`,color:c,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",...btn}}>{ic}{km!=null?fmtKm(km):"Lançar KM"}</button>
+    {open&&createPortal(<div onClick={e=>{e.stopPropagation();setOpen(false);}} style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:9700,display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <form onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();save();}} style={{background:B.gray900,borderRadius:14,padding:20,maxWidth:320,width:"100%",border:`1px solid ${B.gray700}`,boxSizing:"border-box"}}>
+        <div style={{fontWeight:600,fontSize:14,color:B.white}}>KM do carro</div>
+        <div style={{fontSize:11,color:B.gray400,margin:"3px 0 12px"}}>{vehTitle(vehicle)}{vehicle.plate?` · ${vehicle.plate}`:""}</div>
+        <input autoFocus inputMode="numeric" value={val?Number(val).toLocaleString("pt-BR"):""} onChange={e=>setVal(e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,7))} placeholder="Ex.: 85.400"
+          style={{width:"100%",padding:"10px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:16,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
+        {last!=null&&<div style={{fontSize:11,color:num!=null&&num<last?B.amber:B.gray400,marginTop:8}}>{num!=null&&num<last?"Menor que a de uma OS anterior: ":"Maior KM em OS anterior: "}{fmtKm(last)}</div>}
+        <div style={{display:"flex",gap:8,marginTop:14}}>
+          <button type="button" onClick={()=>setOpen(false)} style={{flex:1,padding:"9px",borderRadius:8,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontSize:12,cursor:"pointer"}}>Cancelar</button>
+          <button type="submit" style={{flex:1,padding:"9px",borderRadius:8,background:B.orange,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer"}}>Salvar</button>
+        </div>
+      </form>
+    </div>,document.body)}
+  </>;
+}
 // Fotos da chave e da bateria: registro interno do veículo (não entram nas fotos da OS, linha do tempo nem portal do cliente)
 function VehicleKeyBattery({vehicle,onUpdateVehicle,compact=false}){
   const [view,setView]=useState(null);
@@ -7047,6 +7075,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
     client:cli?.name||"",
     days:daysV==null?null:daysV===0?"aberta hoje":`aberta há ${daysV} dia${daysV!==1?"s":""}`,
     urgent:!!vehicle.urgent,
+    km:osOpenV&&onUpdateVehicle?<VehicleKmButton vehicle={vehicle} isFD={isFD} onUpdateVehicle={onUpdateVehicle} pill/>:null,
   };
   const pageActions=[
     (managerMode||canMarkReady)&&onSetStatus&&osOpenV&&(curSt==="ready"
@@ -7236,6 +7265,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
               {pz?<IPlay s={11} c={B.green}/>:<IPause s={11} c={B.gray400}/>}{pz?"Retomar":"Pausar"}
             </button>;
           })()}
+          {osOpenV&&onUpdateVehicle&&<VehicleKmButton vehicle={vehicle} isFD={isFD} onUpdateVehicle={onUpdateVehicle}/>}
           {/* Urgente */}
           {managerMode&&<button onClick={()=>onUpdateVehicle&&onUpdateVehicle(vehicle.id,{urgent:!vehicle.urgent})}
             style={{background:vehicle.urgent?`${B.red}22`:"none",border:`1px solid ${vehicle.urgent?B.red:B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:vehicle.urgent?B.red:B.gray500,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:700,flex:"0 0 auto"}}>
@@ -12531,6 +12561,7 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
               <div style={{fontSize:11,color:B.gray400,display:"flex",gap:12,flexWrap:"wrap",marginBottom:hTasks.length?6:0}}>
                 {h.entered_at&&<span><Ic n="cal"/> Entrada: {new Date(h.entered_at).toLocaleDateString("pt-BR")}</span>}
                 {h.delivered_at&&<span><Ic n="ready"/> Entrega: {new Date(h.delivered_at).toLocaleDateString("pt-BR")}</span>}
+                {h.os_km!=null&&<span>{fmtKm(h.os_km)}</span>}
                 {totalMs&&<span><Ic n="clock"/> {fmtMs(totalMs)} total{workMs&&workMs!==totalMs?` · ${fmtMs(workMs)} em serviço`:""}</span>}
               </div>
               {/* Extras: fuel, tows, discount */}
@@ -16508,7 +16539,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.21.382";
+const APP_VERSION = "2026.12.24.383";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);
@@ -17879,6 +17910,7 @@ function VehicleStagesPage({vehicle,tasks,defaultRate,isFD=false,managerMode=tru
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6}}>
           {[[info.status.label,info.status.c,true],info.urgent&&["Urgente",B.red],info.check&&[info.check,B.amber]].filter(Boolean).map(([l,c,dot])=>
             <span key={l} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"5px 11px",borderRadius:99,background:`${c}1c`,border:`1px solid ${c}55`,color:c,fontSize:12,fontWeight:600,whiteSpace:"nowrap"}}>{dot&&<span style={{width:7,height:7,borderRadius:99,background:c}}/>}{l}</span>)}
+          {info.km}
         </div>
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:"4px 12px",marginTop:8,fontSize:11,color:B.gray400}}>
           {info.mechs&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}><IWrench s={11} c={B.gray500}/>{info.mechs}</span>}

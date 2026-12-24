@@ -12,6 +12,10 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [ ] **Aleph:** usar o orçamento prévio nos próximos atendimentos e conferir o catálogo (`analises/catalogo-*.md`); apontar grupos errados
 - [ ] Depois das outras fontes: comparar com tempos de manual; decidir se leva para o app (sugestão de preço no orçamento, alerta de valor fora da faixa, botão iniciar/parar tarefa para medir tempo real)
 
+## KM do carro na OS (2026-12-24)
+- Feito: `vehicles.os_km` / `os_km_finishing` e `os_history.os_km` (migration 090). Gatilhos no banco copiam a KM para o histórico no fechamento e a limpam ao abrir/fechar OS; a tela só grava (`VehicleKmButton`)
+- Não aparece no PDF, no portal do cliente nem no conector da 330i
+
 ## Conector da 330i para o claude.ai (2026-12-24)
 - Edge function `car-connector` (servidor MCP, sem JWT, chave própria no cabeçalho `Authorization: Bearer`): só leitura, presa a um carro por id fixo no código (330i Motorsport). Ferramentas: `resumo_do_carro`, `os_atual`, `historico`, `detalhe_da_os`, `pecas`, `pagamentos`, `fotos`, `ver_foto`. Não devolve custo, markup, fornecedor, custo de terceirizado, tarefa interna, rascunho de aprovação, fotos da chave e da bateria nem orçamentos. Sem migration e sem mudança no app
 - Chave: secret `CAR_CONNECTOR_TOKEN` (mínimo 32 caracteres; sem ele tudo responde 401). Trocar = novo valor no Supabase e no conector; revogar = apagar o secret

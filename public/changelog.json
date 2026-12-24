@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-24",
+    "changes": [
+      {
+        "type": "feat",
+        "text": "OS: botão Lançar KM na página e no card do carro, com a OS aberta, para toda a equipe, na Performance e na Finishing. Mostra a maior KM das OSs anteriores e, ao fechar a OS, a KM fica no histórico do carro"
+      }
+    ]
+  },
+  {
     "date": "2026-12-21",
     "changes": [
       {

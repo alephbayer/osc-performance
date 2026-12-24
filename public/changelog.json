@@ -4,6 +4,10 @@
     "changes": [
       {
         "type": "feat",
+        "text": "KM atual agora é um dado do carro, única em todo o sistema: aparece na página, no card e nos dados do veículo, com ou sem OS aberta. Lançar KM atualiza o carro, avisa se o valor for menor que o atual, e a OS guarda a KM no histórico ao fechar"
+      },
+      {
+        "type": "feat",
         "text": "OS: botão Lançar KM na página e no card do carro, com a OS aberta, para toda a equipe, na Performance e na Finishing. Mostra a maior KM das OSs anteriores e, ao fechar a OS, a KM fica no histórico do carro"
       }
     ]

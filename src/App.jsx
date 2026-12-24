@@ -4413,26 +4413,27 @@ function UploadBtn({onFile,onFiles,label="Adicionar foto",accept="image/*",style
 }
 
 // ─── PhotoGallery ─────────────────────────────────────────────────────────────
-// KM do carro na OS aberta (cada divisão tem a sua); vai para o histórico quando a OS fecha
+// KM atual do carro (uma só, no cadastro). Ao fechar a OS, o banco copia para o histórico se ela foi atualizada durante a OS
 const fmtKm=n=>`${Number(n).toLocaleString("pt-BR")} km`;
-function VehicleKmButton({vehicle,isFD=false,onUpdateVehicle,pill=false}){
-  const field=isFD?"osKmFinishing":"osKm", km=vehicle[field];
-  const [open,setOpen]=useState(false), [val,setVal]=useState(""), [last,setLast]=useState(null);
-  const start=e=>{ e.stopPropagation(); setVal(km!=null?String(km):""); setLast(null); setOpen(true); db.lastKm(vehicle.id).then(setLast).catch(()=>{}); };
+function VehicleKmButton({vehicle,since=null,onUpdateVehicle,pill=false}){
+  const km=vehicle.km??null;
+  const old=km!=null&&since&&(!vehicle.kmAt||new Date(vehicle.kmAt)<new Date(since)); // KM anterior à OS aberta: pede atualização
+  const [open,setOpen]=useState(false), [val,setVal]=useState("");
+  const start=e=>{ e.stopPropagation(); setVal(km!=null?String(km):""); setOpen(true); };
   const num=val?parseInt(val,10):null;
-  const save=()=>{ if(num!==(km??null)) onUpdateVehicle(vehicle.id,{[field]:num}); setOpen(false); };
+  const save=()=>{ if(num!=null||km!=null) onUpdateVehicle(vehicle.id,{km:num,kmAt:new Date().toISOString()}); setOpen(false); };
   const ic=<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 18a9 9 0 1115 0"/><path d="M12 14l4-4.5"/><circle cx="12" cy="14" r="1.2"/></svg>;
-  const c=km!=null?B.gray200:B.gray400;
+  const c=km!=null&&!old?B.gray200:B.gray400;
   const btn=pill?{padding:"5px 11px",borderRadius:99,fontSize:12}:{padding:"4px 9px",borderRadius:6,fontSize:11};
   return <>
-    <button type="button" onClick={start} title="KM do carro nesta OS" style={{display:"inline-flex",alignItems:"center",gap:5,background:"none",border:`1px ${km!=null?"solid":"dashed"} ${B.gray600}`,color:c,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",...btn}}>{ic}{km!=null?fmtKm(km):"Lançar KM"}</button>
+    <button type="button" onClick={start} title="KM atual do carro" style={{display:"inline-flex",alignItems:"center",gap:5,background:"none",border:`1px ${km!=null&&!old?"solid":"dashed"} ${B.gray600}`,color:c,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",...btn}}>{ic}{km==null?"Lançar KM":old?`${fmtKm(km)} · atualizar`:fmtKm(km)}</button>
     {open&&createPortal(<div onClick={e=>{e.stopPropagation();setOpen(false);}} style={{position:"fixed",inset:0,padding:MODAL_PAD,boxSizing:"border-box",background:"rgba(0,0,0,.75)",zIndex:9700,display:"flex",alignItems:"center",justifyContent:"center"}}>
       <form onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();save();}} style={{background:B.gray900,borderRadius:14,padding:20,maxWidth:320,width:"100%",border:`1px solid ${B.gray700}`,boxSizing:"border-box"}}>
         <div style={{fontWeight:600,fontSize:14,color:B.white}}>KM do carro</div>
         <div style={{fontSize:11,color:B.gray400,margin:"3px 0 12px"}}>{vehTitle(vehicle)}{vehicle.plate?` · ${vehicle.plate}`:""}</div>
         <input autoFocus inputMode="numeric" value={val?Number(val).toLocaleString("pt-BR"):""} onChange={e=>setVal(e.target.value.replace(/\D/g,"").replace(/^0+(?=\d)/,"").slice(0,7))} placeholder="Ex.: 85.400"
           style={{width:"100%",padding:"10px 12px",borderRadius:8,border:`1px solid ${B.gray600}`,background:B.gray800,color:B.white,fontSize:16,outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
-        {last!=null&&<div style={{fontSize:11,color:num!=null&&num<last?B.amber:B.gray400,marginTop:8}}>{num!=null&&num<last?"Menor que a de uma OS anterior: ":"Maior KM em OS anterior: "}{fmtKm(last)}</div>}
+        {km!=null&&<div style={{fontSize:11,color:num!=null&&num<km?B.amber:B.gray400,marginTop:8}}>{num!=null&&num<km?"Menor que a KM atual: ":"KM atual: "}{fmtKm(km)}{vehicle.kmAt?` · ${new Date(vehicle.kmAt).toLocaleDateString("pt-BR")}`:""}</div>}
         <div style={{display:"flex",gap:8,marginTop:14}}>
           <button type="button" onClick={()=>setOpen(false)} style={{flex:1,padding:"9px",borderRadius:8,background:"none",border:`1px solid ${B.gray600}`,color:B.gray300,fontSize:12,cursor:"pointer"}}>Cancelar</button>
           <button type="submit" style={{flex:1,padding:"9px",borderRadius:8,background:B.orange,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer"}}>Salvar</button>
@@ -7075,7 +7076,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
     client:cli?.name||"",
     days:daysV==null?null:daysV===0?"aberta hoje":`aberta há ${daysV} dia${daysV!==1?"s":""}`,
     urgent:!!vehicle.urgent,
-    km:osOpenV&&onUpdateVehicle?<VehicleKmButton vehicle={vehicle} isFD={isFD} onUpdateVehicle={onUpdateVehicle} pill/>:null,
+    km:onUpdateVehicle?<VehicleKmButton vehicle={vehicle} since={enteredV} onUpdateVehicle={onUpdateVehicle} pill/>:null,
   };
   const pageActions=[
     (managerMode||canMarkReady)&&onSetStatus&&osOpenV&&(curSt==="ready"
@@ -7265,7 +7266,7 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
               {pz?<IPlay s={11} c={B.green}/>:<IPause s={11} c={B.gray400}/>}{pz?"Retomar":"Pausar"}
             </button>;
           })()}
-          {osOpenV&&onUpdateVehicle&&<VehicleKmButton vehicle={vehicle} isFD={isFD} onUpdateVehicle={onUpdateVehicle}/>}
+          {onUpdateVehicle&&<VehicleKmButton vehicle={vehicle} since={enteredV} onUpdateVehicle={onUpdateVehicle}/>}
           {/* Urgente */}
           {managerMode&&<button onClick={()=>onUpdateVehicle&&onUpdateVehicle(vehicle.id,{urgent:!vehicle.urgent})}
             style={{background:vehicle.urgent?`${B.red}22`:"none",border:`1px solid ${vehicle.urgent?B.red:B.gray600}`,borderRadius:6,padding:"4px 9px",cursor:"pointer",color:vehicle.urgent?B.red:B.gray500,display:"flex",alignItems:"center",gap:4,fontSize:11,fontWeight:700,flex:"0 0 auto"}}>
@@ -7501,6 +7502,10 @@ function VehicleCard(props){const {defaultOpen=false,hidePageBtn=false,openPageO
             <div style={{flex:"1 1 80px"}}>
               <div style={{fontSize:9,color:B.gray500,marginBottom:2}}>Combustível</div>
               <InlineEdit value={vehicle.fuelType||""} onSave={v=>onUpdateVehicle(vehicle.id,{fuelType:v.trim()})} placeholder="—"/>
+            </div>
+            <div style={{flex:"1 1 110px"}}>
+              <div style={{fontSize:9,color:B.gray500,marginBottom:4}}>KM atual</div>
+              <VehicleKmButton vehicle={vehicle} onUpdateVehicle={onUpdateVehicle}/>
             </div>
           </div>
           <PlateLookup plate={vehicle.plate} current={{brand:vehicle.brand,model:vehModelOnly(vehicle),engine:vehicle.engine,year:vehicle.year,color:vehicle.color,fuelType:vehicle.fuelType,chassis:vehicle.chassis,engineNumber:vehicle.engineNumber}} onApply={p=>onUpdateVehicle(vehicle.id,p)}/>
@@ -12340,6 +12345,10 @@ function VehicleHistoryCard({vehicle,tasks,employees,clients,defaultRate,onUpdat
             <div style={{fontSize:9,color:B.gray500,marginBottom:2}}>Combustível</div>
             <InlineEdit value={vehicle.fuelType||""} onSave={v=>onUpdateVehicle(vehicle.id,{fuelType:v.trim()})} placeholder="—"/>
           </div>
+          <div style={{flex:"1 1 110px"}}>
+            <div style={{fontSize:9,color:B.gray500,marginBottom:4}}>KM atual</div>
+            <VehicleKmButton vehicle={vehicle} onUpdateVehicle={onUpdateVehicle}/>
+          </div>
         </div>
         <PlateLookup plate={vehicle.plate} current={{brand:vehicle.brand,model:vehModelOnly(vehicle),engine:vehicle.engine,year:vehicle.year,color:vehicle.color,fuelType:vehicle.fuelType,chassis:vehicle.chassis,engineNumber:vehicle.engineNumber}} onApply={p=>onUpdateVehicle(vehicle.id,p)}/>
         <div style={{marginTop:10,paddingTop:8,borderTop:`1px solid ${B.gray700}`}}><VehicleKeyBattery vehicle={vehicle} onUpdateVehicle={onUpdateVehicle}/></div>
@@ -16539,7 +16548,7 @@ async function getPushSubscription() {
 // ─── Version & Changelog ─────────────────────────────────────────────────────
 // Retorno da autorização do Mercado Livre: guarda o código e leva direto à aba Fornecedores
 try{ const u=new URL(window.location.href); if(u.searchParams.get("state")==="osc_ml"&&u.searchParams.get("code")){ sessionStorage.setItem("osc_ml_code",u.searchParams.get("code")); sessionStorage.setItem("osc_nav","cadastros"); sessionStorage.setItem("osc_tab","suppliers"); window.history.replaceState({},"",u.pathname); } }catch{}
-const APP_VERSION = "2026.12.24.383";
+const APP_VERSION = "2026.12.24.384";
 
 function ChangelogModal({onClose}) {
   const [entries,setEntries]=useState([]);

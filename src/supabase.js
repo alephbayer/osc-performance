@@ -111,8 +111,8 @@ const mapVehicleIn = (v) => ({
   keyPhotoUrl: v.key_photo_url || '',
   batteryPhotoUrl: v.battery_photo_url || '',
   batteryInfo: v.battery_info || '',
-  osKm: v.os_km ?? null,
-  osKmFinishing: v.os_km_finishing ?? null,
+  km: v.km ?? null,
+  kmAt: v.km_at || null,
   fuelType: v.fuel_type || '',
   enteredAt: v.entered_at || null,
   deliveredAt: v.delivered_at || null,
@@ -578,12 +578,6 @@ export const db = {
     return data; // returns the new os_number_finishing
   },
 
-  // Maior KM já registrada em OSs fechadas do carro
-  async lastKm(vehicleId) {
-    const { data, error } = await supabase.from("os_history").select("os_km").eq("vehicle_id", vehicleId).not("os_km", "is", null).order("os_km", { ascending: false }).limit(1);
-    if (error) throw error;
-    return data?.[0]?.os_km ?? null;
-  },
   async updateVehicle(id, patch) {
     const dbPatch = {};
     if ("employeeId"             in patch) dbPatch.employee_id              = patch.employeeId;
@@ -600,8 +594,7 @@ export const db = {
     if ("keyPhotoUrl"            in patch) dbPatch.key_photo_url            = patch.keyPhotoUrl || null;
     if ("batteryPhotoUrl"        in patch) dbPatch.battery_photo_url        = patch.batteryPhotoUrl || null;
     if ("batteryInfo"            in patch) dbPatch.battery_info             = patch.batteryInfo || null;
-    if ("osKm"                   in patch) dbPatch.os_km                    = patch.osKm ?? null;
-    if ("osKmFinishing"          in patch) dbPatch.os_km_finishing          = patch.osKmFinishing ?? null;
+    if ("km"                     in patch) Object.assign(dbPatch, { km: patch.km ?? null, km_at: patch.kmAt || new Date().toISOString(), km_source: "sistema" });
     if ("fuelType"               in patch) dbPatch.fuel_type                = patch.fuelType || null;
     if ("photo"                  in patch) dbPatch.photo                    = patch.photo;
     if ("photos"                 in patch) dbPatch.photos                   = patch.photos;

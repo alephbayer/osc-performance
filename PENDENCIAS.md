@@ -17,8 +17,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - Chave: secret `CAR_CONNECTOR_TOKEN` (mínimo 32 caracteres; sem ele tudo responde 401). Trocar = novo valor no Supabase e no conector; revogar = apagar o secret
 - As contas (`taskCost`, tarefa interna, importados, desconto) são cópia das do `App.jsx`: mudou lá, mudar na função
 - Testado: localmente com dados reais (todas as ferramentas, OS de outro carro recusada, chave ausente/errada/curta recusada, só GET presos ao carro) e, na função publicada, 401 sem chave, com chave errada e com a chave pública do app
-- [ ] **Aleph:** gerar a chave, gravar no Supabase e ligar o conector no claude.ai (Personalizar > Conectores > Adicionar conector personalizado, URL `https://lchfmoeyzgbepunetuch.supabase.co/functions/v1/car-connector`, método "API key", envio "Authorization: Bearer")
-- [ ] Testar no projeto da 330i: "o que está aberto na OS atual?" e abrir uma foto (não testado no claude.ai nem com chave válida na função publicada)
+- [x] Aleph gerou a chave e ligou o conector no claude.ai (2026-12-24); confirmou que funcionou. URL: `https://lchfmoeyzgbepunetuch.supabase.co/functions/v1/car-connector`, método "API key", envio "Authorization: Bearer"
+- [x] Função publicada testada com chave válida: resumo com a OS atual, OS de outro carro recusada, foto aberta
 
 ## Lembrete diário dos mecânicos (2026-12-21)
 - Feito: cron `mech-daily-reminder` (pg_cron, `50 20 * * 1-5` = 17h50 de Brasília) chama `mech_daily_reminder()` (migration 089), que envia pela `send-push` "Fim do dia / Atualize o que você fez hoje." Pula feriados nacionais (`br_holiday`: fixos + Carnaval, Sexta-feira Santa, Corpus Christi). Vai só para quem tem push inscrito, carro em serviço ou pausado (ou carro em trabalho) e não tem falta no dia. Toque abre `/?portal=mecanico&lembrete=1` → OS do carro em trabalho, ou o menu Em serviço.

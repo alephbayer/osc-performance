@@ -1,7 +1,8 @@
-// Conector (MCP) só de leitura de UM carro, para um projeto do claude.ai acompanhar o serviço.
+// Conector (MCP) de UM carro, para um projeto do claude.ai acompanhar o serviço. Só leitura, menos a KM atual (tabela car_km).
 // Sem JWT: quem chama é o claude.ai. Autenticação pela chave no cabeçalho Authorization: Bearer <CAR_CONNECTOR_TOKEN>.
 // Trocar ou revogar: mudar ou apagar o secret CAR_CONNECTOR_TOKEN (sem ele, nada é aceito).
-// Limites: o carro é fixo aqui (nenhuma ferramenta recebe id de veículo), só há leitura (GET) no banco e a saída
+// Limites: o carro é fixo aqui (nenhuma ferramenta recebe id de veículo), só há leitura (GET) no banco, fora ajustar_km,
+// que grava apenas a linha deste carro em car_km, e a saída
 // é montada campo a campo. Nunca devolver custo, markup, fornecedor, link de compra, custo de terceirizado,
 // rascunho de aprovação, dados do cliente nem as fotos da chave e da bateria.
 const VEHICLE_ID = "b361396c-e0e7-4ab9-bd28-39035940d151";
@@ -24,6 +25,34 @@ async function get(table: string, params: Record<string, string>): Promise<Row[]
   return await res.json();
 }
 const OWN = `eq.${VEHICLE_ID}`;
+
+// ── KM atual: a única gravação deste conector ──
+const kmOut = (r: Row) => ({ km: r.km, em: new Date(r.updated_at).toISOString(), origem: r.source || null });
+async function readKm(): Promise<Row> {
+  const [r] = await get("car_km", { select: "km,updated_at,source", vehicle_id: OWN });
+  if (!r) throw new Error("car_km sem linha");
+  return r;
+}
+async function adjustKm(a: Row) {
+  const byStep = a.variacao !== undefined, value = byStep ? a.variacao : a.km;
+  if (byStep === (a.km !== undefined) || !Number.isInteger(value)) throw new UserError("Informe variacao ou km, só um dos dois, em número inteiro.");
+  if (byStep && (value === 0 || Math.abs(value) > 1000)) throw new UserError("A variação vai de 1 a 1.000 km, para mais ou para menos.");
+  const source = String(a.origem || "chat").slice(0, 20);
+  // Grava só se a km ainda for a que foi lida: dois toques ao mesmo tempo não se perdem.
+  for (let i = 0; i < 4; i++) {
+    const km = byStep ? (await readKm()).km : null, next = byStep ? km + value : value;
+    if (next < 90000 || next > 400000) throw new UserError("A km fica entre 90.000 e 400.000.");
+    const params = new URLSearchParams({ vehicle_id: OWN, select: "km,updated_at,source", ...(byStep ? { km: `eq.${km}` } : {}) });
+    const res = await fetch(`${BASE}/rest/v1/car_km?${params}`, {
+      method: "PATCH", body: JSON.stringify({ km: next, updated_at: new Date().toISOString(), source }),
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", Prefer: "return=representation" },
+    });
+    if (!res.ok) throw new Error(`gravação de car_km: ${res.status}`);
+    const [r] = await res.json();
+    if (r) return kmOut(r);
+  }
+  throw new UserError("A km mudou ao mesmo tempo em outro lugar. Tente de novo.");
+}
 
 // ── Mesmas contas do app (taskCost, isInternalTask, importFinal, openOsAccount em src/App.jsx). Mudou lá, mude aqui. ──
 // O retrato da OS fechada usa camelCase; as tarefas abertas, snake_case.
@@ -151,7 +180,7 @@ const photos = async () => {
 };
 
 const noArgs = { type: "object", properties: {}, additionalProperties: false };
-type Tool = { title: string; description: string; inputSchema: Row; run: (a: Row) => Promise<unknown> };
+type Tool = { write?: boolean; title: string; description: string; inputSchema: Row; run: (a: Row) => Promise<unknown> };
 const TOOLS: Record<string, Tool> = {
   resumo_do_carro: {
     title: "Resumo do carro", inputSchema: noArgs,
@@ -171,6 +200,21 @@ const TOOLS: Record<string, Tool> = {
         os_fechadas: hist.length,
       };
     },
+  },
+  ler_km: {
+    title: "KM atual", inputSchema: noArgs,
+    description: "KM atual do carro, quando foi ajustada e por onde (widget, painel ou chat). Vale mais que qualquer cópia da km em outro lugar.",
+    run: async () => kmOut(await readKm()),
+  },
+  ajustar_km: {
+    write: true, title: "Ajustar a KM",
+    description: "Muda a KM atual do carro, por variação (ex.: 100 ou -100) ou pelo valor lido no hodômetro. Só a KM muda. Devolve a km nova.",
+    inputSchema: { type: "object", properties: {
+      variacao: { type: "integer", minimum: -1000, maximum: 1000, description: "Quanto somar ou tirar, em km" },
+      km: { type: "integer", minimum: 90000, maximum: 400000, description: "Valor do hodômetro, em km" },
+      origem: { type: "string", enum: ["widget", "painel", "chat"], description: "Por onde veio o ajuste" },
+    }, additionalProperties: false },
+    run: adjustKm,
   },
   os_atual: {
     title: "OS atual", inputSchema: noArgs,
@@ -293,13 +337,13 @@ async function rpc(m: Row): Promise<Row | null> {
     const asked = m.params?.protocolVersion;
     return ok({
       protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[1], capabilities: { tools: {} },
-      serverInfo: { name: "osc-carro", title: "OSC Group: acompanhamento do carro", version: "1.0.0" },
-      instructions: "Acompanhamento, só leitura, de um único carro na oficina OSC Group. Os dados são lidos do sistema a cada consulta. Valores em reais; datas em UTC (a oficina fica em Brasília, UTC-3).",
+      serverInfo: { name: "osc-carro", title: "OSC Group: acompanhamento do carro", version: "1.1.0" },
+      instructions: "Acompanhamento de um único carro na oficina OSC Group. Só leitura, menos a KM atual (ajustar_km). Os dados são lidos do sistema a cada consulta. Valores em reais; datas em UTC (a oficina fica em Brasília, UTC-3).",
     });
   }
   if (m.method === "ping") return ok({});
   if (m.method === "tools/list") {
-    return ok({ tools: Object.entries(TOOLS).map(([name, { run: _r, ...t }]) => ({ name, ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })) });
+    return ok({ tools: Object.entries(TOOLS).map(([name, { run: _r, write, ...t }]) => ({ name, ...t, annotations: { readOnlyHint: !write, destructiveHint: false, idempotentHint: !write, openWorldHint: false } })) });
   }
   if (m.method === "tools/call") {
     const name = String(m.params?.name || "");

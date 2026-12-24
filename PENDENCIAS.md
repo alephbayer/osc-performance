@@ -24,6 +24,8 @@ Lista viva do que ficou em aberto. **Leia no início de cada sessão e atualize 
 - [x] Aleph gerou a chave e ligou o conector no claude.ai (2026-12-24); confirmou que funcionou. URL: `https://lchfmoeyzgbepunetuch.supabase.co/functions/v1/car-connector`, método "API key", envio "Authorization: Bearer"
 - [x] Função publicada testada com chave válida: resumo com a OS atual, OS de outro carro recusada, foto aberta
 
+- KM atual (2026-12-24): `ler_km` e `ajustar_km` no conector, com a tabela `car_km` (migration 091, uma linha, só a service role acessa). É a única gravação do conector; o painel da 330i lê e ajusta por ela, e o widget do iPhone lê pela função aberta `km-atual` (sem JWT, só km e data). Não confundir com `vehicles.os_km`, que é a km na abertura da OS
+
 ## Lembrete diário dos mecânicos (2026-12-21)
 - Feito: cron `mech-daily-reminder` (pg_cron, `50 20 * * 1-5` = 17h50 de Brasília) chama `mech_daily_reminder()` (migration 089), que envia pela `send-push` "Fim do dia / Atualize o que você fez hoje." Pula feriados nacionais (`br_holiday`: fixos + Carnaval, Sexta-feira Santa, Corpus Christi). Vai só para quem tem push inscrito, carro em serviço ou pausado (ou carro em trabalho) e não tem falta no dia. Toque abre `/?portal=mecanico&lembrete=1` → OS do carro em trabalho, ou o menu Em serviço.
 - Teste manual: `select mech_daily_reminder(null, true)` (só lista quem receberia) ou `select mech_daily_reminder('<employee_id>')` (envia só para ele, ignora dia e regras).
